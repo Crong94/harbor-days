@@ -49,6 +49,7 @@ var _gift_list: VBoxContainer
 var _gift_title: Label
 var _gift_who := ""
 var _tank_sheet: Control
+var _wait_sheet: Control # 시간 보내기 (WaitTime)
 var _tank_list: VBoxContainer
 var _tank_title: Label
 const APP_SCENE := "res://scenes/village/app_work.tscn"
@@ -109,7 +110,7 @@ func _ready() -> void:
 		GameState.flags["map_drag_hint"] = true
 		_show_toast.call_deferred("지도를 끌어서 마을을 둘러봐요")
 	else:
-		_show_toast.call_deferred(DayFlow.next_hint(GameState.time_minutes, GameState.opened_today, GameState.day_fished))
+		_show_toast.call_deferred(DayFlow.next_hint(GameState.time_minutes, GameState.opened_today, GameState.day_fished, Tide.best_start(GameState.day) if GameState.has_flag("first_guest_done") else -1))
 	_show_notices.call_deferred(2.6)
 
 
@@ -527,7 +528,7 @@ func _settle_sheet(id: String, was_open: bool) -> void:
 
 ## 뒤로가기 (BackButton): 열린 것 하나를 닫았으면 true
 func on_back() -> bool:
-	for s in [_gift_sheet, _tank_sheet]:
+	for s in [_gift_sheet, _tank_sheet, _wait_sheet]:
 		if s and s.visible:
 			s.hide()
 			return true
@@ -729,6 +730,10 @@ func _fill_extras(id: String, arrive: int) -> void:
 		var lb := UiKit.action("세라와 요리 연구" + (" · 지금 되는 요리 %d" % n if n > 0 else ""), "sun", true)
 		lb.pressed.connect(_extra_go.bind(id, "lab", ""))
 		_extras.add_child(lb)
+	if (id == "home" or id == GameState.current_location) and WaitTime.allowed(GameState, arrive):
+		var wb := UiKit.action("시간 보내기", "mint", true)
+		wb.pressed.connect(_extra_go.bind(id, "wait", ""))
+		_extras.add_child(wb)
 
 
 func _extra_go(id: String, kind: String, data: String) -> void:
@@ -746,6 +751,53 @@ func _extra_go(id: String, kind: String, data: String) -> void:
 			UiKit.go_to(self, LAB_SCENE)
 		"tank":
 			_open_tank()
+		"wait":
+			_open_wait()
+
+
+# ─── 시간 보내기 (11-25) ────────────────────────────
+
+func _open_wait() -> void:
+	if _wait_sheet:
+		_wait_sheet.queue_free()
+	_wait_sheet = Control.new()
+	_wait_sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_wait_sheet)
+	var dim := UiKit.scrim(0.45)
+	dim.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			_wait_sheet.hide())
+	_wait_sheet.add_child(dim)
+	var panel := UiKit.paper_panel(UiKit.SPACE_LG, UiKit.RADIUS_LG)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_left = 16
+	panel.offset_right = -16
+	panel.offset_bottom = -20
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_wait_sheet.add_child(panel)
+	var v := UiKit.vbox(UiKit.SPACE_MD)
+	panel.add_child(v)
+	v.add_child(UiKit.text("언제까지 쉴까요?", "h2", UiKit.INK))
+	for o in WaitTime.options(GameState, GameState.time_minutes):
+		var b := UiKit.action("%s  %s" % [Bus.clock(o.at), GameState.line(o.text)], "secondary" if o.text == WaitTime.REST else "sun", true)
+		b.pressed.connect(_wait_until.bind(int(o.at)))
+		v.add_child(b)
+	var close := UiKit.action("닫기", "secondary", true)
+	close.pressed.connect(func(): _wait_sheet.hide())
+	v.add_child(close)
+	UiKit.fade_in(_wait_sheet, UiKit.MOTION_BASE)
+
+
+func _wait_until(at: int) -> void:
+	_wait_sheet.hide()
+	GameState.time_minutes = maxi(GameState.time_minutes, at)
+	Sound.play_sfx("page", 0.05, -4.0)
+	_refresh_hud()
+	_rebuild_walkers()
+	_rebuild_pins()
+	_drawer.refresh_dot()
+	_show_toast("푹 쉬었어요. 지금은 %s" % Bus.clock(GameState.time_minutes))
+	_autosave()
 
 
 # ─── 활어 수조 (11-24) ─────────────────────────────

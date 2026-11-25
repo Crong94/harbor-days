@@ -928,6 +928,28 @@ func _test_day_flow() -> void:
 	_eq(DayFlow.next_hint(7 * 60, false).contains("낮 낚시"), true, "아침 안내: 낮 낚시 한 번")
 	_eq(DayFlow.next_hint(13 * 60, false, true).contains("저녁 6시"), true, "낮 낚시를 했으면: 가게 여는 시각")
 	_eq(DayFlow.next_hint(13 * 60, false, true).contains("마을"), true, "낮 안내: 마을 일")
+	_eq(DayFlow.next_hint(7 * 60, false, false, 13 * 60).contains("13:00"), true, "물 좋은 때를 권함")
+	# 시간 보내기
+	var starts := {}
+	for d in range(1, 30):
+		var bs := Tide.best_start(d)
+		starts[bs] = true
+		_eq(bs >= 6 * 60 and bs + DayFlow.DAY_SESSION <= 17 * 60, true, "%d일 권하는 낚시 시각" % d)
+		_eq(Flat.open_times(d).is_empty(), false, "%d일 갯벌에 들어갈 때가 있음" % d)
+	_eq(starts.size() >= 5, true, "좋은 때가 날마다 다름")
+	print("권하는 낚시 시작: ", range(1, 15).map(func(d): return Bus.clock(Tide.best_start(d))))
+	var wgs = load("res://scripts/autoload/game_state.gd").new()
+	wgs.day = 3
+	_eq(WaitTime.options(wgs, 9 * 60), [], "첫 손님 전엔 없음")
+	wgs.flags = {"first_guest_done": true, "met_bokja": true, "ev_bokja_diner": true, "flat_open": true, "ev_bokja_flat": true}
+	wgs.day_fished = true
+	var wo := WaitTime.options(wgs, 9 * 60)
+	_eq(wo.any(func(o): return int(o.at) == 14 * 60 and str(o.text).contains("복자네")), true, "14시 밥집 이야기까지 쉬기")
+	_eq(wo.any(func(o): return str(o.text).contains("갯벌")), true, "갯벌 물 빠질 때까지 쉬기")
+	_eq(wo.all(func(o): return int(o.at) > 9 * 60 and int(o.at) < DayFlow.SHOP_OPEN), true, "지난 시각과 영업 시각은 없음")
+	wgs.opened_today = true
+	_eq(WaitTime.options(wgs, 9 * 60), [], "영업 뒤엔 없음")
+	wgs.free()
 	_eq(DayFlow.next_hint(21 * 60 + 30, true).contains("늦잠"), true, "밤 낚시 안내")
 
 
@@ -1331,12 +1353,12 @@ func _test_story() -> void:
 		_eq(Locations.LIST.has(place), true, "잡담 장소 %s" % place)
 		_eq(Story.small_talk(place, 3).is_empty(), false, "%s 잡담" % place)
 	_eq(Story.small_talk("없는곳", 1), [], "잡담 없는 곳")
-	# 해솔: 복자를 만난 뒤 엿새째 오후 밥집에서 처음 만나고, 분교가 열리고, 지도에 걷기 시작한다
+	# 해솔: 복자를 만난 뒤 사흘째 오후 밥집에서 처음 만나고, 분교가 열리고, 지도에 걷기 시작한다
 	var hf := {"met_bokja": true, "ev_bokja_diner": true}
 	_eq(Story.pending("diner", 6, 15 * 60, {}).get("id", ""), "bokja_diner", "복자를 먼저 만남")
-	_eq(Story.pending("diner", 5, 15 * 60, hf).get("id", ""), "bokja_flat", "닷새째엔 해솔 대신 복자가 갯벌 얘기")
+	_eq(Story.pending("diner", 3, 10 * 60, hf).get("id", ""), "bokja_flat", "사흘째 오전엔 해솔 대신 복자가 갯벌 얘기")
 	_eq(Story.pending("diner", 6, 10 * 60, hf).get("id", "") != "haesol_first", true, "오전엔 학교 가서 없음")
-	_eq(Story.pending("diner", 6, 15 * 60, hf).get("id", ""), "haesol_first", "엿새째 오후 밥집에서 해솔")
+	_eq(Story.pending("diner", 6, 15 * 60, hf).get("id", ""), "haesol_first", "사흘째부터 오후 밥집에서 해솔")
 	_eq(Locations.is_unlocked("school", hf), false, "만나기 전엔 분교 잠김")
 	_eq(Walkers.active(15 * 60, hf).any(func(w): return w.id == "haesol"), false, "만나기 전엔 지도에 없음")
 	var hgs = load("res://scripts/autoload/game_state.gd").new()
@@ -1354,7 +1376,7 @@ func _test_story() -> void:
 	hgs.flags["ev_kyungja_store"] = true
 	hgs.day = 7
 	_eq(Story.pending("lookout", 7, 15 * 60, hgs.flags).is_empty(), true, "숙제 받기 전엔 전망대 사건 없음")
-	_eq(Story.pending("school", 6, 15 * 60, hgs.flags).is_empty(), true, "엿새째엔 숙제 안 받음")
+	_eq(Story.pending("school", 3, 15 * 60, hgs.flags).is_empty(), true, "사흘째엔 숙제 안 받음")
 	_eq(Story.pending("school", 7, 10 * 60, hgs.flags).is_empty(), true, "오전엔 수업 중")
 	var hw: Dictionary = Story.pending("school", 7, 15 * 60, hgs.flags)
 	_eq(hw.get("id", ""), "haesol_hw_start", "이레째 오후 분교에서 숙제")

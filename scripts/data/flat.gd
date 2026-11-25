@@ -9,7 +9,7 @@ extends RefCounted
 ## - 캔 것은 GameState.seafood {id: 개수}. 새 메뉴 재료(Menu), 선물(Friends)로 쓴다. 이틀 뒤 밤에 상하지 않는다(조개는 해감해 둔다)
 ## 장면이 아닌 규칙만 담아 헤드리스로 시험한다.
 
-const OPEN := 9 * 60
+const OPEN := 6 * 60 # 11-25: 9시면 첫 주에 물 빠진 아침을 거의 놓쳐서 당겼다
 const CLOSE := 18 * 60
 const COLS := 4
 const ROWS := 5

@@ -53,7 +53,7 @@ static func _todo(gs: Object, day: int, m: int) -> Array:
 	var rows: Array = []
 	var slot := DayFlow.fishing_slot(m)
 	if not slot.is_empty() and slot.id == "day" and not gs.day_fished:
-		rows.append({"text": "낮 낚시 한 번 (세 시간) · 방파제", "state": "~%s" % _hm(slot.end), "tone": "gold", "target": "breakwater"})
+		rows.append({"text": "낮 낚시 한 번 · %s쯤이 좋아요" % _hm(Tide.best_start(day)) if gs.flags.get("first_guest_done", false) and Tide.best_start(day) >= m else "낮 낚시 한 번 (세 시간) · 방파제", "state": "~%s" % _hm(slot.end), "tone": "gold", "target": "breakwater"})
 	elif m < DayFlow.FISHING_SLOTS[DayFlow.DAY][2]:
 		rows.append({"text": "낮 낚시 · 방파제", "state": "6:00~", "tone": "info", "target": "breakwater"})
 	var spoil: int = gs.spoiling_tonight().size()

@@ -13,10 +13,10 @@ extends RefCounted
 
 ## 메인 〈마을에 인사하기〉에서 만날 사람: [met 플래그, 부르는 이름, 장소, 이 날부터, 어디서 만나는지]
 const GREET := [
-	["met_mansu", "방파제 노인", "breakwater", 2, "아침에 북쪽 방파제"],
+	["met_mansu", "방파제 노인", "breakwater", 2, "낮에 북쪽 방파제"],
 	["met_yongpal", "시장 경매사", "market", 2, "물빛 수산시장"],
 	["met_kyungja", "경자상회 할머니", "store", 3, "경자상회"],
-	["met_bokja", "밥집 사장님", "diner", 4, "복자네 밥집"],
+	["met_bokja", "밥집 사장님", "diner", 2, "복자네 밥집"],
 ]
 
 
