@@ -1,6 +1,6 @@
 class_name FishDB
 extends RefCounted
-## 북쪽 방파제 어종. 그림은 assets/art/fish_<id>.png (docs/물고기_그림_목록.md)
+## 물빛울포 어종 (방파제, 갯바위). 그림은 assets/art/fish_<id>.png (docs/물고기_그림_목록.md)
 ##
 ## rarity: common 일반, rare 희귀, legend 전설. 남해 방파제에서 실제로 얼마나 흔한지로 정한다
 ##   (학공치는 겨울에 떼로 몰려와 흔하다. 우럭은 방파제에선 볼락, 노래미보다 드물다. 감성돔은 꾼들이 노리는 귀한 고기)
@@ -20,6 +20,8 @@ extends RefCounted
 ##   팔거나 식당에 내는 건 막지 않는다 (굳이 팔려면 팔 수 있다. 사용자 11-24). 손님은 값진 생선부터 받으니 자연히 마지막에 나간다
 ## habit: 줄다리기 버릇 (FishingLogic). dive 처음에 바위로 세게 파고듦, shake 짧고 잦게 처박음, long 길게 차고 나감, jump 바늘털이(수면 위로 뛰어 머리를 턴다. 농어),
 ##   tap 짧고 가볍게 툭툭, side 몸을 눕혀 같은 쪽으로 버팀, hole 발밑에서 바위틈으로 처박음
+## tana: 채비 수심별 출현 배율 [상층, 중층, 바닥]. 없으면 어디서나 같다
+## closed: 금어기 달. 그달에는 크기와 상관없이 놓아준다 (감성돔 5월, 도다리(문치가자미) 12~1월)
 ## beat: 당기는 힘이 오르내리는 박자 (낚싯대 떨림과 진동). 클수록 잘게 툭툭, 작을수록 묵직하게
 
 const RARITY := {
@@ -28,13 +30,16 @@ const RARITY := {
 	"legend": {"name": "전설", "color": Color("f2a93b"), "price": 2.5},
 }
 
+## 채비 수심 이름
+const TANA_NAMES := ["상층", "중층", "바닥"]
+
 const FISH := {
 	"bolak": {
 		"name": "볼락", "rarity": "common",
 		"min_cm": 12.0, "max_cm": 30.0, "legal_cm": 15.0, "strength": 0.45, "price": 4000, "stamina": 0.75,
 		"weight": 6.0, "night": 0.8, "zone": [1.6, 1.0, 0.4],
 		"weather": {"cloudy": 1.3, "rain": 1.2},
-		"habit": "tap", "beat": 7.5, "catalog": "bollak", "grill": "bollak-gui",
+		"tana": [0.8, 1.0, 1.0], "habit": "tap", "beat": 7.5, "catalog": "bollak", "grill": "bollak-gui",
 		"desc": "눈이 크고 어두운 바다를 좋아하는 물고기. 새벽과 밤에 잘 물고 해가 뜨면 바위틈에 숨는다.",
 	},
 	"mangsang": {
@@ -42,7 +47,7 @@ const FISH := {
 		"min_cm": 12.0, "max_cm": 27.0, "strength": 0.35, "price": 800, "bycatch": true,
 		"weight": 4.0, "night": 0.0, "zone": [1.6, 1.0, 0.5],
 		"weather": {},
-		"habit": "side", "beat": 2.0, "catalog": "mangsangeo", "grill": "mangsangeo-gui",
+		"tana": [0.6, 1.0, 1.0], "habit": "side", "beat": 2.0, "catalog": "mangsangeo", "grill": "mangsangeo-gui",
 		"desc": "몸이 납작하고 은빛이 도는 방파제 단골. 알 대신 새끼를 낳는다. 살이 무르고 맛이 덜해서 꾼들은 보통 놓아준다.",
 	},
 	"noraemi": {
@@ -50,7 +55,7 @@ const FISH := {
 		"min_cm": 12.0, "max_cm": 30.0, "strength": 0.55, "price": 5000,
 		"weight": 3.0, "night": 0.1, "zone": [1.4, 1.0, 0.6],
 		"weather": {"windy": 1.2},
-		"beat": 5.5, "habit": "shake", "catalog": "noraemi", "grill": "noraemi-gui",
+		"beat": 5.5, "tana": [0.1, 0.8, 1.7], "habit": "shake", "catalog": "noraemi", "grill": "noraemi-gui",
 		"desc": "바위틈에 숨어 사는 얼룩무늬 물고기. 작아도 끌어올릴 때 힘이 좋다.",
 	},
 	"ssombaengi": {
@@ -58,7 +63,7 @@ const FISH := {
 		"min_cm": 12.0, "max_cm": 32.0, "strength": 0.5, "price": 6000,
 		"weight": 2.4, "night": 0.5, "zone": [1.3, 1.0, 0.6],
 		"weather": {"cloudy": 1.2},
-		"habit": "hole", "beat": 3.4, "catalog": "ssombaengi", "grill": "ssombaengi-gui",
+		"tana": [0.1, 0.8, 1.7], "habit": "hole", "beat": 3.4, "catalog": "ssombaengi", "grill": "ssombaengi-gui",
 		"desc": "붉고 울퉁불퉁한 바위 물고기. 등가시가 따가우니 잡을 때 조심한다.",
 	},
 	"ureok": {
@@ -66,7 +71,7 @@ const FISH := {
 		"min_cm": 18.0, "max_cm": 45.0, "legal_cm": 23.0, "strength": 0.7, "price": 9000,
 		"weight": 1.3, "night": 0.6, "zone": [1.0, 1.2, 0.8],
 		"weather": {"cloudy": 1.3, "rain": 1.4},
-		"beat": 2.6, "habit": "dive", "catalog": "ureok", "grill": "ureok-gui",
+		"beat": 2.6, "tana": [0.2, 0.9, 1.6], "habit": "dive", "catalog": "ureok", "grill": "ureok-gui",
 		"desc": "바위틈의 듬직한 대장. 한번 물면 바위로 파고들어서 처음 힘싸움이 세다.",
 	},
 	"hakgongchi": {
@@ -74,7 +79,7 @@ const FISH := {
 		"min_cm": 15.0, "max_cm": 35.0, "strength": 0.25, "price": 6000, "stamina": 0.6,
 		"weight": 2.5, "night": -0.7, "zone": [0.7, 1.3, 1.1], "season_floor": 0.03,
 		"weather": {},
-		"beat": 8.5, "habit": "tap", "catalog": "hakgongchi", "grill": "hakgongchi-gui",
+		"beat": 8.5, "tana": [1.9, 0.8, 0.05], "habit": "tap", "catalog": "hakgongchi", "grill": "hakgongchi-gui",
 		"desc": "바늘처럼 뾰족한 아래턱을 가진 은빛 물고기. 겨울에 방파제로 몰려와 수면 바로 아래를 떼 지어 다닌다. 몸이 가늘고 가벼워서 파르르 떨며 금방 끌려온다.",
 	},
 	"nongeo": {
@@ -82,16 +87,97 @@ const FISH := {
 		"min_cm": 25.0, "max_cm": 72.0, "legal_cm": 30.0, "strength": 0.8, "price": 10000, "stamina": 1.3,
 		"weight": 0.9, "night": 0.4, "zone": [0.4, 1.0, 1.6],
 		"weather": {"windy": 1.5, "rain": 1.2},
-		"beat": 3.0, "habit": "jump", "catalog": "nongeo", "grill": "nongeo-gui",
+		"beat": 3.0, "tana": [1.4, 1.0, 0.4], "habit": "jump", "catalog": "nongeo", "grill": "nongeo-gui",
 		"desc": "은빛 몸에 입이 큰 사냥꾼. 늦봄부터 가을까지 파도가 일어 물이 흐린 날 잘 문다. 걸리면 물 위로 뛰어올라 머리를 흔들며 바늘을 턴다.",
 	},
 	"gamseongdom": {
 		"name": "감성돔", "rarity": "legend",
-		"min_cm": 22.0, "max_cm": 52.0, "legal_cm": 25.0, "strength": 1.05, "price": 28000, "gear_help": 0.6, "stamina": 2.0,
+		"min_cm": 22.0, "max_cm": 52.0, "closed": [5], "legal_cm": 25.0, "strength": 1.12, "price": 28000, "gear_help": 0.52, "stamina": 2.0,
 		"weight": 0.22, "night": 0.3, "zone": [0.2, 0.8, 1.8],
 		"weather": {"cloudy": 1.4, "windy": 1.5},
-		"habit": "long", "catalog": "gamseongdom", "grill": "gamseongdom-gui",
+		"tana": [0.2, 0.9, 1.6], "habit": "long", "catalog": "gamseongdom", "grill": "gamseongdom-gui",
 		"desc": "방파제 꾼들의 꿈. 먼 물에서 드물게 모습을 보인다. 힘이 엄청나서 장비가 약하면 버티기 어렵다.",
+	},
+	# ─── 2026-11-25 추가. 철은 바다 한 접시 달별 배율, 금지체장은 수산자원관리법 시행령 별표 2 ───
+	"dodari": {
+		"name": "도다리", "rarity": "common",
+		"min_cm": 15.0, "max_cm": 38.0, "legal_cm": 20.0, "closed": [12, 1], "strength": 0.4, "price": 7000,
+		"weight": 2.4, "night": -0.4, "zone": [0.4, 1.0, 1.6], "tana": [0.0, 0.15, 2.2], "season_floor": 0.05,
+		"weather": {"sunny": 1.2},
+		"beat": 4.0, "habit": "glide", "catalog": "dodari", "grill": "dodari-gui",
+		"desc": "모래펄 바닥에 납작 엎드려 사는 고기. 봄이면 쑥과 함께 국을 끓인다. 눈이 오른쪽에 몰려 있다.",
+	},
+	"gwangeo": {
+		"name": "광어", "rarity": "rare",
+		"min_cm": 30.0, "max_cm": 80.0, "legal_cm": 35.0, "strength": 0.68, "price": 14000, "stamina": 1.2,
+		"weight": 0.9, "night": 0.2, "zone": [0.3, 0.9, 1.8], "tana": [0.0, 0.15, 2.2], "season_floor": 0.05,
+		"weather": {"cloudy": 1.3},
+		"beat": 2.8, "habit": "glide", "catalog": "gwangeo", "grill": "gwangeo-gui",
+		"desc": "모래 속에 숨어 있다가 작은 고기를 덮치는 사냥꾼. 해 뜰 무렵과 해 질 무렵에 잘 문다. 눈이 왼쪽에 몰려 있다.",
+	},
+	"bengedom": {
+		"name": "벵에돔", "rarity": "rare",
+		"min_cm": 18.0, "max_cm": 45.0, "strength": 0.72, "price": 10000, "stamina": 1.1,
+		"weight": 1.4, "night": -0.3, "zone": [1.3, 1.1, 0.6], "tana": [2.0, 0.8, 0.1], "season_floor": 0.05,
+		"weather": {"windy": 1.4},
+		"beat": 3.6, "habit": "bolt", "catalog": "bengedom", "grill": "bengedom-gui",
+		"desc": "파도 부서지는 갯바위 위쪽에 떠다니는 새까만 돔. 걸리면 물속 바위굴로 곧장 내달린다.",
+	},
+	"chamdom": {
+		"name": "참돔", "rarity": "rare",
+		"min_cm": 22.0, "max_cm": 75.0, "legal_cm": 24.0, "strength": 0.82, "price": 16000, "stamina": 1.5, "gear_help": 0.9,
+		"weight": 0.6, "night": 0.1, "zone": [0.1, 0.7, 2.0], "tana": [0.2, 0.9, 1.6], "season_floor": 0.05,
+		"weather": {"cloudy": 1.2},
+		"beat": 2.6, "habit": "nod", "catalog": "chamdom", "grill": "chamdom-gui",
+		"desc": "분홍빛 몸에 파란 점이 박힌 바다의 여왕. 물살이 흐르는 깊은 암초에 산다. 머리를 크게 흔들며 버틴다.",
+	},
+	"doldom": {
+		"name": "돌돔", "rarity": "legend",
+		"min_cm": 20.0, "max_cm": 50.0, "legal_cm": 24.0, "strength": 0.92, "price": 26000, "stamina": 1.8, "gear_help": 0.75,
+		"weight": 0.25, "night": -0.5, "zone": [1.6, 0.9, 0.2], "tana": [0.0, 0.5, 2.0], "season_floor": 0.05,
+		"weather": {"sunny": 1.2, "windy": 1.2},
+		"beat": 3.2, "habit": "bolt", "catalog": "doldom", "grill": "doldom-gui",
+		"desc": "새 부리 같은 이빨로 성게와 소라를 깨 먹는 갯바위의 폭군. 한여름 바위 벽에 바짝 붙는다.",
+	},
+	"bulgbari": {
+		"name": "붉바리", "rarity": "legend",
+		"min_cm": 25.0, "max_cm": 50.0, "strength": 0.8, "price": 38000, "stamina": 1.5, "gear_help": 0.85,
+		"weight": 0.12, "night": 0.5, "zone": [0.6, 1.2, 1.2], "tana": [0.0, 0.4, 2.2], "season_floor": 0.0,
+		"weather": {"cloudy": 1.3},
+		"beat": 2.8, "habit": "hole", "catalog": "bulgbari", "grill": "bulgbari-gui",
+		"desc": "붉은 점이 박힌 귀한 바위 고기. 물이 따뜻한 여름과 가을 저녁에만 먹이를 찾아 나온다.",
+	},
+	"jeongaengi": {
+		"name": "전갱이", "rarity": "common",
+		"min_cm": 13.0, "max_cm": 35.0, "strength": 0.4, "price": 3500, "stamina": 0.8,
+		"weight": 3.2, "night": 0.6, "zone": [0.7, 1.4, 1.0], "tana": [1.4, 1.2, 0.2], "season_floor": 0.03,
+		"weather": {},
+		"beat": 6.5, "habit": "speed", "catalog": "jeongaengi", "grill": "jeongaengi-gui",
+		"desc": "여름과 가을 밤 방파제 불빛에 떼로 모인다. 작아도 달리는 힘이 좋다.",
+	},
+	"godeungeo": {
+		"name": "고등어", "rarity": "common",
+		"min_cm": 18.0, "max_cm": 42.0, "legal_cm": 21.0, "strength": 0.5, "price": 4000, "stamina": 0.9,
+		"weight": 2.8, "night": -0.3, "zone": [0.5, 1.3, 1.5], "tana": [1.6, 1.1, 0.1], "season_floor": 0.03,
+		"weather": {},
+		"beat": 6.0, "habit": "speed", "catalog": "godeungeo", "grill": "godeungeo-gui",
+		"desc": "가을이면 떼로 몰려오는 등 푸른 고기. 걸리면 쉬지 않고 이리저리 내달린다.",
+	},
+	"borimyeol": {
+		"name": "보리멸", "rarity": "common",
+		"min_cm": 12.0, "max_cm": 28.0, "strength": 0.3, "price": 3500, "stamina": 0.7,
+		"weight": 2.4, "night": -0.6, "zone": [0.5, 1.1, 1.4], "tana": [0.0, 0.2, 2.0], "season_floor": 0.03,
+		"weather": {"sunny": 1.2},
+		"beat": 7.0, "habit": "shake", "catalog": "borimyeol", "grill": "borimyeol-gui",
+		"desc": "여름 모래밭의 은빛 아가씨. 깨끗한 모래 바닥을 떼 지어 다닌다.",
+	},
+	"busiri": {
+		"name": "부시리", "rarity": "rare",
+		"min_cm": 45.0, "max_cm": 95.0, "strength": 0.88, "price": 15000, "stamina": 1.6, "gear_help": 0.85,
+		"weight": 0.45, "night": -0.2, "zone": [0.0, 0.6, 2.2], "tana": [1.6, 1.1, 0.2], "season_floor": 0.03,
+		"weather": {"windy": 1.3},
+		"beat": 2.6, "habit": "speed", "catalog": "busiri", "grill": "busiri-gui",
+		"desc": "빠른 물살을 타고 다니는 힘센 떠돌이. 걸리면 줄이 다 풀릴 듯 먼바다로 내달린다.",
 	},
 }
 
@@ -118,6 +204,9 @@ static func weight_of(id: String, ctx: Dictionary) -> float:
 	var d: float = clampf(ctx.get("depth", 0.5), 0.0, 1.0)
 	var z: Array = f.zone
 	w *= lerpf(z[0], z[1], d * 2.0) if d < 0.5 else lerpf(z[1], z[2], (d - 0.5) * 2.0)
+	# 채비 수심 (안 주면 따지지 않는다)
+	if ctx.has("tana") and f.has("tana"):
+		w *= float(f.tana[clampi(int(ctx.tana), 0, 2)])
 	# 미끼
 	var bait: String = ctx.get("bait", "")
 	if not bait.is_empty():
@@ -128,6 +217,9 @@ static func weight_of(id: String, ctx: Dictionary) -> float:
 	w *= season_mult(id, int(ctx.get("month", 0)))
 	# 낚시터 (갯바위는 바위 고기와 감성돔이 잘 나온다. Spots)
 	w *= Spots.fish_mult(ctx.get("spot", "breakwater"), id)
+	# 오늘 떼로 들어온 고기 (SeaDay.school)
+	if ctx.get("school", "") == id:
+		w *= SeaDay.SCHOOL_MULT
 	# 연속 PERFECT 같은 버프
 	if f.rarity != "common":
 		w *= ctx.get("rare_boost", 1.0)
@@ -186,10 +278,14 @@ static func habit_text(id: String) -> String:
 	return {
 		"dive": "물자마자 바위로 세게 파고들어요. 첫 번째 차고 나갈 때를 버텨요",
 		"shake": "짧게 자주 처박아요. 좌우를 부지런히 맞춰요",
-		"long": "한 번 차고 나가면 길게 가요. 장력을 식히며 버텨요",
-		"jump": "물 위로 뛰어올라 바늘을 털어요. 뛰는 동안 손을 떼지 마요",
+		"long": "곧게 길게 내달려요. 손을 떼 줄을 내주고 다시 감아요",
+		"jump": "물 위로 뛰어올라 바늘을 털어요. 뛰는 동안 끌지 말고 누른 채 버텨요",
 		"tap": "툭툭 가볍게 자주 당겨요. 손맛이 잘고 빨리 올라와요",
 		"side": "납작한 몸을 눕혀 같은 쪽으로만 버텨요. 반대로 끌어 줘요",
+		"glide": "바닥에 납작 붙어 묵직하게 버텨요. 대를 세워 떼어 내요",
+		"bolt": "바위굴로 곧장 처박아요. 첫 동작에 대를 세워 버텨요",
+		"speed": "쉬지 않고 내달려요. 달릴 땐 손을 떼 줄을 내줘요",
+		"nod": "머리를 크게 흔들어요. 톡톡 끊어 누르며 달래요",
 		"hole": "다 끌려왔다 싶을 때 발밑 바위틈으로 처박아요. 끝까지 버텨요",
 	}.get(get_fish(id).get("habit", ""), "")
 
@@ -216,9 +312,16 @@ static func stars(id: String, size_cm: float) -> int:
 
 
 ## 포획금지체장 이하라 놓아줘야 하는지
-static func must_release(id: String, size_cm: float) -> bool:
+static func must_release(id: String, size_cm: float, month := 0) -> bool:
 	var f := get_fish(id)
+	if is_closed(id, month):
+		return true
 	return f.has("legal_cm") and size_cm <= float(f.legal_cm)
+
+
+## 그 달이 금어기인지
+static func is_closed(id: String, month: int) -> bool:
+	return month in get_fish(id).get("closed", [])
 
 
 ## 보통 먹지 않고 놓아주는 고기인지
@@ -227,8 +330,10 @@ static func is_bycatch(id: String) -> bool:
 
 
 ## 놓아줘야 하는 까닭 한 줄 (잡은 카드)
-static func legal_text(id: String) -> String:
+static func legal_text(id: String, month := 0) -> String:
 	var f := get_fish(id)
+	if is_closed(id, month):
+		return "%d월은 %s 금어기라 놓아줘야 해요" % [month, f.name]
 	if not f.has("legal_cm"):
 		return ""
 	return "%s %dcm 이하는 법으로 놓아줘야 해요" % [f.name, int(f.legal_cm)]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bic2756m1jlpi"
-path="res://.godot/imported/bg_tackle_shop.jpg-0a082d335e0d83f542d510c615e6ff90.ctex"
+uid="uid://pskfqkbvuqxh"
+path="res://.godot/imported/fish_godeungeo.png-6768e301c06a441edfdc6636a49ea1e3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/bg_tackle_shop.jpg"
-dest_files=["res://.godot/imported/bg_tackle_shop.jpg-0a082d335e0d83f542d510c615e6ff90.ctex"]
+source_file="res://assets/art/fish_godeungeo.png"
+dest_files=["res://.godot/imported/fish_godeungeo.png-6768e301c06a441edfdc6636a49ea1e3.ctex"]
 
 [params]
 

@@ -33,6 +33,8 @@ static func facts(id: String) -> Array:
 		["사는 곳", where],
 		["잘 무는 때", when],
 		["제철", season_text(FishDB.season_months(id))],
+		["낚시터", spots_text(id)],
+		["채비 수심", tana_text(id)],
 		["좋아하는 날씨", ", ".join(PackedStringArray(weather_names)) if not weather_names.is_empty() else "가리지 않아요"],
 		["좋아하는 미끼", ", ".join(PackedStringArray(baits)) if not baits.is_empty() else "크릴로도 충분해요"],
 		["힘", "●".repeat(power) + "○".repeat(5 - power)],
@@ -41,6 +43,25 @@ static func facts(id: String) -> Array:
 	if not habit.is_empty():
 		out.append(["버릇", habit])
 	return out
+
+
+## 잘 나오는 낚시터 (배율 0.3 이상)
+static func spots_text(id: String) -> String:
+	var names: Array = []
+	for sp in Spots.SPOTS:
+		if Spots.fish_mult(sp, id) >= 0.3:
+			names.append(Spots.get_spot(sp).name)
+	return ", ".join(PackedStringArray(names))
+
+
+## 잘 무는 채비 수심
+static func tana_text(id: String) -> String:
+	var t: Array = FishDB.get_fish(id).get("tana", [1.0, 1.0, 1.0])
+	var best := 1
+	for i in 3:
+		if float(t[i]) > float(t[best]):
+			best = i
+	return FishDB.TANA_NAMES[best]
 
 
 ## 제철 달들을 이어진 구간으로. 예: [1, 2, 3, 11, 12] → "11월~3월"

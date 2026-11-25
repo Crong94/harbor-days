@@ -157,6 +157,7 @@ var bait := "krill"
 var tana := 1 # 채비 수심: 0 상층, 1 중층, 2 바닥
 var spot := "breakwater" # 낚시터 (Spots). 나오는 고기와 크기가 달라진다
 var weather := "sunny"
+var school := "" # 오늘 떼로 들어온 어종 (SeaDay)
 var month := 0 # 게임 달 (1~12). 0이면 철을 따지지 않는다 (테스트)
 var bite_mult := 1.0 # 물때, 날씨에 따른 입질 속도 (클수록 빨리)
 
@@ -347,7 +348,7 @@ func _hook() -> void:
 			boost *= 2.0
 		fish_id = FishDB.pick_ctx(rng, {
 			"brightness": brightness, "depth": cast_power, "bait": bait,
-			"weather": weather, "rare_boost": boost, "spot": spot, "month": month, "tana": tana,
+			"weather": weather, "rare_boost": boost, "spot": spot, "month": month, "school": school, "tana": tana,
 		})
 	fish_size = FishDB.roll_size(rng, fish_id, _size_bonus + float(Spots.get_spot(spot).size_bonus))
 	tension = 0.3
@@ -583,7 +584,7 @@ func _update_reel(dt: float, held: bool) -> void:
 			"shake":
 				escape += (0.15 + s * 0.2) * easy * dt
 			_:
-				escape += (0.2 + s * 0.3) * easy * dt
+				escape += (0.3 + s * 0.45) * easy * dt
 	else:
 		escape = maxf(0.0, escape - (0.45 if countering else 0.2) * dt)
 
@@ -624,6 +625,8 @@ func _update_reel(dt: float, held: bool) -> void:
 			"dive":
 				if not countering:
 					distance += (0.05 + s * 0.06) * dt
+	elif not held and not exhausted:
+		distance += s * 0.06 * dt # 손을 떼고 쉬는 동안에도 조금씩 끌고 나간다
 	# 드랙: 위험 구간에서는 릴이 줄을 조금씩 내준다. 고기는 멀어지지만 줄은 바로 끊기지 않는다
 	drag_slip = tension >= TENSION_DANGER and not exhausted
 	if drag_slip:

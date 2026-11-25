@@ -42,6 +42,17 @@ static func lift_from_drag(dy: float, steer_range: float) -> float:
 	return clampf(dy / maxf(steer_range, 1.0), 0.0, 1.0)
 
 
+## 처음 보는 동작 안내 [제목, 조작]
+static func move_tip(mv: String) -> Array:
+	return {
+		"side": ["옆으로 달려요", "누른 채 물고기 반대쪽으로 끌어 버텨요"],
+		"dive": ["바닥으로 처박아요", "누른 채 아래로 끌어 낚싯대를 세워요"],
+		"run": ["먼바다로 내달려요", "손을 떼서 줄을 내줘요. 멈추면 다시 눌러 감아요"],
+		"shake": ["머리를 흔들어요", "꾹 누르지 말고 톡톡 끊어 눌러요"],
+		"jump": ["물 위로 뛰어올라요", "끌지 말고 누른 채 그대로 버텨요"],
+	}.get(mv, ["", ""])
+
+
 ## 장력 게이지 구간 (아래부터): [끝 값, 색 이름]. 느슨 → 알맞음 → 드랙(줄이 풀리기 시작) → 위험
 static func gauge_zones() -> Array:
 	return [

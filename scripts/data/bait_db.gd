@@ -15,29 +15,34 @@ const BAITS := {
 	},
 	"worm": {
 		"name": "청갯지렁이", "price": 4000, "amount": 10, "wait": 0.9, "icon": "bait-1",
-		"likes": ["bolak", "noraemi", "ureok"],
+		"likes": ["bolak", "noraemi", "ureok", "dodari", "borimyeol"],
 		"desc": "꿈틀거려서 바위 물고기들이 못 참는다.",
 	},
 	"shrimp": {
 		"name": "생새우", "price": 6000, "amount": 8, "wait": 1.0, "icon": "bait-2",
-		"likes": ["gamseongdom", "bolak", "nongeo"],
+		"likes": ["gamseongdom", "bolak", "nongeo", "chamdom", "gwangeo", "busiri"],
 		"desc": "비싸지만 큰 고기가 좋아하는 미끼. 감성돔 꾼들이 쓴다.",
 	},
 	"squid": {
 		"name": "오징어살", "price": 5000, "amount": 10, "wait": 1.05, "icon": "bait-4",
-		"likes": ["ssombaengi", "ureok"],
+		"likes": ["ssombaengi", "ureok", "bulgbari", "gwangeo"],
 		"desc": "질겨서 잘 안 떨어진다. 바닥 고기들이 좋아한다.",
 	},
 	"paste": {
 		"name": "떡밥", "price": 3000, "amount": 12, "wait": 0.85, "icon": "bait-7",
-		"likes": ["hakgongchi", "mangsang"],
+		"likes": ["hakgongchi", "mangsang", "bengedom", "jeongaengi"],
 		"desc": "물에 풀려서 떼고기를 모은다. 학공치와 망상어가 잘 모인다.",
+	},
+	"shell": {
+		"name": "소라살", "price": 8000, "amount": 6, "wait": 1.15, "icon": "bait-3",
+		"likes": ["doldom", "bulgbari"],
+		"desc": "단단한 걸 깨 먹는 갯바위 돔이 좋아한다. 잔챙이는 잘 못 건드린다.",
 	},
 }
 
 const DEFAULT := "krill"
 ## 상점에 진열하는 순서
-const ORDER := ["krill", "worm", "shrimp", "squid", "paste"]
+const ORDER := ["krill", "worm", "shrimp", "squid", "paste", "shell"]
 
 
 static func bait(id: String) -> Dictionary:
