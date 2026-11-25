@@ -9,9 +9,13 @@ extends RefCounted
 ## - 캐스팅 포인트: 바다에 물고기가 모인 자리(point_depth)가 보인다. 거기 맞춰 던지면 NICE CAST, 입질이 빠르고 큰 고기가 잘 나온다
 ## - 챔질 판정: 찌가 잠기는 한가운데(PERFECT 구간)에 채면 PERFECT. 물고기 체력이 깎인 채로 시작한다
 ## - 연속 PERFECT: 3번 이상 이어지면 "물 오름" 상태가 되어 희귀 어종이 잘 나온다
-## - 줄다리기: 물고기가 왼쪽이나 오른쪽으로 차고 나가면(run_dir) 누른 채 반대로 끌어야(steer) 버틴다.
-##   잘 버티면 물고기 체력(fish_hp)이 크게 깎인다. 체력이 0이 되면 지쳐서(exhausted) 빨리 끌려온다
-##   반대로 끌지 않고 두면 escape가 차올라 물고기가 바위틈으로 파고든다 (실패 "escaped")
+## - 줄다리기: 물고기가 다섯 가지 동작(move)을 하고 동작마다 버티는 법이 다르다 (2026-11-25)
+##   side 옆으로 달리기: 누른 채 반대로 끈다 / run 곧게 내달리기: 손을 떼서 줄을 내준다
+##   dive 바닥으로 처박기: 누른 채 아래로 끌어 대를 세운다 / shake 머리 흔들기: 톡톡 끊어 누른다
+##   jump 바늘털이: 끌지 말고 누른 채 버틴다
+##   잘 버티면(countering) 물고기 체력(fish_hp)이 크게 깎인다. 체력이 0이 되면 지쳐서(exhausted) 빨리 끌려온다
+##   그냥 두면 escape가 차올라 놓친다 (실패 "escaped", "shaken", "jumped")
+##   동작 수(moves_left)는 힘과 크기로 정한다. 작은 고기는 0~1번, 큰 고기는 2~3번
 ##
 ## 실제 찌낚시 기준 (docs/찌낚시_동작_조사.md)
 ## - 순간적인 찌 떨림(톡톡)에 채면 헛챔질. 찌가 계속 잠길 때 챈다
@@ -40,16 +44,33 @@ const DRIFT_MISS := 0.5 # 흘러간 정도를 포인트와의 거리로 칠 때 
 const MEND_SAFE := 1.4 # 이만큼(초) 넘게 계속 잡으면 찌가 끌려온다
 const MEND_DRAG := 0.06 # 끌려올 때 1초에 줄어드는 거리
 const FORGIVING_WAIT := 3.0
-## 어종별 버릇 (FishDB habit): dive 처음에 바위로 세게 파고듦, shake 짧고 잦게 처박음, long 길게 차고 나감, jump 바늘털이,
-## tap 짧고 가볍게 툭툭 (볼락), side 몸을 눕혀 같은 쪽으로 버팀 (망상어), hole 발밑에 와서 바위틈으로 처박음 (쏨뱅이)
+## 어종별 버릇 (FishDB habit)마다 섞이는 동작. 한 동작을 여러 어종이 함께 쓴다: 움직임만 보고 어종을 알 수 없게
+const HABIT_MOVES := {
+	"tap": {"side": 3.0, "shake": 2.0},
+	"side": {"side": 4.0, "shake": 1.0},
+	"shake": {"shake": 3.0, "dive": 2.0, "side": 1.0},
+	"hole": {"dive": 3.0, "side": 2.0},
+	"dive": {"dive": 4.0, "side": 1.0, "run": 1.0},
+	"jump": {"jump": 3.0, "run": 2.0, "side": 2.0},
+	"long": {"run": 3.0, "side": 2.0, "dive": 2.0},
+	"glide": {"dive": 3.0, "shake": 2.0, "side": 1.0},
+	"bolt": {"dive": 3.0, "run": 2.0, "side": 2.0},
+	"speed": {"run": 3.0, "side": 3.0, "shake": 1.0},
+	"nod": {"shake": 3.0, "run": 2.0, "dive": 2.0},
+}
 const SIDE_KEEP := 0.8 # side: 앞서 간 쪽으로 다시 차고 나갈 확률
 const SIDE_REEL := 0.7 # side: 몸을 눕혀 버티는 동안 덜 끌려온다
 const HOLE_AT := 0.3 # hole: 이 거리 안으로 들어오면 한 번 바위틈으로 처박는다
 const HOLE_HP := 0.3 # hole: 처박을 때 되살아나는 체력
-const LONG_POWER := 1.2 # long(감성돔): 차고 나가는 힘. 힘겨루기 장력을 낮출 때 감성돔 난이도는 그대로 두려고 올림
+const LONG_POWER := 1.2 # long(감성돔): 차고 나가는 힘
 const REST_MULT := 1.7 # 차고 나간 뒤 쉬는 시간 배율 (2026-11-19 사용자: 힘겨루기가 너무 자주 나온다)
 const BEAT_BASE := 3.1 # 당기는 힘이 오르내리는 박자 (FishDB beat가 없을 때)
-const JUMP_CHANCE := 0.45
+const RIPPLE := 0.045 # 당기는 박자가 장력에 실리는 폭 (투둑투둑 손맛)
+const MAX_DISTANCE := 1.35 # 줄을 끌고 나가면 처음보다 이만큼까지 멀어진다
+const TAP_KEEP := 0.5 # shake: 다시 누른 지 이 안이면 잘 버티는 중
+const RUN_FREE_TENSION := 0.45 # run: 손을 떼 줄을 내줄 때 머무는 장력
+const JUMP_TENSION := 0.12 # jump: 공중에서 느슨해진 장력
+const RELEASE_GRACE := 0.5 # 동작이 끝난 뒤 이만큼은 느슨함을 세지 않는다
 const JUMP_TIME := 0.7
 
 ## 캐스팅 포인트 판정 (던진 거리와 포인트 거리 차이)
@@ -57,7 +78,7 @@ const CAST_NICE := 0.05
 const CAST_GOOD := 0.12
 
 ## 줄다리기
-const TENSION_DOWN := 0.7 # 손을 떼면 1초에 풀리는 장력
+const TENSION_DOWN := 0.38 # 손을 떼면 1초에 풀리는 장력
 const REEL_SPEED := 0.17
 const HP_DRAIN := 0.15 # 누르고 감을 때 물고기 체력이 깎이는 속도 (힘 0.5 기준 근처)
 const HP_COUNTER := 0.24 # 반대로 버틸 때 더 깎이는 양
@@ -121,6 +142,10 @@ var perfect_streak := 0
 ## 줄다리기
 var steer := 0.0 # 입력: 누른 채 좌우로 끈 정도 -1~1 (화면에서 넣는다)
 var fish_hp := 1.0
+var steer_y := 0.0 # 입력: 누른 채 아래로 끈 정도 0~1
+var move := "" # 지금 동작 (side, run, dive, shake, jump). 쉬면 빈 문자열
+var moves_left := 0 # 남은 동작 수
+var dist_rate := 0.0 # 거리가 변하는 빠르기 (1초). 양수면 멀어지는 중
 var run_dir := 0 # 물고기가 차고 나가는 방향 -1 왼쪽, 1 오른쪽, 0 쉬는 중
 var fish_x := 0.0 # 물고기가 옆으로 끌고 간 정도 -1~1 (화면에서 줄 각도)
 var exhausted := false
@@ -129,6 +154,7 @@ var escape := 0.0 # 차고 나가는 걸 그냥 두면 차오른다. 1이 되면
 
 ## 오늘의 바다와 미끼 (화면에서 넣는다)
 var bait := "krill"
+var tana := 1 # 채비 수심: 0 상층, 1 중층, 2 바닥
 var spot := "breakwater" # 낚시터 (Spots). 나오는 고기와 크기가 달라진다
 var weather := "sunny"
 var month := 0 # 게임 달 (1~12). 0이면 철을 따지지 않는다 (테스트)
@@ -156,6 +182,10 @@ var _run_power := 0.0
 var _size_bonus := 0.0
 var _mend_hold := 0.0
 var _beat := 0.0
+var _beat_mix := 1.0
+var _tap_t := 9.0
+var _was_held := false
+var _grace := 0.0
 
 
 ## 다음 캐스팅 포인트를 정한다. 던질 수 있는 거리 안에서 고른다.
@@ -317,7 +347,7 @@ func _hook() -> void:
 			boost *= 2.0
 		fish_id = FishDB.pick_ctx(rng, {
 			"brightness": brightness, "depth": cast_power, "bait": bait,
-			"weather": weather, "rare_boost": boost, "spot": spot, "month": month,
+			"weather": weather, "rare_boost": boost, "spot": spot, "month": month, "tana": tana,
 		})
 	fish_size = FishDB.roll_size(rng, fish_id, _size_bonus + float(Spots.get_spot(spot).size_bonus))
 	tension = 0.3
@@ -325,6 +355,14 @@ func _hook() -> void:
 	fish_hp = 0.75 if hook_grade == "perfect" else 1.0
 	exhausted = false
 	run_dir = 0
+	move = ""
+	steer_y = 0.0
+	dist_rate = 0.0
+	_tap_t = 9.0
+	_was_held = true
+	_grace = 0.0
+	_beat_mix = rng.randf_range(0.85, 1.15)
+	moves_left = move_budget()
 	fish_x = 0.0
 	countering = false
 	escape = 0.0
@@ -335,7 +373,7 @@ func _hook() -> void:
 	run_dir_last = 0
 	_beat = 0.0
 	beat_ticks = 0
-	_rest_time = rng.randf_range(0.6, 1.2)
+	_rest_time = rng.randf_range(0.9, 1.7)
 	if habit() == "dive":
 		_rest_time = 0.15 # 우럭: 물자마자 바위로 파고든다
 	_over_time = 0.0
@@ -388,13 +426,104 @@ func fish_pull() -> float:
 	if exhausted:
 		return 0.15
 	var wave := 0.6 + 0.4 * sin(_beat)
-	var run := _run_power if run_dir != 0 else 0.0
+	var run := _run_power if move != "" else 0.0
 	return clampf(fish_strength() * wave + run * 0.6, 0.0, 1.6)
 
 
 ## 당기는 힘이 오르내리는 박자 (1초에 도는 라디안). 볼락은 툭툭 빠르게, 감성돔은 묵직하게 느리게
 func beat() -> float:
-	return float(FishDB.get_fish(fish_id).get("beat", BEAT_BASE))
+	var own := float(FishDB.get_fish(fish_id).get("beat", BEAT_BASE))
+	# 크기에 따른 박자를 섞는다: 떨림만으로 어종을 알 수 없게, 큰 고기는 묵직하게
+	return lerpf(own, lerpf(7.0, 2.4, clampf(fish_size / 60.0, 0.0, 1.0)), 0.5) * _beat_mix
+
+
+## 이번 싸움의 동작 수. 힘(어종 + 크기)으로 정한다: 작은 고기 0~1, 중간 1~2, 큰 고기 2~3
+func move_budget() -> int:
+	var s := fish_strength()
+	if forgiving:
+		return 1
+	var n := rng.randi_range(0, 1)
+	if s >= 0.9:
+		n = 3
+	elif s >= 0.75:
+		n = 2
+	elif s >= 0.5:
+		n = rng.randi_range(1, 2)
+	return maxi(1, n) if habit() == "dive" else n
+
+
+## 물고기가 동작을 하는 중인지
+func surging() -> bool:
+	return move != "" and not exhausted
+
+
+## 버릇에 맞춰 다음 동작을 고른다
+func _pick_move() -> String:
+	if forgiving:
+		return "side" # 첫 물고기는 반대로 끌기부터 배운다
+	var hb := habit()
+	if hb == "dive" and run_count == 0:
+		return "dive" # 우럭: 물자마자 바위로 파고든다
+	var table: Dictionary = HABIT_MOVES.get(hb, {"side": 1.0})
+	var total := 0.0
+	for m in table:
+		total += table[m]
+	var r := rng.randf() * total
+	for m in table:
+		r -= table[m]
+		if r <= 0.0:
+			return m
+	return "side"
+
+
+func _start_move(m: String, easy: float) -> void:
+	var s := fish_strength()
+	var hb := habit()
+	move = m
+	_tap_t = 9.0
+	run_dir = 0
+	run_count += 1
+	_run_time = rng.randf_range(0.9, 1.5) * (0.75 + s * 0.5)
+	_run_power = (0.5 + s * 0.6) * easy
+	match m:
+		"side":
+			run_dir = -1 if rng.randf() < 0.5 else 1
+			if hb == "side" and run_dir_last != 0 and rng.randf() < SIDE_KEEP:
+				run_dir = run_dir_last # 망상어: 몸을 눕혀 늘 가던 쪽으로 간다
+			run_dir_last = run_dir
+		"jump":
+			jumps += 1
+			jump_t = JUMP_TIME
+			_run_time = JUMP_TIME
+	if hb == "tap" or hb == "side":
+		_run_power *= 0.8
+	elif hb == "long":
+		_run_power *= LONG_POWER
+		if m == "run":
+			_run_time *= 1.3
+
+
+func _end_move() -> void:
+	move = ""
+	run_dir = 0
+	jump_t = 0.0
+	_grace = RELEASE_GRACE
+
+
+## 지금 동작에 맞게 버티는 중인지
+func _counter_ok(held: bool) -> bool:
+	match move:
+		"side":
+			return held and steer * run_dir <= -COUNTER_STEER
+		"run":
+			return not held
+		"dive":
+			return held and steer_y >= COUNTER_STEER
+		"shake":
+			return _tap_t < TAP_KEEP
+		"jump":
+			return held
+	return false
 
 
 func _update_reel(dt: float, held: bool) -> void:
@@ -406,92 +535,95 @@ func _update_reel(dt: float, held: bool) -> void:
 		_beat -= TAU
 		beat_ticks += 1
 
-	# 물고기 움직임: 쉬다가 왼쪽이나 오른쪽으로 차고 나간다. 어종마다 버릇이 다르다 (habit)
+	# 화면이나 시험에서 run_dir만 정해도 옆으로 달리기로 친다
+	if run_dir != 0 and move == "":
+		move = "side"
+	elif run_dir == 0 and move == "side":
+		_end_move()
+	_tap_t = 0.0 if held and not _was_held else _tap_t + dt
+	_was_held = held
+	_grace = maxf(0.0, _grace - dt)
+	var dist0 := distance
+
+	# 물고기 움직임: 쉬다가 동작을 하나 한다. 어종마다 섞이는 동작이 다르다 (HABIT_MOVES)
 	var hb := habit()
 	# 쏨뱅이: 다 끌려왔다 싶을 때(지친 뒤라도) 발밑 바위틈으로 한 번 세게 처박는다
-	if hb == "hole" and not hole_dived and distance < HOLE_AT and jump_t <= 0.0:
+	if hb == "hole" and not hole_dived and distance < HOLE_AT and move != "jump":
 		hole_dived = true
 		exhausted = false
 		fish_hp = maxf(fish_hp, HOLE_HP)
-		run_dir = -1 if rng.randf() < 0.5 else 1
-		run_count += 1
+		_start_move("dive", easy)
 		_run_time = 1.1
 		_run_power = (0.8 + s * 0.6) * easy
-	if jump_t > 0.0:
-		# 바늘털이: 물 위로 뛰어올라 머리를 턴다. 줄이 순간 느슨해지고, 손을 떼고 있으면 바늘이 빠진다
-		jump_t -= dt
-		if not held:
-			escape += 1.3 * dt
 	if not exhausted:
-		if run_dir == 0:
+		if move == "":
 			_rest_time -= dt
-			if _rest_time <= 0.0 and jump_t <= 0.0:
-				if hb == "jump" and rng.randf() < JUMP_CHANCE:
-					jumps += 1
-					jump_t = JUMP_TIME
-					tension = minf(tension, 0.08)
-					_rest_time = rng.randf_range(0.8, 1.6)
-				else:
-					run_dir = -1 if rng.randf() < 0.5 else 1
-					if hb == "side" and run_dir_last != 0 and rng.randf() < SIDE_KEEP:
-						run_dir = run_dir_last # 망상어: 몸을 눕혀 늘 가던 쪽으로 간다
-					run_dir_last = run_dir
-					run_count += 1
-					_run_time = rng.randf_range(0.7, 1.4) * (0.7 + s * 0.6)
-					_run_power = (0.5 + s * 0.6) * easy
-					match hb:
-						"dive":
-							if run_count == 1:
-								_run_time *= 1.6
-								_run_power *= 1.5
-						"shake":
-							_run_time *= 0.5
-						"long":
-							_run_time *= 1.5
-							_run_power *= LONG_POWER
-						"tap":
-							_run_time *= 0.45 # 볼락: 짧고 가볍게 툭툭
-							_run_power *= 0.75
-						"side":
-							_run_time *= 1.2
-							_run_power *= 0.8
+			if _rest_time <= 0.0 and moves_left > 0:
+				moves_left -= 1
+				_start_move(_pick_move(), easy)
 		else:
 			_run_time -= dt
+			jump_t = maxf(0.0, jump_t - dt)
 			if _run_time <= 0.0:
-				run_dir = 0
+				_end_move()
 				_rest_time = rng.randf_range(0.9, 2.0) * (1.3 - s * 0.5) / easy * REST_MULT
-				if hb == "shake":
-					_rest_time *= 0.45 # 노래미: 짧게 자주 처박는다
-				elif hb == "tap":
-					_rest_time *= 0.55
 
-	countering = run_dir != 0 and held and steer * run_dir <= -COUNTER_STEER
-	if run_dir != 0 and not countering:
+	var busy := surging()
+	countering = busy and _counter_ok(held)
+	if move == "side" and busy and not countering:
 		fish_x = clampf(fish_x + run_dir * 0.9 * dt, -1.0, 1.0)
-		escape += (0.2 + s * 0.3) * easy * dt # 힘겨루기가 드문 만큼 한 번 한 번이 중요하다 (11-19 0.12+s*0.22에서 올림)
 	else:
 		fish_x = move_toward(fish_x, 0.0, (0.9 if countering else 0.35) * dt)
+	if busy and not countering:
+		match move:
+			"jump":
+				escape += 1.3 * dt # 뛰는 동안 손을 떼고 있으면 바늘이 빠진다
+			"run":
+				pass # 그대로 감으면 escape 대신 장력이 치솟는다
+			"shake":
+				escape += (0.15 + s * 0.2) * easy * dt
+			_:
+				escape += (0.2 + s * 0.3) * easy * dt
+	else:
 		escape = maxf(0.0, escape - (0.45 if countering else 0.2) * dt)
 
-	# 반대로 끌어 버티면 낚싯대가 힘을 받아 줘서 장력이 조금만 오른다 (안전한 선택).
-	# 다만 힘센 고기는 버티는 동안에도 장력이 오르니, 쉬는 틈에 손을 떼서 식혀야 한다. 좋은 장비일수록 덜 오른다
+	# 장력
 	var pull := fish_pull()
 	if exhausted:
 		# 지친 물고기는 버티지 못한다: 감아도 장력이 오르지 않고 알맞은 장력으로 천천히 돌아온다 (2026-11-10 사용자 요청)
 		tension = move_toward(tension, EXHAUSTED_TENSION, 0.6 * dt)
-	elif held and countering:
+	elif move == "jump":
+		# 바늘털이: 줄이 순간 느슨해진다 (뚝 떨어지지 않고 0.3초쯤에 걸쳐)
+		tension = move_toward(tension, JUMP_TENSION, 1.6 * dt)
+	elif move == "run" and not held:
+		# 드랙이 줄을 내준다: 물고기가 끌고 가니 줄은 팽팽하게 남는다
+		tension = move_toward(tension, RUN_FREE_TENSION, 0.7 * dt)
+	elif countering and move == "shake":
+		tension = move_toward(tension, 0.5, 0.4 * dt)
+	elif countering:
+		# 힘센 고기는 버티는 동안에도 장력이 오르니, 쉬는 틈에 손을 떼서 식혀야 한다. 좋은 장비일수록 덜 오른다
 		tension += (0.03 + maxf(0.0, s - 0.6) * 0.5 * tm) * dt
 	elif held:
-		tension += (TENSION_REEL + pull * TENSION_PULL) * dt * tm
+		tension += (TENSION_REEL + pull * TENSION_PULL + (_run_power * TENSION_RUN_HELD if busy else 0.0)) * dt * tm
 	else:
-		tension -= TENSION_DOWN * dt
-	if run_dir != 0 and not countering and not exhausted:
-		if held:
-			tension += _run_power * TENSION_RUN_HELD * dt * tm # 차고 나가는데 그대로 감으면 줄이 위험하다
-		else:
-			tension += _run_power * TENSION_RUN_FREE * dt * tm
-			distance += 0.07 * dt # 손을 떼면 줄이 풀려 나간다
+		tension -= (TENSION_DOWN - (_run_power * TENSION_RUN_FREE * tm if busy else 0.0)) * dt
+	# 투둑투둑: 당기는 박자가 장력에 실린다. 힘센 고기일수록 크게 (느슨할 때와 끝까지 찼을 때는 잦아든다)
+	if not exhausted and move != "jump":
+		var room := clampf(minf(tension / 0.3, (1.0 - tension) / 0.15), 0.0, 1.0)
+		tension += (RIPPLE + s * RIPPLE) * beat() * cos(_beat) * room * dt
 	tension = clampf(tension, 0.0, 1.0)
+
+	# 줄을 끌고 나간다: 동작마다 다르다
+	if busy:
+		match move:
+			"run":
+				distance += (0.05 if held else 0.07 + s * 0.11) * dt
+			"side":
+				if not countering:
+					distance += (0.02 + s * 0.04 + (0.0 if held else 0.07)) * dt
+			"dive":
+				if not countering:
+					distance += (0.05 + s * 0.06) * dt
 	# 드랙: 위험 구간에서는 릴이 줄을 조금씩 내준다. 고기는 멀어지지만 줄은 바로 끊기지 않는다
 	drag_slip = tension >= TENSION_DANGER and not exhausted
 	if drag_slip:
@@ -503,20 +635,20 @@ func _update_reel(dt: float, held: bool) -> void:
 		drain += HP_DRAIN / (0.5 + s)
 	if countering:
 		drain += HP_COUNTER / (0.5 + s)
-	if not held and run_dir == 0:
+	if not held and move == "":
 		drain -= 0.02
 	# 끈질긴 고기(감성돔)는 쉽게 지치지 않는다: 체력 깎이는 속도를 stamina로 나눈다 (2026-11-12 사용자: 감성돔 너무 쉬움)
 	drain /= float(FishDB.get_fish(fish_id).get("stamina", 1.0))
 	fish_hp = clampf(fish_hp - drain * dt, 0.0, 1.0)
 	if fish_hp <= 0.0 and not exhausted:
 		exhausted = true
-		run_dir = 0
+		_end_move()
 
 	# 거리: 물고기가 지칠수록 잘 끌려온다
-	if held:
+	if held and move != "run" and move != "jump":
 		var k := 0.35 + 0.65 * (1.0 - fish_hp)
-		if run_dir != 0 and not countering:
-			k *= 0.8 if hb == "tap" else 0.4 # 볼락의 툭툭은 가벼워서 감기는 건 그대로
+		if busy:
+			k *= 0.6 if countering else 0.3
 		if exhausted:
 			k = EXHAUSTED_REEL
 		elif tension < TENSION_SLACK:
@@ -524,21 +656,22 @@ func _update_reel(dt: float, held: bool) -> void:
 		if hb == "side" and not exhausted and not countering:
 			k *= SIDE_REEL
 		distance -= REEL_SPEED * k * reel_mult * dt
-	distance = clampf(distance, 0.0, 1.0)
+	distance = clampf(distance, 0.0, MAX_DISTANCE)
+	dist_rate = lerpf(dist_rate, (distance - dist0) / maxf(dt, 0.0001), 1.0 - exp(-10.0 * dt))
 
 	_over_time = _over_time + dt if tension >= 1.0 else 0.0
-	_slack_time = _slack_time + dt if tension <= 0.06 and not exhausted else 0.0
+	_slack_time = _slack_time + dt if tension <= 0.06 and not exhausted and _grace <= 0.0 and not busy else 0.0
 
 	if _over_time >= BREAK_HOLD:
 		_fail("broke")
 	elif escape >= 1.0:
-		_fail("jumped" if jump_t > 0.0 else "escaped")
+		_fail({"jump": "jumped", "shake": "shaken"}.get(move, "escaped"))
 	elif _slack_time >= (SLACK_LIMIT_FORGIVING if forgiving else SLACK_LIMIT) + slack_bonus:
 		_fail("slack")
 	elif distance <= land_at:
 		catch_count += 1
 		forgiving = false
-		run_dir = 0
+		_end_move()
 		state = State.CAUGHT
 		new_point()
 
@@ -546,9 +679,9 @@ func _update_reel(dt: float, held: bool) -> void:
 func _fail(reason: String) -> void:
 	fail_reason = reason
 	nibble = 0.0
-	run_dir = 0
+	_end_move()
 	_timer = FAIL_SHOW_TIME
-	if reason in ["nibble", "early", "missed", "broke", "slack", "escaped", "jumped"]:
+	if reason in ["nibble", "early", "missed", "broke", "slack", "escaped", "jumped", "shaken"]:
 		perfect_streak = 0
 	state = State.FAILED
 	new_point()
@@ -582,11 +715,13 @@ static func fail_message(reason: String) -> String:
 		"slack":
 			return "줄이 느슨해진 사이 바늘이 빠졌어요. 손을 너무 오래 뗐어요"
 		"escaped":
-			return "물고기가 바위틈으로 파고들었어요. 아래 판에 방향이 뜨면 손가락을 그쪽으로 끌어요"
+			return "물고기가 바위틈으로 파고들었어요. 흐린 화살표가 뜨면 누른 채 그쪽으로 끌어요"
 		"retrieved":
 			return "줄을 거뒀어요. 포인트에 맞춰 다시 던져요"
 		"jumped":
-			return "바늘털이에 바늘이 빠졌어요. 물고기가 뛰어오르면 손을 떼지 말고 계속 감아요"
+			return "바늘털이에 바늘이 빠졌어요. 물고기가 뛰어오르면 끌지 말고 누른 채 버텨요"
+		"shaken":
+			return "머리를 흔드는 사이 바늘이 빠졌어요. 고리가 깜빡이면 톡톡 끊어 눌러요"
 	return ""
 
 
@@ -609,4 +744,6 @@ static func fail_short(reason: String) -> String:
 			return "회수"
 		"jumped":
 			return "바늘털이!"
+		"shaken":
+			return "바늘이 빠졌어요"
 	return ""

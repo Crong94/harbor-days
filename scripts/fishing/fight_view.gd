@@ -29,12 +29,17 @@ static func line_sag(tension: float) -> float:
 
 ## 남은 줄 (m)
 static func line_meters(distance: float, cast_power: float) -> int:
-	return int(ceil(clampf(distance, 0.0, 1.0) * cast_power * LINE_M))
+	return int(ceil(clampf(distance, 0.0, FishingLogic.MAX_DISTANCE) * cast_power * LINE_M))
 
 
 ## 누른 채 끈 거리(px)를 버티기 값 -1~1로
 static func steer_from_drag(dx: float, steer_range: float) -> float:
 	return clampf(dx / maxf(steer_range, 1.0), -1.0, 1.0)
+
+
+## 누른 채 아래로 끈 거리(px)를 대 세우기 값 0~1로
+static func lift_from_drag(dy: float, steer_range: float) -> float:
+	return clampf(dy / maxf(steer_range, 1.0), 0.0, 1.0)
 
 
 ## 장력 게이지 구간 (아래부터): [끝 값, 색 이름]. 느슨 → 알맞음 → 드랙(줄이 풀리기 시작) → 위험
