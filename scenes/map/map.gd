@@ -772,6 +772,7 @@ func _build_tank_sheet() -> void:
 	v.add_child(_tank_title)
 	v.add_child(UiKit.paragraph("수조 고기는 살아 있어서 상하지 않아요. 꺼내면 오늘 잡은 것처럼 싱싱해요", "caption", UiKit.INK_SOFT))
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 560)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8
@@ -845,6 +846,7 @@ func _build_gift_sheet() -> void:
 	v.add_child(_gift_title)
 	v.add_child(UiKit.paragraph("하루에 한 번 줄 수 있어요. 좋아하는 걸 주면 더 친해져요", "caption", UiKit.INK_SOFT))
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 520)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)

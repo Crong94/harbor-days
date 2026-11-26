@@ -59,6 +59,7 @@ func _ready() -> void:
 	head.add_child(close_btn)
 	v.add_child(_make_tabs())
 	_scroll = ScrollContainer.new()
+	DragScroll.attach(_scroll)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_scroll)

@@ -132,6 +132,7 @@ func _build_drawer() -> void:
 	head.add_child(close_btn)
 	col.add_child(UiKit.gap(10))
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(scroll)

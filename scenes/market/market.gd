@@ -72,10 +72,18 @@ func _build_yongpal() -> void:
 	var tag := UiKit.name_label("오용팔", Color(0, 0, 0, 0), 28)
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	bv.add_child(tag)
-	_talk = UiKit.paragraph(GameState.line(GREETINGS.pick_random()), "body", UiKit.FOAM)
+	_talk = UiKit.paragraph(GameState.line(_greeting()), "body", UiKit.FOAM)
 	_talk.add_theme_font_size_override("font_size", 20)
 	bv.add_child(_talk)
 	holder.add_child(UiKit.gap(18))
+
+
+## 오늘 값이 오른 고기가 있으면 그 얘기로 맞는다
+func _greeting() -> String:
+	var hot := Market.hot_fish(GameState.day)
+	if not hot.is_empty():
+		return "오늘은 %s 값이 좋아. 있으면 가져와 봐." % FishDB.get_fish(hot).name
+	return GREETINGS.pick_random()
 
 
 func _build_sheet() -> void:
@@ -101,6 +109,7 @@ func _build_sheet() -> void:
 	v.add_child(tip)
 	v.add_child(UiKit.gap(4))
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
@@ -130,13 +139,17 @@ func _refresh() -> void:
 		var sa := spoiling.has(ea)
 		if sa != spoiling.has(eb):
 			return sa
-		return Market.price(ea.id, ea.size) > Market.price(eb.id, eb.size))
+		return Market.price(ea.id, ea.size, GameState.day) > Market.price(eb.id, eb.size, GameState.day))
 	for i in order:
 		var e: Dictionary = GameState.inventory[i]
 		var sell := UiKit.game_button("팔기")
 		sell.pressed.connect(_sell.bind(e))
-		var note := "시장이 나아요" if Market.better_here(e.id, e.size) else ""
-		_list.add_child(FishLine.make(e, GameState.day, GameState.format_won(Market.price(e.id, e.size)), note, sell))
+		# 오늘 시세 (어제보다 오르고 내린 폭)와 시장이 나은 고기 표시
+		var trend := Market.change_text(e.id, GameState.day)
+		var note := "시세 " + trend
+		if Market.better_here(e.id, e.size):
+			note += "  ·  시장이 나아요"
+		_list.add_child(FishLine.make(e, GameState.day, GameState.format_won(Market.price(e.id, e.size, GameState.day)), note, sell))
 
 
 func _sell(e: Dictionary) -> void:

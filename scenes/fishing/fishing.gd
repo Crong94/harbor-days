@@ -99,8 +99,10 @@ var _mend_btn: Button
 var _prompt_row: CenterContainer # 아래 가운데 지금 할 일 (짧게)
 var _prompt_pill: PanelContainer
 var _prompt: Label
-var _prompt_style: StyleBoxFlat
-var _prompt_style_hot: StyleBoxFlat
+var _prompt_sub: Label # 코치 둘째 줄 (왜 그런지, 짧게)
+var _prompt_icon: Label # 코치 왼쪽 동그라미 안 기호 (← → ! ✓)
+var _prompt_badge: PanelContainer
+var _prompt_key := "" # 바뀔 때만 톡 튀어 오르게
 var _flash: ColorRect # 챔질 순간 번쩍
 var _hint_row: CenterContainer
 var _bait_sheet: Control
@@ -621,10 +623,7 @@ func _on_state_changed() -> void:
 		_hint_sticky = true
 	elif s == FishingLogic.State.READY and _hint_sticky:
 		pass # 실패 안내는 다시 던지기 시작할 때까지 남긴다
-	elif tutorial:
-		_hint_sticky = false
-		_set_hint(HINTS.get(s, ""), UiKit.CORAL_DEEP if s == FishingLogic.State.BITE else UiKit.INK)
-	else:
+	else: # 할 일 안내는 아래 코치(_update_prompt)가 맡는다. 위 말풍선은 실패 까닭만 (11-26)
 		_hint_sticky = false
 		_set_hint("", UiKit.INK)
 	_play_state_sound(s)
@@ -873,27 +872,41 @@ func _build_hud() -> void:
 	oh.add_child(_order_prog)
 	_order_card.visible = false
 
-	# 지금 할 일 (아래 가운데 엄지 자리, 짧게). 입질 때는 산호색으로 콩콩 뛴다
+	# 코치: 지금 할 일 (11-26 사용자: 줄다리기 안내가 화살표 하나라 뭘 할지 모르겠다. 문구를 예쁘게).
+	# 왼쪽 동그라미 기호 + 큰 글(할 일) + 작은 글(까닭). 상황 색: 보통 남색, 입질·위험 산호, 예고 햇살, 잘하는 중 연두.
+	# 조용할 때는 아래 엄지 자리, 줄다리기 중에는 손가락을 가리지 않게 주인공 머리 위로 올라간다
 	_prompt_row = CenterContainer.new()
 	_prompt_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_prompt_row.offset_top = -132
-	_prompt_row.offset_bottom = -58
+	_prompt_row.offset_top = -150
+	_prompt_row.offset_bottom = -52
 	_prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt_row)
 	_prompt_pill = PanelContainer.new()
-	_prompt_style = UiKit.chunky(UiKit.GLASS_STRONG, UiKit.RADIUS_PILL, 0, 4)
-	_prompt_style.content_margin_left = 26
-	_prompt_style.content_margin_right = 26
-	_prompt_style.content_margin_top = 8
-	_prompt_style.content_margin_bottom = 12
-	_prompt_style_hot = _prompt_style.duplicate()
-	_prompt_style_hot.bg_color = UiKit.CORAL
-	_prompt_pill.add_theme_stylebox_override("panel", _prompt_style)
 	_prompt_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_row.add_child(_prompt_pill)
-	_prompt = UiKit.text("", "title", UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER)
-	_prompt.add_theme_font_size_override("font_size", 27)
-	_prompt_pill.add_child(_prompt)
+	var ph := UiKit.hbox(UiKit.SPACE_MD)
+	ph.alignment = BoxContainer.ALIGNMENT_CENTER
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_pill.add_child(ph)
+	_prompt_badge = PanelContainer.new()
+	_prompt_badge.custom_minimum_size = Vector2(58, 58)
+	_prompt_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(_prompt_badge)
+	_prompt_icon = UiKit.text("", "h2", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_prompt_icon.add_theme_font_override("font", UiKit.font("bold"))
+	_prompt_icon.add_theme_font_size_override("font_size", 32)
+	_prompt_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_prompt_badge.add_child(_prompt_icon)
+	var pv := UiKit.vbox(0)
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ph.add_child(pv)
+	_prompt = UiKit.text("", "title", UiKit.FOAM)
+	_prompt.add_theme_font_size_override("font_size", 29)
+	pv.add_child(_prompt)
+	_prompt_sub = UiKit.text("", "body", UiKit.FOAM_SOFT)
+	_prompt_sub.add_theme_font_size_override("font_size", 17)
+	pv.add_child(_prompt_sub)
 	_prompt_pill.hide()
 
 	# 안내 말풍선 (위쪽. 아래는 주인공 자리). 튜토리얼이나 실패했을 때만 뜬다
@@ -1012,40 +1025,54 @@ func _update_order_card() -> void:
 
 ## 아래 가운데 지금 할 일. 입질 때는 산호색 알약이 콩콩 뛴다
 func _update_prompt() -> void:
-	var t := ""
-	var hot := false
+	var c := {}
 	if not _in_story and not _ending and not _summary.visible and not _bait_sheet.visible and not _box_sheet.visible:
-		match logic.state:
-			FishingLogic.State.READY:
-				t = "꾹 눌러서 힘 모으기"
-			FishingLogic.State.CHARGING:
-				t = "지금 떼요!" if _in_nice_zone else "포인트에서 손 떼기"
-				hot = _in_nice_zone
-			FishingLogic.State.WAITING:
-				if logic.nibble > 0.0:
-					t = "톡톡은 참아요"
-				elif logic.over_mend:
-					t = "너무 당겨요! 견제를 잠깐 떼요"
-					hot = true
-				elif logic.slipped() and not logic.mending:
-					t = "찌가 흘러가요. 견제!"
-				else:
-					t = "찌가 쭉 잠기면 탭!"
-			FishingLogic.State.BITE:
-				t = "지금 탭!"
-				hot = true
-			FishingLogic.State.FAILED:
-				t = "탭해서 다시 던지기" if logic.can_skip_fail() else ""
-	if _prompt.text != t:
-		_prompt.text = t
+		c = FishCoach.coach_for(logic, _in_nice_zone, tutorial)
+	var t: String = c.get("title", "")
 	_prompt_pill.visible = not t.is_empty()
-	if _prompt_pill.get_meta("hot", false) != hot:
-		_prompt_pill.set_meta("hot", hot)
-		_prompt_pill.add_theme_stylebox_override("panel", _prompt_style_hot if hot else _prompt_style)
-		_prompt.add_theme_color_override("font_color", UiKit.INK if hot else UiKit.FOAM)
+	if t.is_empty():
+		_prompt_key = ""
+		return
+	var kind: String = c.get("kind", "calm")
+	var key := "%s|%s|%s" % [t, c.get("sub", ""), kind]
+	if key != _prompt_key:
+		var first := _prompt_key.split("|")[0] != t
+		_prompt_key = key
+		_prompt.text = t
+		_prompt_sub.text = c.get("sub", "")
+		_prompt_sub.visible = not _prompt_sub.text.is_empty()
+		_prompt_icon.text = c.get("icon", "")
+		var bg: Color = {"calm": UiKit.GLASS_STRONG, "hot": UiKit.CORAL, "warn": UiKit.SUN, "good": UiKit.LEAF}.get(kind, UiKit.GLASS_STRONG)
+		var on_dark := kind == "calm"
+		var st := UiKit.chunky(bg, UiKit.RADIUS_LG, 0, 4)
+		st.content_margin_left = 14
+		st.content_margin_right = 26
+		st.content_margin_top = 10
+		st.content_margin_bottom = 14
+		_prompt_pill.add_theme_stylebox_override("panel", st)
+		_prompt_badge.add_theme_stylebox_override("panel", UiKit.chunky(UiKit.FOAM if on_dark else UiKit.PAPER, 29, 0, 3))
+		_prompt.add_theme_color_override("font_color", UiKit.FOAM if on_dark else UiKit.INK)
+		_prompt_sub.add_theme_color_override("font_color", UiKit.FOAM_SOFT if on_dark else Color(UiKit.INK, 0.78))
+		_prompt_icon.add_theme_color_override("font_color", {"hot": UiKit.CORAL_DEEP, "warn": UiKit.GOLD_DARK, "good": Color("4f8f3a")}.get(kind, UiKit.INK))
+		if first:
+			# 깜빡이지 않게 투명도는 두고 크기만 톡
+			_prompt_pill.modulate.a = 1.0
+			_prompt_pill.pivot_offset = _prompt_pill.size / 2.0
+			_prompt_pill.scale = Vector2(0.93, 0.93)
+			_prompt_pill.create_tween().tween_property(_prompt_pill, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# 줄다리기 중에는 주인공 머리 위로 (아래는 손가락 자리)
+	var fighting := logic.state == FishingLogic.State.REELING
+	_prompt_row.offset_top = -560.0 if fighting else -150.0
+	_prompt_row.offset_bottom = -462.0 if fighting else -52.0
 	_prompt_pill.pivot_offset = _prompt_pill.size / 2.0
-	var s := 1.0 + (0.09 * absf(sin(_t * 10.0)) if hot else 0.0)
-	_prompt_pill.scale = Vector2(s, s)
+	# 급할 때는 콩콩, 방향 안내 기호는 그쪽으로 살랑
+	var hot := kind == "hot"
+	var sc := 1.0 + (0.07 * absf(sin(_t * 10.0)) if hot else 0.0)
+	if hot:
+		_prompt_pill.scale = Vector2(sc, sc)
+	var dir: int = c.get("dir", 0)
+	_prompt_icon.position.x = (sin(_t * 9.0) * 5.0 * dir) if dir != 0 else 0.0
+
 
 
 ## 판정 글자가 튀어 올랐다가 사라진다 (스티커처럼 굵은 외곽선).
@@ -1182,6 +1209,7 @@ func _build_box_sheet() -> void:
 	_box_just_slot = UiKit.vbox(UiKit.SPACE_XS)
 	v.add_child(_box_just_slot)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 520)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8 # 손가락으로 끌면 스크롤 (줄을 눌러 시작해도)
@@ -1359,7 +1387,7 @@ func _build_card() -> void:
 		if _card_lock <= 0.0:
 			_free_catch())
 	btns.add_child(_card_free)
-	_card_keep = UiKit.game_button("쿨러에 넣기", UiKit.CORAL, Vector2(250, 76), 26)
+	_card_keep = UiKit.game_button("아이스박스에 넣기", UiKit.CORAL, Vector2(250, 76), 26)
 	_card_keep.pressed.connect(func():
 		if _card_lock <= 0.0:
 			_keep_catch())
@@ -1398,7 +1426,7 @@ func _show_card() -> void:
 	# 주문
 	_card_order.hide()
 	if not tutorial and not GameState.order_done and Orders.matches(order, id, logic.fish_size):
-		(_card_order.get_child(0) as Label).text = "주문에 맞는 고기예요. 쿨러에 넣으면 보내요"
+		(_card_order.get_child(0) as Label).text = "주문에 맞는 고기예요. 아이스박스에 넣으면 보내요"
 		_card_order.show()
 	# 아이스박스 자리
 	var cap := GameState.icebox_size
@@ -1413,7 +1441,7 @@ func _show_card() -> void:
 	_card_continue.text = FishDB.legal_text(id) if small else ("보통 먹지 않는 고기라 놓아주는 꾼이 많아요" if FishDB.is_bycatch(id) else "")
 	_card_continue.visible = not _card_continue.text.is_empty()
 	_card_keep.disabled = small
-	_card_keep.text = "작아서 못 넣어요" if small else "쿨러에 넣기"
+	_card_keep.text = "작아서 못 넣어요" if small else "아이스박스에 넣기"
 	_card_free.visible = not tutorial
 	var rare := rar != FishDB.RARITY.common
 	Sound.play_sfx("newfish" if (_card_new or rare) else "catch")
@@ -1537,6 +1565,7 @@ func _build_summary() -> void:
 	_summary_title = UiKit.text("", "h1", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(_summary_title)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)

@@ -53,6 +53,7 @@ func setup(id: String, speaker: String) -> void:
 	sheet.offset_bottom = -24
 	add_child(sheet)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8
 	sheet.add_child(scroll)

@@ -20,6 +20,11 @@ extends RefCounted
 ##   팔거나 식당에 내는 건 막지 않는다 (굳이 팔려면 팔 수 있다. 사용자 11-24). 손님은 값진 생선부터 받으니 자연히 마지막에 나간다
 ## habit: 줄다리기 버릇 (FishingLogic). dive 처음에 바위로 세게 파고듦, shake 짧고 잦게 처박음, long 길게 차고 나감, jump 바늘털이(수면 위로 뛰어 머리를 턴다. 농어),
 ##   tap 짧고 가볍게 툭툭, side 몸을 눕혀 같은 쪽으로 버팀, hole 발밑에서 바위틈으로 처박음
+## price: 마리당 기본값. 2026-11-26 실제 남해 산지 값(자연산 kg 값 × 흔히 낚이는 크기 무게)에 맞췄다.
+##   중간 크기 한 마리: 망상어 약 1천, 학공치 약 1.5천(80g 남짓, 전갱이·고등어보다 싸다), 노래미 약 4천, 볼락 약 5.5천,
+##   쏨뱅이 약 6.5천, 우럭 약 1.6만, 농어 약 2.8만, 감성돔 약 6.6만 (희귀도 배율 포함). 시장 시세는 Market.daily로 날마다 움직인다
+## bite: 입질 모양 (11-26, 남해 찌낚시 조과 글 정리). nibbles 예신(톡톡) 배율, window 본신(찌가 잠기는) 길이 배율,
+##   zone 채기 좋은 때 가운데(0.5 보통, 작으면 일찍 채야 하고 크면 늦게). bite_text는 도감과 잡은 카드의 한 줄
 ## beat: 당기는 힘이 오르내리는 박자 (낚싯대 떨림과 진동). 클수록 잘게 툭툭, 작을수록 묵직하게
 
 const RARITY := {
@@ -31,11 +36,13 @@ const RARITY := {
 const FISH := {
 	"bolak": {
 		"name": "볼락", "rarity": "common",
-		"min_cm": 12.0, "max_cm": 30.0, "legal_cm": 15.0, "strength": 0.45, "price": 4000, "stamina": 0.75,
+		"min_cm": 12.0, "max_cm": 30.0, "legal_cm": 15.0, "strength": 0.45, "price": 5000, "stamina": 0.75,
 		"weight": 6.0, "night": 0.8, "zone": [1.6, 1.0, 0.4],
 		"weather": {"cloudy": 1.3, "rain": 1.2},
 		"habit": "tap", "beat": 7.5, "catalog": "bollak", "grill": "bollak-gui",
 		"desc": "눈이 크고 어두운 바다를 좋아하는 물고기. 새벽과 밤에 잘 물고 해가 뜨면 바위틈에 숨는다.",
+		"bite": {"nibbles": 1.6, "window": 0.85, "zone": 0.44},
+		"bite_text": "톡톡 건드리다가 쭉 빨아들여요. 예신에 참고 본신에 채요",
 	},
 	"mangsang": {
 		"name": "망상어", "rarity": "common",
@@ -44,14 +51,18 @@ const FISH := {
 		"weather": {},
 		"habit": "side", "beat": 2.0, "catalog": "mangsangeo", "grill": "mangsangeo-gui",
 		"desc": "몸이 납작하고 은빛이 도는 방파제 단골. 알 대신 새끼를 낳는다. 살이 무르고 맛이 덜해서 꾼들은 보통 놓아준다.",
+		"bite": {"nibbles": 2.2, "window": 1.25, "zone": 0.56},
+		"bite_text": "깔짝깔짝 오래 건드리다 천천히 가져가요",
 	},
 	"noraemi": {
 		"name": "노래미", "rarity": "common",
-		"min_cm": 12.0, "max_cm": 30.0, "strength": 0.55, "price": 5000,
+		"min_cm": 12.0, "max_cm": 30.0, "strength": 0.55, "price": 3500,
 		"weight": 3.0, "night": 0.1, "zone": [1.4, 1.0, 0.6],
 		"weather": {"windy": 1.2},
 		"beat": 5.5, "habit": "shake", "catalog": "noraemi", "grill": "noraemi-gui",
 		"desc": "바위틈에 숨어 사는 얼룩무늬 물고기. 작아도 끌어올릴 때 힘이 좋다.",
+		"bite": {"nibbles": 0.7, "window": 1.0, "zone": 0.48},
+		"bite_text": "묵직하게 쑥 가져가요",
 	},
 	"ssombaengi": {
 		"name": "쏨뱅이", "rarity": "common",
@@ -60,6 +71,8 @@ const FISH := {
 		"weather": {"cloudy": 1.2},
 		"habit": "hole", "beat": 3.4, "catalog": "ssombaengi", "grill": "ssombaengi-gui",
 		"desc": "붉고 울퉁불퉁한 바위 물고기. 등가시가 따가우니 잡을 때 조심한다.",
+		"bite": {"nibbles": 0.5, "window": 0.95, "zone": 0.42},
+		"bite_text": "바닥에서 덥석 물고 그대로 박혀요",
 	},
 	"ureok": {
 		"name": "우럭", "rarity": "rare",
@@ -68,30 +81,38 @@ const FISH := {
 		"weather": {"cloudy": 1.3, "rain": 1.4},
 		"beat": 2.6, "habit": "dive", "catalog": "ureok", "grill": "ureok-gui",
 		"desc": "바위틈의 듬직한 대장. 한번 물면 바위로 파고들어서 처음 힘싸움이 세다.",
+		"bite": {"nibbles": 0.4, "window": 0.9, "zone": 0.38},
+		"bite_text": "예신 없이 단번에 쭉 끌고 들어가요. 빨리 채요",
 	},
 	"hakgongchi": {
 		"name": "학공치", "rarity": "common",
-		"min_cm": 15.0, "max_cm": 35.0, "strength": 0.25, "price": 6000, "stamina": 0.6,
+		"min_cm": 15.0, "max_cm": 35.0, "strength": 0.25, "price": 1400, "stamina": 0.6,
 		"weight": 2.5, "night": -0.7, "zone": [0.7, 1.3, 1.1], "season_floor": 0.03,
 		"weather": {},
 		"beat": 8.5, "habit": "tap", "catalog": "hakgongchi", "grill": "hakgongchi-gui",
 		"desc": "바늘처럼 뾰족한 아래턱을 가진 은빛 물고기. 겨울에 방파제로 몰려와 수면 바로 아래를 떼 지어 다닌다. 몸이 가늘고 가벼워서 파르르 떨며 금방 끌려온다.",
+		"bite": {"nibbles": 1.9, "window": 0.75, "zone": 0.45},
+		"bite_text": "수면에서 찌를 톡톡 치다 옆으로 끌고 가요",
 	},
 	"nongeo": {
 		"name": "농어", "rarity": "rare",
-		"min_cm": 25.0, "max_cm": 72.0, "legal_cm": 30.0, "strength": 0.8, "price": 10000, "stamina": 1.3,
+		"min_cm": 25.0, "max_cm": 72.0, "legal_cm": 30.0, "strength": 0.8, "price": 16000, "stamina": 1.3,
 		"weight": 0.9, "night": 0.4, "zone": [0.4, 1.0, 1.6],
 		"weather": {"windy": 1.5, "rain": 1.2},
 		"beat": 3.0, "habit": "jump", "catalog": "nongeo", "grill": "nongeo-gui",
 		"desc": "은빛 몸에 입이 큰 사냥꾼. 늦봄부터 가을까지 파도가 일어 물이 흐린 날 잘 문다. 걸리면 물 위로 뛰어올라 머리를 흔들며 바늘을 턴다.",
+		"bite": {"nibbles": 0.3, "window": 0.7, "zone": 0.34},
+		"bite_text": "순식간에 찌를 쭉 끌고 가요. 바로 채요",
 	},
 	"gamseongdom": {
 		"name": "감성돔", "rarity": "legend",
-		"min_cm": 22.0, "max_cm": 52.0, "legal_cm": 25.0, "strength": 1.05, "price": 28000, "gear_help": 0.6, "stamina": 2.0,
+		"min_cm": 22.0, "max_cm": 52.0, "legal_cm": 25.0, "strength": 1.05, "price": 24000, "gear_help": 0.6, "stamina": 2.0,
 		"weight": 0.22, "night": 0.3, "zone": [0.2, 0.8, 1.8],
 		"weather": {"cloudy": 1.4, "windy": 1.5},
 		"habit": "long", "catalog": "gamseongdom", "grill": "gamseongdom-gui",
 		"desc": "방파제 꾼들의 꿈. 먼 물에서 드물게 모습을 보인다. 힘이 엄청나서 장비가 약하면 버티기 어렵다.",
+		"bite": {"nibbles": 1.2, "window": 1.5, "zone": 0.64},
+		"bite_text": "예민해요. 찌가 끝까지 천천히 잠길 때까지 기다렸다 채요",
 	},
 }
 
@@ -195,6 +216,11 @@ static func habit_text(id: String) -> String:
 		"side": "납작한 몸을 눕혀 같은 쪽으로만 버텨요. 반대로 끌어 줘요",
 		"hole": "다 끌려왔다 싶을 때 발밑 바위틈으로 처박아요. 끝까지 버텨요",
 	}.get(get_fish(id).get("habit", ""), "")
+
+
+## 입질 한 줄 설명 (도감)
+static func bite_text(id: String) -> String:
+	return str(get_fish(id).get("bite_text", ""))
 
 
 ## 예전 방식 (밝기만 본다)

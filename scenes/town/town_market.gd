@@ -66,6 +66,7 @@ func _build_sheet() -> void:
 	head.add_child(_box)
 	v.add_child(head)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
@@ -103,7 +104,7 @@ func _refresh() -> void:
 		var sell := UiKit.game_button("팔기")
 		sell.pressed.connect(_sell.bind(e))
 		var p := Bus.fish_price(e.id, e.size)
-		_list.add_child(FishLine.make(e, GameState.day, GameState.format_won(p), "시장 %s" % GameState.format_won(Market.price(e.id, e.size)), sell))
+		_list.add_child(FishLine.make(e, GameState.day, GameState.format_won(p), "시장 %s" % GameState.format_won(Market.price(e.id, e.size, GameState.day)), sell))
 	_list.add_child(UiKit.gap(6))
 	_section("미끼 묶음 (도매값)")
 	for id in BaitDB.BAITS:

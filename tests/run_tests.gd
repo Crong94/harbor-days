@@ -60,6 +60,7 @@ func _init() -> void:
 	_test_special_more()
 	_test_ch3()
 	_test_places()
+	_test_1126()
 	print("\n결과: %d 통과, %d 실패" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -1045,7 +1046,7 @@ func _test_icebox() -> void:
 	var out: Dictionary = gs.store_catch({"id": "mangsang", "size": 13.0})
 	_eq(out.id, "mangsang", "방금 잡은 게 제일 싸면 그걸 놓아줌")
 	out = gs.store_catch({"id": "gamseongdom", "size": 40.0})
-	_eq(out.id, "bolak", "비싼 걸 잡으면 제일 싼 걸 놓아줌")
+	_eq(out.id, "noraemi", "비싼 걸 잡으면 제일 싼 걸 놓아줌 (노래미가 볼락보다 쌈)")
 	_eq(gs.inventory.size(), 3, "칸 수를 넘지 않음")
 	# 신선도: 잡은 날 밤은 괜찮고, 다음 날 밤에 상한다
 	gs.inventory = [{"id": "bolak", "size": 20.0, "day": 3}, {"id": "bolak", "size": 18.0, "day": 4}]
@@ -1102,7 +1103,7 @@ func _test_market() -> void:
 	var e := {"id": "ureok", "size": 30.0, "day": 1}
 	gs.inventory = [e, {"id": "bolak", "size": 15.0, "day": 1}]
 	var got: int = gs.sell_fish(gs.inventory[0])
-	_eq(got, Market.price("ureok", 30.0), "판 값")
+	_eq(got, Market.price("ureok", 30.0, gs.day), "판 값")
 	_eq(gs.money, got, "돈이 들어옴")
 	_eq(gs.sales_today, got, "장부 매출")
 	_eq(gs.inventory.size(), 1, "판 생선은 빠짐")
@@ -1398,7 +1399,7 @@ func _test_fishing_depth() -> void:
 	_run_until(u, [S.BITE], func(_x): return false, 20.0)
 	u.press()
 	_eq(u.fish_id, "ureok", "우럭")
-	for i in 30:
+	for i in 50: # 11-26: 예고(WARN_TIME)를 보여 준 뒤 곧바로
 		u.update(1.0 / 60.0, true)
 	_eq(u.run_count >= 1, true, "우럭은 물자마자 차고 나감")
 	# 학공치는 가볍고 바늘털이를 하지 않는다 (실제 습성)
@@ -2872,3 +2873,106 @@ func _test_places() -> void:
 	_eq(gs.specimens.size(), 8, "여덟 가지")
 	_eq(gs.flags.get("lab_8", false), true, "마지막 단계")
 	gs.free()
+
+
+## 11-26: 실제 물가, 경매 시세, 어종별 입질·힘겨루기, 특별 손님 고기 따로 두기 등
+func _test_1126() -> void:
+	# 실제 물가 순서 (중간 크기)
+	var mid := func(id): return FishDB.value_of(id, lerpf(FishDB.FISH[id].min_cm, FishDB.FISH[id].max_cm, 0.5))
+	_eq(mid.call("hakgongchi") < mid.call("noraemi"), true, "학공치는 노래미보다 쌈")
+	_eq(mid.call("hakgongchi") < 3000, true, "학공치 한 마리는 3천 원 아래")
+	_eq(mid.call("mangsang") < mid.call("hakgongchi"), true, "망상어가 제일 쌈")
+	_eq(mid.call("bolak") > mid.call("noraemi"), true, "볼락이 노래미보다 비쌈")
+	_eq(mid.call("nongeo") > mid.call("ureok"), true, "농어가 우럭보다 비쌈")
+	_eq(mid.call("gamseongdom") > mid.call("nongeo"), true, "감성돔이 가장 비쌈")
+	# 경매 시세: 날마다 다르지만 폭 안에서, 평균은 1 근처
+	var diff := false
+	var sum := 0.0
+	var lo := 9.0
+	var hi := 0.0
+	for d in range(2, 202):
+		var m := Market.daily("bolak", d)
+		sum += m
+		lo = minf(lo, m)
+		hi = maxf(hi, m)
+		if absf(m - Market.daily("bolak", d - 1)) > 0.01:
+			diff = true
+	_eq(diff, true, "시세가 날마다 바뀜")
+	_eq(lo >= 0.7 and hi <= 1.3, true, "시세는 0.7~1.3 안")
+	_eq(absf(sum / 200.0 - 1.0) < 0.06, true, "평균 시세는 1 근처 (고기 가치 유지)")
+	_eq(Market.daily("bolak", 0), 1.0, "날짜 없으면 기본값")
+	_eq(Market.daily("bolak", 9), Market.daily("bolak", 9), "같은 날은 같은 시세")
+	_eq(Market.price("ureok", 30.0, 9) > Market.price("hakgongchi", 30.0, 9), true, "시세가 움직여도 우럭은 학공치보다 비쌈")
+	_eq(Market.change_text("bolak", 1), "보합", "첫날은 보합")
+	# 어종별 입질: 찌가 내려앉을 때 고기가 정해지고 입질 모양이 다르다
+	var w := _new_logic(5)
+	w.catch_count = 1
+	w.forgiving = false
+	_cast(w)
+	_eq(w.fish_id.is_empty(), false, "기다릴 때 이미 찌 밑 고기가 정해짐")
+	var gw := FishingLogic.new()
+	gw.forgiving = false
+	gw.fish_id = "gamseongdom"
+	var nw := FishingLogic.new()
+	nw.forgiving = false
+	nw.fish_id = "nongeo"
+	_eq(gw.bite_window() > nw.bite_window(), true, "감성돔은 천천히, 농어는 순식간에 잠김")
+	_eq(gw.perfect_zone().x > nw.perfect_zone().x, true, "감성돔은 늦게, 농어는 일찍 채야 함")
+	_eq(FishDB.bite_text("bolak").is_empty(), false, "입질 설명")
+	# 힘겨루기 방향: 바위 고기는 바위 쪽으로, 노래미는 좌우 번갈아
+	var rock_same := 0
+	var rock_all := 0
+	var alt := 0
+	var alt_all := 0
+	for sd in 8:
+		for pair in [["ureok", "rock"], ["noraemi", "alt"]]:
+			var f := _new_logic(100 + sd)
+			f.forgiving = false
+			f.catch_count = 1
+			f.fish_id = pair[0]
+			f.fish_size = 25.0
+			f.state = FishingLogic.State.BITE
+			f.bite_depth = 0.5
+			f._hook()
+			f.fish_id = pair[0]
+			var last := 0
+			var warned := 0
+			for i in 900:
+				var inc: int = f.incoming()
+				if inc != 0:
+					warned = inc
+				var before: int = f.run_dir
+				f.update(1.0 / 60.0, f.tension < 0.6)
+				if f.state != FishingLogic.State.REELING:
+					break
+				if before == 0 and f.run_dir != 0:
+					if pair[1] == "rock":
+						rock_all += 1
+						if f.run_dir == f.rock_dir:
+							rock_same += 1
+					elif last != 0:
+						alt_all += 1
+						if f.run_dir == -last:
+							alt += 1
+					_eq(warned, f.run_dir, "차고 나가기 전에 그쪽을 예고함") if warned != 0 else null
+					last = f.run_dir
+					warned = 0
+	_eq(rock_all > 0 and rock_same * 10 >= rock_all * 6, true, "우럭은 바위 쪽으로 (%d/%d)" % [rock_same, rock_all])
+	_eq(alt_all > 0 and alt * 10 >= alt_all * 9, true, "노래미는 좌우 번갈아 (%d/%d)" % [alt, alt_all])
+	# 낚시 코치 글 (11-26 사용자: 화살표 하나로는 뭘 할지 모르겠다)
+
+	var cl := FishingLogic.new()
+	_eq(FishCoach.coach_for(cl).title, "꾹 눌러 힘 모으기", "기다릴 때 코치")
+	cl.state = FishingLogic.State.BITE
+	_eq(FishCoach.coach_for(cl).kind, "hot", "입질은 급한 색")
+	cl.state = FishingLogic.State.REELING
+	cl.fish_id = "noraemi"
+	cl.tension = 0.4
+	cl.run_dir = 1
+	var cc: Dictionary = FishCoach.coach_for(cl)
+	_eq(cc.title, "왼쪽으로 끌어요!", "오른쪽으로 차고 나가면 왼쪽으로")
+	_eq(cc.dir, -1, "기호는 왼쪽으로 흔들림")
+	cl.countering = true
+	_eq(FishCoach.coach_for(cl).kind, "good", "잘 버티면 연두")
+	cl.tension = 0.95
+	_eq(FishCoach.coach_for(cl).title, "손을 떼요!", "줄 끊김 직전이 먼저")

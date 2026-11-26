@@ -142,6 +142,7 @@ func _build_sheet() -> void:
 	_hint = UiKit.paragraph("", "body", UiKit.INK_SOFT)
 	v.add_child(_hint)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
@@ -284,6 +285,7 @@ func _build_picker() -> void:
 	head.add_child(close)
 	v.add_child(head)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)

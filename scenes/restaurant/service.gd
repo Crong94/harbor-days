@@ -136,14 +136,28 @@ func _on_dialogue_finished() -> void:
 	match step:
 		Step.INTRO:
 			if GameState.inventory.is_empty():
-				_serve_regulars()
+				_open_doors()
 			else:
 				_open_plan() # 영업 전 오늘 메뉴판 (ServicePlan)
 		Step.SPECIAL_TALK:
 			_open_serve()
 		Step.SPECIAL_DONE:
 			_guest_leaves()
-			_show_ledger()
+			_cook_panel.hide()
+			# 특별 손님을 먼저 대접하고 나서 보통 손님을 받는다 (11-26)
+			var tw := create_tween()
+			tw.tween_interval(0.5)
+			tw.tween_callback(_serve_regulars)
+
+
+## 문을 연다. 특별 손님이 오는 날은 그 손님이 첫 손님이다.
+## (11-26 사용자: 특별 손님 주려고 잡아 온 고기가 맨 마지막에 오는 바람에 다른 손님에게 나간다.
+##  예전에는 보통 손님 영업이 끝난 뒤에 와서 고를 고기가 남아 있지 않았다)
+func _open_doors() -> void:
+	if not special.is_empty() and not special_fish.is_empty():
+		_special_arrives()
+	else:
+		_serve_regulars()
 
 
 ## 보통 손님 영업: 손님이 앉아 주문하면 화로가 알아서 굽고, 주인공이 들고 가서 낸다 (DiningFloor)
@@ -185,13 +199,12 @@ func _on_floor_finished(r: Dictionary) -> void:
 	_header.refresh()
 	var tw := create_tween()
 	tw.tween_interval(1.0)
-	tw.tween_callback(_special_arrives) # 영업 판(바, 의자, 세라)은 그대로 둔다
+	tw.tween_callback(_show_ledger) # 특별 손님은 문 열 때 먼저 받았다
 
 
 func _special_arrives() -> void:
 	if special.is_empty() or special_fish.is_empty():
-		step = Step.SPECIAL_DONE
-		_show_ledger()
+		_serve_regulars()
 		return
 	step = Step.SPECIAL_TALK
 	Sound.play_sfx("door")
@@ -613,6 +626,7 @@ func _build_decor_panel() -> void:
 	_decor_money = UiKit.text("", "label", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(_decor_money)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 820)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
@@ -742,6 +756,11 @@ func _fill_plan() -> void:
 	var regs := ServicePlan.regulars(GameState)
 	if not regs.is_empty():
 		_plan_body.add_child(UiKit.paragraph("오늘 올 것 같은 단골: " + ", ".join(PackedStringArray(regs.map(func(n): return Friends.person(n).call))), "body", UiKit.CORAL_DEEP))
+	# 특별 손님 몫은 따로 빼 두었다. 문을 열면 그 손님이 먼저 온다 (11-26)
+	if not special.is_empty() and not special_fish.is_empty():
+		var sp := UiKit.status_tag("★ 첫 손님 %s · %s %.0fcm 따로 빼 둠" % [Orders.call_name(special.name), FishDB.get_fish(special_fish.id).name, special_fish.size], UiKit.GOLD_SOFT, UiKit.GOLD_DARK, Vector2(0, 46))
+		sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_plan_body.add_child(sp)
 	var tip_note := UiKit.paragraph("노릇노릇한 접시를 빨리 갖다주면 손님이 만족해서 팁을 줘요", "caption", UiKit.CORAL_DEEP)
 	tip_note.add_theme_font_size_override("font_size", LEDGER_NOTE_PX)
 	_plan_body.add_child(tip_note)
@@ -756,6 +775,7 @@ func _fill_plan() -> void:
 	head.add_child(auto)
 	_plan_body.add_child(head)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8
 	_plan_body.add_child(scroll)
@@ -775,7 +795,7 @@ func _fill_plan() -> void:
 	var go := UiKit.action("문 열기", "primary")
 	go.pressed.connect(func():
 		_plan_panel.hide()
-		_serve_regulars())
+		_open_doors())
 	_plan_body.add_child(go)
 
 
