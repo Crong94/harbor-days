@@ -192,6 +192,6 @@ static func react(t: String) -> String:
 	return "고마워. 마음만으로도 좋네."
 
 
-## "♥♥♡♡♡"
+## "♥ 2/5" (하트 줄 대신 단계 숫자)
 static func heart_text(h: int) -> String:
-	return "♥".repeat(h) + "♡".repeat(MAX_HEARTS - h)
+	return "♥ %d/%d" % [h, MAX_HEARTS] # 11-26: 하트 다섯 개 줄 대신 단계 숫자

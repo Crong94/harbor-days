@@ -2976,3 +2976,27 @@ func _test_1126() -> void:
 	_eq(FishCoach.coach_for(cl).kind, "good", "잘 버티면 연두")
 	cl.tension = 0.95
 	_eq(FishCoach.coach_for(cl).title, "손을 떼요!", "줄 끊김 직전이 먼저")
+	# 마을 사람 부탁 (Errands): 말 걸어 받고, 물건을 갖다주면 돈과 친밀도
+	var eg = load("res://scripts/autoload/game_state.gd").new()
+	eg.day = 5
+	eg.flags["met_bokja"] = true
+	var off: Dictionary = Errands.offer_for(eg, "김복자")
+	_eq(off.get("id", ""), "bokja_maeuntang", "복자 첫 부탁")
+	_eq(Errands.offer_for(eg, "문경자").is_empty(), true, "안 만난 사람은 부탁 없음")
+	Errands.take(eg, off.id)
+	_eq(Errands.offer_for(eg, "김복자").is_empty(), true, "하고 있으면 새 부탁 없음")
+	_eq(Quests.sub_quests(eg).any(func(q): return q.id == "sub_er_bokja_maeuntang"), true, "수첩 이야기에 들어감")
+	_eq(Errands.can_finish(eg, off.id), false, "물건이 없으면 못 전함")
+	eg.inventory = [{"id": "noraemi", "size": 20.0, "day": 5}, {"id": "noraemi", "size": 28.0, "day": 4}]
+	var before: int = eg.money
+	var gotr := Errands.finish(eg, off.id)
+	_eq(gotr > 0 and eg.money == before + gotr, true, "보상 받음")
+	_eq(eg.inventory.size() == 1 and eg.inventory[0].day == 5, true, "오래된 것부터 냄")
+	_eq(int(eg.friendship.get("김복자", 0)), Errands.FRIEND, "친밀도 오름")
+	_eq(Errands.offer_for(eg, "김복자").is_empty(), true, "오늘은 다음 부탁 없음")
+	eg.day = 6
+	_eq(Errands.offer_for(eg, "김복자").get("id", ""), "bokja_dadaegi", "다음 날 다음 부탁")
+	_eq(Errands.ask_lines("bokja_dadaegi").back().speaker, "{player}", "주인공이 대답")
+	_eq(Friends.heart_text(2), "♥ 2/5", "하트 줄 대신 단계 숫자")
+	for eid in Errands.LIST:
+		_eq(Portraits.path(Errands.LIST[eid].who).is_empty(), false, "부탁하는 사람 일러스트 있음 " + eid)

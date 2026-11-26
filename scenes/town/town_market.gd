@@ -91,6 +91,12 @@ func _refresh() -> void:
 	_box.text = "아이스박스 %d/%d" % [GameState.inventory.size(), GameState.icebox_size]
 	for c in _list.get_children():
 		c.queue_free()
+	# 장 보러 나온 이웃 (Errands.market_visitor, 11-26): 말을 걸면 부탁을 듣거나 전한다
+	var who := Errands.market_visitor(GameState.day, GameState.flags)
+	if not who.is_empty():
+		_section("장 보러 나온 이웃")
+		_list.add_child(_visitor_card(who))
+		_list.add_child(UiKit.gap(6))
 	_section("생선 넘기기 (도매상)")
 	if GameState.inventory.is_empty():
 		_list.add_child(UiKit.paragraph("넘길 생선이 없어요", "body", UiKit.NOTE_INK_SOFT))
@@ -111,6 +117,56 @@ func _refresh() -> void:
 		if int(BaitDB.bait(id).amount) > 0:
 			_list.add_child(_bait_line(id))
 	_refresh_bus()
+
+
+func _visitor_card(who: String) -> PanelContainer:
+	var row := UiKit.note_row()
+	var h: HBoxContainer = row.get_child(0)
+	h.add_child(UiKit.avatar(who, 60))
+	var tv := UiKit.vbox(2)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(tv)
+	var call: String = Friends.person(who).get("call", who)
+	var t := UiKit.text(call, "title", UiKit.NOTE_INK)
+	t.add_theme_font_size_override("font_size", 23)
+	tv.add_child(t)
+	var pts := Friends.points(GameState, who)
+	tv.add_child(UiKit.heart_meter(Friends.hearts(pts), float(pts % Friends.HEART) / Friends.HEART, Friends.MAX_HEARTS, 80.0))
+	var done_id := Errands.finishable_for(GameState, who)
+	var offer := Errands.offer_for(GameState, who)
+	var label := "부탁 전하기" if not done_id.is_empty() else ("? 말 걸기" if not offer.is_empty() else "인사하기")
+	var b := UiKit.game_button(label, UiKit.SUN.darkened(0.25) if label != "인사하기" else UiKit.TEAL_BTN, Vector2(150, 52), 19)
+	b.pressed.connect(_talk_to.bind(who))
+	h.add_child(b)
+	return row
+
+
+var _dialogue: DialogueBox
+
+
+func _talk_to(who: String) -> void:
+	var lines: Array = []
+	var done_id := Errands.finishable_for(GameState, who)
+	if not done_id.is_empty():
+		var got := Errands.finish(GameState, done_id)
+		if got > 0:
+			Sound.play_sfx("coin")
+			lines = Errands.done_lines(done_id, got)
+	else:
+		var offer := Errands.offer_for(GameState, who)
+		if not offer.is_empty():
+			Errands.take(GameState, offer.id)
+			Sound.play_sfx("tap")
+			lines = Errands.ask_lines(offer.id)
+		else:
+			var said: Array = Friends.person(who).get("lines", ["장 보러 나왔다."])
+			lines = [{"speaker": who, "text": said[GameState.day % said.size()]}]
+	if _dialogue == null:
+		_dialogue = DialogueBox.new()
+		add_child(_dialogue)
+		_dialogue.finished.connect(_refresh)
+	_dialogue.play(lines)
 
 
 func _bait_line(id: String) -> PanelContainer:

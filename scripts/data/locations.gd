@@ -44,7 +44,7 @@ const LIST := {
 		"scene": "res://scenes/shop/tackle_shop.tscn", "desc": "장비, 미끼, 수리",
 	},
 	"diner": {
-		"name": "복자네 밥집", "pos": Vector2(0.439, 0.454), "unlock": "", "pin": "below",
+		"name": "복자네 밥집", "pos": Vector2(0.438, 0.372), "unlock": "",
 		"scene": "", "desc": "마을에 하나 남은 밥집",
 	},
 	"store": {
