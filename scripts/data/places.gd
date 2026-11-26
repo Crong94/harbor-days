@@ -55,6 +55,18 @@ static func _fish_names(info: Dictionary, brightness: float) -> String:
 	return ", ".join(PackedStringArray(SeaDay.best_fish(info, brightness, 2).map(func(id): return FishDB.get_fish(id).name)))
 
 
+## 전망대 예보 카드 (11-26: 글줄 대신 카드). [{"title", "weather", "tide", "good", "school", "day_fish", "night_fish", "tides"}]
+static func forecast_cards(day: int) -> Array:
+	var out := []
+	for k in [1, 2]:
+		var d: int = day + k
+		var info := SeaDay.of(d)
+		out.append({"title": ("내일 " if k == 1 else "모레 ") + Calendar.short_text(d), "weather": info.weather_icon + " " + info.weather_name,
+			"tide": info.tide, "good": info.tide_good, "school": str(info.school),
+			"day_fish": SeaDay.best_fish(info, 1.0, 2), "night_fish": SeaDay.best_fish(info, 0.0, 2), "tides": Tide.times_text(d)})
+	return out
+
+
 ## 내일과 모레 바다 [{"title", "lines"}]
 static func forecast(day: int) -> Array:
 	var out := []

@@ -107,6 +107,7 @@ func _ready() -> void:
 	_layout_world.call_deferred()
 	Sound.play_bgm("town")
 	UiKit.fade_in(self)
+	_guide_later()
 	_autosave.call_deferred()
 	if not GameState.flags.get("map_drag_hint", false):
 		GameState.flags["map_drag_hint"] = true
@@ -117,6 +118,15 @@ func _ready() -> void:
 
 
 ## 지도에 올 때마다 진행을 저장한다. 화면 찍기용 장면(_shot) 안에 끼워 넣은 지도는 저장하지 않는다
+## 처음 지도 안내 (11-26): 이야기 대사가 없을 때 한 번만
+func _guide_later() -> void:
+	if not GameState.has_flag("first_guest_done") or GameState.flags.get("guide_map", false):
+		return
+	await get_tree().create_timer(1.2).timeout
+	if is_inside_tree() and not (_dialogue and _dialogue.visible):
+		GuideCard.show_once(self, "map")
+
+
 func _autosave() -> void:
 	if get_tree().current_scene == self:
 		GameState.save_game()

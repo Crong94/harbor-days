@@ -3000,3 +3000,18 @@ func _test_1126() -> void:
 	_eq(Friends.heart_text(2), "♥ 2/5", "하트 줄 대신 단계 숫자")
 	for eid in Errands.LIST:
 		_eq(Portraits.path(Errands.LIST[eid].who).is_empty(), false, "부탁하는 사람 일러스트 있음 " + eid)
+	# 처음 온 곳 안내, 도감 타일, 서랍 탭
+	_eq(Guides.LIST.has("garden"), true, "텃밭 안내가 있음")
+	for gid in Guides.LIST:
+		_eq(Guides.LIST[gid][1].size() <= 3, true, "안내는 세 단계 안쪽 " + gid)
+	_eq(DexInfo.tiles("bolak").size(), 4, "도감 요령 타일 네 칸")
+	_eq(DexInfo.tiles("bolak")[0][2], "발밑", "볼락은 발밑")
+	var tabs_all: Array = []
+	for t in DayBrief.TAB_SECTIONS:
+		tabs_all.append_array(DayBrief.TAB_SECTIONS[t])
+	var dg = load("res://scripts/autoload/game_state.gd").new()
+	dg.day = 9
+	dg.flags["first_guest_done"] = true
+	for sec in DayBrief.build(dg).sections:
+		_eq(sec.name in tabs_all, true, "서랍 구역이 탭 하나에 들어감 " + sec.name)
+	_eq(Places.forecast_cards(5).size(), 2, "전망대 카드 둘")

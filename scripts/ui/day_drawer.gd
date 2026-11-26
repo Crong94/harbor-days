@@ -24,6 +24,13 @@ var _dim: ColorRect
 var _panel: PanelContainer
 var _body: VBoxContainer
 var _open := false
+## 탭 (11-26 사용자: 할 일 서랍을 탭으로 나눠 달라). 할 일 / 이야기 / 바다·소식
+const TABS := [["todo", "할 일"], ["story", "이야기"], ["sea", "바다·소식"]]
+const TAB_SECTIONS := DayBrief.TAB_SECTIONS
+var _page := "todo" # 고른 탭
+var _tab_buttons := {}
+var _brief := {}
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -131,11 +138,33 @@ func _build_drawer() -> void:
 	close_btn.pressed.connect(close)
 	head.add_child(close_btn)
 	col.add_child(UiKit.gap(10))
+	# 맨 위 숫자 칸은 탭 위에 늘 보인다
+	var stats := UiKit.hbox(UiKit.SPACE_SM)
+	stats.name = "Stats"
+	col.add_child(stats)
+	col.add_child(UiKit.gap(14))
+	var track := UiKit.tab_track()
+	var th := UiKit.hbox(UiKit.SPACE_XS)
+	track.add_child(th)
+	for t in TABS:
+		var b := UiKit.tab_button(t[1])
+		b.custom_minimum_size.y = 50
+		b.add_theme_font_size_override("font_size", 21)
+		var id: String = t[0]
+		b.pressed.connect(func():
+			_page = id
+			Sound.play_sfx("tap", 0.05, -8.0)
+			_fill_tab())
+		_tab_buttons[id] = b
+		th.add_child(b)
+	col.add_child(track)
+	col.add_child(UiKit.gap(14))
 	var scroll := ScrollContainer.new()
 	DragScroll.attach(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(scroll)
+	_scroll = scroll
 	_body = UiKit.vbox(0)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_body)
@@ -175,20 +204,43 @@ func close(then := "") -> void:
 
 
 func _fill(brief: Dictionary) -> void:
+	_brief = brief
 	(_panel.find_child("Title", true, false) as Label).text = brief.title
-	for c in _body.get_children():
+	var stats: HBoxContainer = _panel.find_child("Stats", true, false)
+	for c in stats.get_children():
 		c.queue_free()
-	# 맨 위 숫자 칸
-	var stats := UiKit.hbox(UiKit.SPACE_SM)
 	for st in brief.stats:
 		stats.add_child(_stat_cell(st))
-	_body.add_child(stats)
-	_body.add_child(UiKit.gap(22))
-	for sec in brief.sections:
+	# 탭 이름 옆에 챙길 것(금색) 수
+	for t in TABS:
+		var n := 0
+		for sec in brief.sections:
+			if sec.name in TAB_SECTIONS[t[0]]:
+				n += sec.rows.filter(func(r): return r.tone == "gold").size()
+		_tab_buttons[t[0]].text = t[1] + (" %d" % n if n > 0 else "")
+	_fill_tab()
+
+
+func _fill_tab() -> void:
+	for k in _tab_buttons:
+		_tab_buttons[k].set_pressed_no_signal(k == _page)
+	for c in _body.get_children():
+		c.queue_free()
+	_scroll.scroll_vertical = 0
+	var any := false
+	for sec in _brief.get("sections", []):
+		if not sec.name in TAB_SECTIONS[_page]:
+			continue
+		any = true
 		_body.add_child(_section(sec.name))
 		for r in sec.rows:
 			_body.add_child(_row(r))
 		_body.add_child(UiKit.gap(22))
+	if not any:
+		var e := UiKit.paragraph({"todo": "지금 할 일이 없어요. 지도를 둘러봐요", "story": "아직 받은 이야기가 없어요. 마을 사람에게 말을 걸어 봐요", "sea": "오늘 소식이 없어요"}.get(_page, ""), "body", UiKit.NOTE_INK_SOFT, 0.0, HORIZONTAL_ALIGNMENT_CENTER)
+		e.custom_minimum_size.y = 160
+		e.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_body.add_child(e)
 
 
 ## 숫자 한 칸: 작은 이름 위, 큰 값 아래
@@ -286,7 +338,8 @@ func _row(r: Dictionary) -> Control:
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var target: String = r.target
 		row.gui_input.connect(func(e):
-			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+			# 끌어서 넘길 때 손을 뗀 곳이 이 줄 밖이면 누른 걸로 치지 않는다 (DragScroll)
+			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and Rect2(Vector2.ZERO, row.size).has_point(e.position) and not DragScroll.just_dragged():
 				Sound.play_sfx("tap", 0.05, -6.0)
 				close(target))
 	else:

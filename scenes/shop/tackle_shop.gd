@@ -41,6 +41,7 @@ func _ready() -> void:
 	_refresh()
 	Sound.play_bgm("market")
 	UiKit.fade_in(self)
+	GuideCard.show_once.call_deferred(self, "tackle") # 처음 오면 한 번 안내 (11-26)
 
 
 ## 맨 위 공통 헤더 + 그 아래 가게 이름과 나가기

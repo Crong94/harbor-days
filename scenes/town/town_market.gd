@@ -45,6 +45,7 @@ func _ready() -> void:
 	_refresh()
 	Sound.play_bgm("market")
 	UiKit.fade_in(self)
+	GuideCard.show_once.call_deferred(self, "town_market") # 처음 오면 한 번 안내 (11-26)
 
 
 func _build_sheet() -> void:

@@ -11,6 +11,7 @@ const WHEEL_STEP := 90.0
 const FAR := Vector2(-100000, -100000)
 
 var scroll: ScrollContainer
+static var _drag_msec := -100000 # 마지막으로 끌기가 있었던 때 (줄을 누른 걸로 치지 않으려고)
 var _down := false
 var _dragging := false
 var _start := Vector2.ZERO
@@ -18,6 +19,11 @@ var _start_v := 0.0
 var _last_y := 0.0
 var _vel := 0.0
 var _pos := 0.0 # 미끄러질 때 소수점까지
+
+
+## 방금(또는 지금) 끌어서 넘기는 중이었는지. gui_input으로 손 뗌을 받는 줄은 이걸 보고 누름을 무시한다
+static func just_dragged() -> bool:
+	return Time.get_ticks_msec() - _drag_msec < 150
 
 
 ## 스크롤 상자에 붙인다. 같은 상자를 돌려준다
@@ -79,7 +85,8 @@ func _input(event: InputEvent) -> void:
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return
 		if mb.pressed:
-			if _over(mb.position):
+			# 손가락은 누르기 전에 움직임이 없어서 그 순간에는 맨 위 컨트롤을 모를 수 있다. 끌기 시작할 때 한 번 더 본다
+			if scroll.is_visible_in_tree() and scroll.get_global_rect().has_point(mb.position):
 				_down = true
 				_dragging = false
 				_start = mb.position
@@ -90,6 +97,7 @@ func _input(event: InputEvent) -> void:
 		elif _down:
 			_down = false
 			if _dragging:
+				_drag_msec = Time.get_ticks_msec()
 				_dragging = false
 				set_process(absf(_vel) > 60.0)
 		return
@@ -99,7 +107,11 @@ func _input(event: InputEvent) -> void:
 		if not _dragging:
 			if absf(dy) < DEADZONE or _max_v() <= 0.0:
 				return
+			if not _over(mm.position): # 위에 덮인 창이나 안쪽 다른 스크롤에서 시작한 끌기
+				_down = false
+				return
 			_dragging = true
+			_drag_msec = Time.get_ticks_msec()
 			_cancel_press()
 		# 손가락 속도 (부드럽게)
 		var step := mm.position.y - _last_y

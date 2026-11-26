@@ -114,3 +114,18 @@
 
 ## 그림이 필요하면
 UI 코드는 직접 만들지만 그림(배경, 초상화, 아이콘, 간판)은 만들지 않는다. `docs/그림_요청_목록.md`에 적고 "이미지 N → 프롬프트 N" 순서로 프롬프트를 준다.
+
+## 11-26에 더한 부품
+| 함수 | 설명 |
+|---|---|
+| `DragScroll.attach(scroll)` | 모든 ScrollContainer에 붙인다. 마우스·손가락·휠로 끌어 넘기고, 단추 위에서 시작해도 된다. 끌면 단추는 눌리지 않는다. gui_input으로 손 뗌을 받는 줄은 `DragScroll.just_dragged()`를 본다 |
+| `heart_meter(단계, 다음까지 0~1)` | 친밀도. 하트 다섯 개 줄 대신 하트 하나 + 숫자 + 막대 |
+| `avatar(이름, px)` | 대화 일러스트 윗부분을 동그랗게 잘라 얼굴로 |
+| `info_chip(기호, 글, tone)` | 짧은 정보 알약 (ink, good, warn, bad, mute) |
+| `callout(글, tone, 기호)` | 왼쪽 색 띠가 있는 안내 상자. 문단 대신 한두 줄 |
+| `section(제목, 오른쪽 글)` | 목록 구역 머리 |
+| `map_thumb(pos)` | 지도 그림에서 그 장소 둘레를 잘라 낸 썸네일 (새 그림 없이 건물 모습) |
+| `list_button(기호, 제목, 설명)` | 글만 있는 큰 단추 대신 기호 동그라미 + 두 줄 + › |
+| `GuideCard.show_once(장면, id)` | 처음 온 곳에서 한 번 뜨는 세 단계 안내 카드 (scripts/ui/guide_card.gd) |
+| `FishCoach.coach_for(logic)` | 낚시 아래 코치 글 (기호 + 할 일 + 까닭, 상황 색) |
+
