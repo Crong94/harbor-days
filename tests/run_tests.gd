@@ -3015,3 +3015,15 @@ func _test_1126() -> void:
 	for sec in DayBrief.build(dg).sections:
 		_eq(sec.name in tabs_all, true, "서랍 구역이 탭 하나에 들어감 " + sec.name)
 	_eq(Places.forecast_cards(5).size(), 2, "전망대 카드 둘")
+	# 첫 힘겨루기 코치: 멈추는 코치는 key가 있다
+	var kl := FishingLogic.new()
+	kl.state = FishingLogic.State.REELING
+	kl.fish_id = "noraemi"
+	kl.tension = 0.4
+	_eq(FishCoach.coach_for(kl).key, "reel", "감기 코치 key")
+	kl.run_dir = 1
+	_eq(FishCoach.coach_for(kl).key in FishCoach.PAUSE_KEYS, true, "차고 나감은 첫 힘겨루기에서 멈춤")
+	kl.run_dir = 0
+	kl.tension = 0.1
+	_eq(FishCoach.coach_for(kl).key in FishCoach.PAUSE_KEYS, false, "느슨함 안내는 멈추지 않음")
+	_eq(Guides.LIST.has("school") and Guides.LIST.has("lab") and Guides.LIST.has("guesthouse"), true, "남은 장소 안내")

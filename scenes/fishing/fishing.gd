@@ -103,6 +103,12 @@ var _prompt_sub: Label # 코치 둘째 줄 (왜 그런지, 짧게)
 var _prompt_icon: Label # 코치 왼쪽 동그라미 안 기호 (← → ! ✓)
 var _prompt_badge: PanelContainer
 var _prompt_key := "" # 바뀔 때만 톡 튀어 오르게
+## 첫 힘겨루기 코치 (11-26 사용자: 이 글은 처음 하는 힘겨루기 때만, 뜨면 멈췄다가 확인을 누르면 다시 진행).
+## 처음 보는 코치(FishCoach.PAUSE_KEYS)가 뜨면 멈추고 확인 단추를 띄운다. 첫 고기를 올리면 flags.fight_coach_done, 그 뒤로 힘겨루기 코치는 안 뜬다
+const COACH_DONE := "fight_coach_done"
+var _coach_pause := false
+var _coach_seen := {}
+var _coach_ok: Button
 var _flash: ColorRect # 챔질 순간 번쩍
 var _hint_row: CenterContainer
 var _bait_sheet: Control
@@ -323,7 +329,7 @@ func _ready() -> void:
 # ─── 입력 ───────────────────────────────────────────
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _in_story or _summary.visible or _bait_sheet.visible or _box_sheet.visible or _header.is_menu_open():
+	if _in_story or _summary.visible or _bait_sheet.visible or _box_sheet.visible or _header.is_menu_open() or _coach_pause:
 		return
 	# 견제: 오른쪽 클릭 또는 Shift
 	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT) \
@@ -406,7 +412,7 @@ func _steer() -> float:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var playing := not _in_story and not _summary.visible and logic.state != FishingLogic.State.CAUGHT and not _header.is_menu_open()
+	var playing := not _in_story and not _summary.visible and logic.state != FishingLogic.State.CAUGHT and not _header.is_menu_open() and not _coach_pause
 	if _hitstop > 0.0:
 		_hitstop -= delta
 		playing = false
@@ -647,6 +653,8 @@ func _on_state_changed() -> void:
 			_pop_text("지금!", UiKit.CORAL, _to_screen(_float_pos()) + Vector2(0, -96), 50, true)
 		FishingLogic.State.CAUGHT:
 			_held = false
+			if not _coach_seen.is_empty():
+				GameState.flags[COACH_DONE] = true # 첫 고기를 올렸으니 힘겨루기 코치는 여기까지
 			_record_catch()
 			_landing = LANDING_TIME # 들어 올리는 연출 뒤에 카드를 보여 준다
 			var art := "fish_" + logic.fish_id
@@ -907,6 +915,11 @@ func _build_hud() -> void:
 	_prompt_sub = UiKit.text("", "body", UiKit.FOAM_SOFT)
 	_prompt_sub.add_theme_font_size_override("font_size", 17)
 	pv.add_child(_prompt_sub)
+	_coach_ok = UiKit.game_button("확인", UiKit.TEAL_BTN, Vector2(104, 56), 21)
+	_coach_ok.focus_mode = Control.FOCUS_NONE
+	_coach_ok.pressed.connect(_coach_resume)
+	_coach_ok.hide()
+	ph.add_child(_coach_ok)
 	_prompt_pill.hide()
 
 	# 안내 말풍선 (위쪽. 아래는 주인공 자리). 튜토리얼이나 실패했을 때만 뜬다
@@ -1028,6 +1041,11 @@ func _update_prompt() -> void:
 	var c := {}
 	if not _in_story and not _ending and not _summary.visible and not _bait_sheet.visible and not _box_sheet.visible:
 		c = FishCoach.coach_for(logic, _in_nice_zone, tutorial)
+	var fighting_now := logic.state == FishingLogic.State.REELING
+	if fighting_now and GameState.has_flag(COACH_DONE) and not _coach_pause:
+		c = {} # 힘겨루기 코치는 첫 힘겨루기에서만
+	if _coach_pause:
+		return # 멈춘 동안은 그 글을 그대로 둔다
 	var t: String = c.get("title", "")
 	_prompt_pill.visible = not t.is_empty()
 	if t.is_empty():
@@ -1054,6 +1072,15 @@ func _update_prompt() -> void:
 		_prompt.add_theme_color_override("font_color", UiKit.FOAM if on_dark else UiKit.INK)
 		_prompt_sub.add_theme_color_override("font_color", UiKit.FOAM_SOFT if on_dark else Color(UiKit.INK, 0.78))
 		_prompt_icon.add_theme_color_override("font_color", {"hot": UiKit.CORAL_DEEP, "warn": UiKit.GOLD_DARK, "good": Color("4f8f3a")}.get(kind, UiKit.INK))
+		# 첫 힘겨루기: 처음 보는 코치면 멈추고 확인을 기다린다
+		var ck: String = c.get("key", "")
+		if fighting_now and ck in FishCoach.PAUSE_KEYS and not _coach_seen.has(ck) and not GameState.has_flag(COACH_DONE):
+			_coach_seen[ck] = true
+			_coach_pause = true
+			_held = false
+			_drag_steer = 0.0
+			_coach_ok.show()
+			Sound.play_sfx("page", 0.05, -6.0)
 		if first:
 			# 깜빡이지 않게 투명도는 두고 크기만 톡
 			_prompt_pill.modulate.a = 1.0
@@ -1072,6 +1099,14 @@ func _update_prompt() -> void:
 		_prompt_pill.scale = Vector2(sc, sc)
 	var dir: int = c.get("dir", 0)
 	_prompt_icon.position.x = (sin(_t * 9.0) * 5.0 * dir) if dir != 0 else 0.0
+
+
+## 첫 힘겨루기 코치에서 확인을 누르면 다시 진행
+func _coach_resume() -> void:
+	_coach_pause = false
+	_coach_ok.hide()
+	_held = false
+	Sound.play_sfx("tap")
 
 
 

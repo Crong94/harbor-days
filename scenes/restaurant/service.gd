@@ -751,19 +751,37 @@ func _fill_plan() -> void:
 		c.queue_free()
 	var plan := ServicePlan.plan_of(GameState)
 	_plan_body.add_child(UiKit.text("오늘 메뉴판", "h1", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	# 11-26 정리: 예상 문단 대신 칩, 단골은 얼굴, 요령은 안내 상자 하나
 	var fc := ServicePlan.forecast(GameState)
-	_plan_body.add_child(UiKit.paragraph("손님 %d~%d명 예상 · 낼 생선 %d마리. %s" % [fc.guests[0], fc.guests[1], fc.fish, fc.note], "body", UiKit.INK_SOFT))
+	var chips := HFlowContainer.new()
+	chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 6)
+	chips.add_child(UiKit.info_chip("", "손님 %d~%d명" % [fc.guests[0], fc.guests[1]]))
+	chips.add_child(UiKit.info_chip("", "생선 %d마리" % fc.fish, "good" if int(fc.fish) >= int(fc.guests[0]) else "bad"))
+	if GameState.inventory.any(func(e): return DayFlow.too_pricey(e.id, e.size)):
+		chips.add_child(UiKit.info_chip("", "회 손님 %d명쯤" % DayFlow.raw_guests(GameState.day), "warn"))
+	_plan_body.add_child(chips)
+	if not str(fc.note).is_empty():
+		var nl := UiKit.paragraph(fc.note, "caption", UiKit.INK_SOFT, 0.0, HORIZONTAL_ALIGNMENT_CENTER)
+		nl.add_theme_font_size_override("font_size", 16)
+		_plan_body.add_child(nl)
+	# 특별 손님 몫은 따로 빼 두었다. 문을 열면 그 손님이 먼저 온다
+	if not special.is_empty() and not special_fish.is_empty():
+		var sp := UiKit.callout("첫 손님 %s · %s %.0fcm 따로 빼 뒀어요" % [Orders.call_name(special.name), FishDB.get_fish(special_fish.id).name, special_fish.size], "warn", "★")
+		_plan_body.add_child(sp)
 	var regs := ServicePlan.regulars(GameState)
 	if not regs.is_empty():
-		_plan_body.add_child(UiKit.paragraph("오늘 올 것 같은 단골: " + ", ".join(PackedStringArray(regs.map(func(n): return Friends.person(n).call))), "body", UiKit.CORAL_DEEP))
-	# 특별 손님 몫은 따로 빼 두었다. 문을 열면 그 손님이 먼저 온다 (11-26)
-	if not special.is_empty() and not special_fish.is_empty():
-		var sp := UiKit.status_tag("★ 첫 손님 %s · %s %.0fcm 따로 빼 둠" % [Orders.call_name(special.name), FishDB.get_fish(special_fish.id).name, special_fish.size], UiKit.GOLD_SOFT, UiKit.GOLD_DARK, Vector2(0, 46))
-		sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_plan_body.add_child(sp)
-	var tip_note := UiKit.paragraph("노릇노릇한 접시를 빨리 갖다주면 손님이 만족해서 팁을 줘요", "caption", UiKit.CORAL_DEEP)
-	tip_note.add_theme_font_size_override("font_size", LEDGER_NOTE_PX)
-	_plan_body.add_child(tip_note)
+		var rr := UiKit.hbox(UiKit.SPACE_SM)
+		rr.alignment = BoxContainer.ALIGNMENT_CENTER
+		var rl := UiKit.text("올 것 같은 단골", "label", UiKit.INK_SOFT)
+		rr.add_child(rl)
+		for n in regs:
+			rr.add_child(UiKit.avatar(n, 44))
+			var cl := UiKit.text(Friends.person(n).get("call", n), "label", UiKit.INK)
+			cl.add_theme_font_size_override("font_size", 17)
+			rr.add_child(cl)
+		_plan_body.add_child(rr)
 	var head := UiKit.hbox(UiKit.SPACE_MD)
 	head.add_child(UiKit.text("생선마다 낼 요리", "title", UiKit.INK))
 	head.add_child(UiKit.spacer())
@@ -790,8 +808,7 @@ func _fill_plan() -> void:
 	if not _plan_pick.is_empty() and seen.has(_plan_pick):
 		_fill_dish_picker(rows, plan)
 	scroll.custom_minimum_size = Vector2(0, clampf((seen.size() + (ServicePlan.dish_options(_plan_pick, GameState.flags).size() if not _plan_pick.is_empty() else 0)) * 92.0, 92.0, 520.0))
-	if GameState.inventory.any(func(e): return DayFlow.too_pricey(e.id, e.size)):
-		_plan_body.add_child(UiKit.paragraph("비싼 생선은 오늘 잡은 걸 회로 내야 제값을 받아요. 오늘 회 손님은 %d명쯤이에요" % DayFlow.raw_guests(GameState.day), "caption", UiKit.CORAL_DEEP))
+	_plan_body.add_child(UiKit.callout("노릇할 때 빨리 갖다주면 팁. 비싼 생선은 오늘 잡은 걸 회로 내야 제값", "tip", "✓"))
 	var go := UiKit.action("문 열기", "primary")
 	go.pressed.connect(func():
 		_plan_panel.hide()

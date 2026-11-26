@@ -31,28 +31,32 @@ static func coach_for(l: FishingLogic, in_nice := false, first_day := false) -> 
 	return {}
 
 
+## 첫 힘겨루기에서 처음 뜰 때 멈추고 "확인"을 받는 코치 (11-26 사용자). 나머지 key는 멈추지 않고 보여만 준다
+const PAUSE_KEYS := ["reel", "incoming", "run", "counter", "danger", "jump", "exhausted"]
+
+
 ## 줄다리기 코치. 급한 것부터: 줄 끊김 직전 > 바늘털이 > 차고 나감 > 예고 > 지침 > 느슨함 > 보통
 static func _coach_fight(l: FishingLogic) -> Dictionary:
 	var side := func(d: int) -> String: return "왼쪽" if d < 0 else "오른쪽"
 	var arrow := func(d: int) -> String: return "←" if d < 0 else "→"
 	if l.exhausted:
-		return {"title": "지쳤어요! 쭉 감아요", "sub": "꾹 누르고 있으면 끌려와요", "icon": "✓", "kind": "good"}
+		return {"key": "exhausted", "title": "지쳤어요! 쭉 감아요", "sub": "꾹 누르고 있으면 끌려와요", "icon": "✓", "kind": "good"}
 	if FishingLogic.tension_level(l.tension) == 2:
-		return {"title": "손을 떼요!", "sub": "줄이 끊어지기 직전이에요", "icon": "!", "kind": "hot"}
+		return {"key": "danger", "title": "손을 떼요!", "sub": "줄이 끊어지기 직전이에요", "icon": "!", "kind": "hot"}
 	if l.jump_t > 0.0:
-		return {"title": "뛰어올라요! 계속 감아요", "sub": "손을 떼면 바늘이 빠져요", "icon": "!", "kind": "hot"}
+		return {"key": "jump", "title": "뛰어올라요! 계속 감아요", "sub": "손을 떼면 바늘이 빠져요", "icon": "!", "kind": "hot"}
 	if l.run_dir != 0:
 		if l.countering:
-			return {"title": "좋아요! 그대로 버텨요", "sub": "고기 힘이 쭉쭉 빠져요", "icon": "✓", "kind": "good"}
+			return {"key": "counter", "title": "좋아요! 그대로 버텨요", "sub": "고기 힘이 쭉쭉 빠져요", "icon": "✓", "kind": "good"}
 		var to: int = -l.run_dir
-		return {"title": "%s으로 끌어요!" % side.call(to), "sub": "고기가 %s으로 차고 나가요. 누른 채 반대로" % side.call(l.run_dir), "icon": arrow.call(to), "kind": "hot", "dir": to}
+		return {"key": "run", "title": "%s으로 끌어요!" % side.call(to), "sub": "고기가 %s으로 차고 나가요. 누른 채 반대로" % side.call(l.run_dir), "icon": arrow.call(to), "kind": "hot", "dir": to}
 	if l.jump_incoming():
-		return {"title": "곧 뛰어올라요", "sub": "손을 떼지 말고 감을 준비", "icon": "!", "kind": "warn"}
+		return {"key": "jump_soon", "title": "곧 뛰어올라요", "sub": "손을 떼지 말고 감을 준비", "icon": "!", "kind": "warn"}
 	var inc := l.incoming()
 	if inc != 0:
-		return {"title": "곧 %s으로 차고 나가요" % side.call(inc), "sub": "미리 %s으로 끌 준비" % side.call(-inc), "icon": arrow.call(-inc), "kind": "warn", "dir": -inc}
+		return {"key": "incoming", "title": "곧 %s으로 차고 나가요" % side.call(inc), "sub": "미리 %s으로 끌 준비" % side.call(-inc), "icon": arrow.call(-inc), "kind": "warn", "dir": -inc}
 	if l.tension < FishingLogic.TENSION_SLACK:
-		return {"title": "꾹 눌러 감아요", "sub": "줄이 느슨하면 바늘이 빠져요", "icon": "↻", "kind": "calm"}
+		return {"key": "slack", "title": "꾹 눌러 감아요", "sub": "줄이 느슨하면 바늘이 빠져요", "icon": "↻", "kind": "calm"}
 	if FishingLogic.tension_level(l.tension) == 1:
-		return {"title": "살살 감아요", "sub": "장력이 노랑이면 잠깐 쉬어도 돼요", "icon": "↻", "kind": "calm"}
-	return {"title": "꾹 눌러 감아요", "sub": "장력은 초록에 맞춰요", "icon": "↻", "kind": "calm"}
+		return {"key": "slow", "title": "살살 감아요", "sub": "장력이 노랑이면 잠깐 쉬어도 돼요", "icon": "↻", "kind": "calm"}
+	return {"key": "reel", "title": "꾹 눌러 감아요", "sub": "장력은 초록에 맞춰요", "icon": "↻", "kind": "calm"}
