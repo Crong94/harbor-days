@@ -203,6 +203,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	logic.rng.randomize()
 	tutorial = not GameState.has_flag("first_fishing_done")
+	logic.tutor_fight = tutorial # 첫 볼락은 모든 힘겨루기를 한 번씩 보여 주는 튜토리얼 (11-26)
 	if not tutorial:
 		minutes = float(GameState.time_minutes)
 		var slot := DayFlow.fishing_slot(GameState.time_minutes)

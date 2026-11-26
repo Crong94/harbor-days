@@ -121,6 +121,14 @@ var run_dir_last := 0 # side: 앞서 차고 나간 쪽
 var rock_dir := 1 # 바위가 있는 쪽 (걸릴 때마다 정한다. 바위 고기가 그쪽으로 파고든다)
 var next_dir := 0 # 다음에 차고 나갈 쪽 (쉬는 동안 미리 정해 둔다)
 var next_jump := false # 다음이 바늘털이인지
+## 첫 볼락 튜토리얼 힘겨루기 (11-26 사용자: 처음 볼락을 잡을 때 모든 힘겨루기를 튜토리얼로).
+## 첫 고기(force_first_fish)일 때 정해진 차례로 모든 동작을 한 번씩 보여 준다: 차고 나감 → 바늘털이 → 반대쪽 → 확 당김(장력 위험).
+## 차례가 남은 동안은 지치지 않는다. 화면은 처음 보는 코치마다 멈추고 확인을 받는다 (fishing.gd)
+const TUTOR_SCRIPT := ["run", "jump", "run", "surge"]
+const SURGE_TENSION := 0.92
+var tutor_fight := false # 화면이 첫날 튜토리얼에서 켠다
+var tutor_script: Array = []
+var next_surge := false
 var beat_ticks := 0 # 당김 박자가 한 바퀴 돌 때마다 하나씩 (화면에서 진동)
 
 ## 캐스팅 포인트
@@ -368,7 +376,12 @@ func _hook() -> void:
 	_rest_time = rng.randf_range(0.6, 1.2)
 	rock_dir = -1 if rng.randf() < 0.5 else 1
 	next_jump = false
+	next_surge = false
 	next_dir = _choose_dir()
+	tutor_script = TUTOR_SCRIPT.duplicate() if tutor_fight and catch_count == 0 else []
+	if not tutor_script.is_empty():
+		_tutor_next()
+		_rest_time = maxf(_rest_time, 1.6)
 	if habit() == "dive":
 		_rest_time = WARN_TIME + 0.1 # 우럭: 물자마자 바위로 파고든다 (예고는 보여 준다)
 		next_dir = rock_dir
@@ -415,6 +428,24 @@ func _choose_dir() -> int:
 		"side":
 			return run_dir_last if run_dir_last != 0 and rng.randf() < SIDE_KEEP else rand # 망상어: 몸을 눕혀 늘 가던 쪽으로
 	return rand
+
+
+## 튜토리얼 차례 하나를 꺼내 다음 동작으로 정한다 (차례가 없으면 그대로)
+func _tutor_next() -> void:
+	if tutor_script.is_empty():
+		return
+	var step: String = tutor_script.pop_front()
+	next_jump = step == "jump"
+	next_surge = step == "surge"
+	if step == "run":
+		next_dir = -run_dir_last if run_dir_last != 0 else (-1 if rng.randf() < 0.5 else 1)
+	elif next_jump or next_surge:
+		next_dir = 0
+
+
+## 튜토리얼 힘겨루기 중인지 (남은 차례나 기다리는 동작이 있다)
+func tutoring() -> bool:
+	return not tutor_script.is_empty() or (tutor_fight and catch_count == 0 and (next_jump or next_surge or jump_t > 0.0))
 
 
 ## 곧 차고 나갈 쪽 (예고). 아니면 0
@@ -488,13 +519,21 @@ func _update_reel(dt: float, held: bool) -> void:
 		if run_dir == 0:
 			_rest_time -= dt
 			if _rest_time <= 0.0 and jump_t <= 0.0:
-				if next_jump:
+				if next_surge:
+					# 튜토리얼: 고기가 확 당겨 장력이 위험 구간으로 (손을 떼는 법)
+					next_surge = false
+					tension = maxf(tension, SURGE_TENSION)
+					_rest_time = 1.4
+					next_dir = _choose_dir()
+					_tutor_next()
+				elif next_jump:
 					next_jump = false
 					jumps += 1
 					jump_t = JUMP_TIME
 					tension = minf(tension, 0.08)
 					_rest_time = rng.randf_range(0.9, 1.3)
 					next_dir = _choose_dir()
+					_tutor_next()
 				else:
 					run_dir = next_dir if next_dir != 0 else (-1 if rng.randf() < 0.5 else 1)
 					next_dir = 0
@@ -534,6 +573,7 @@ func _update_reel(dt: float, held: bool) -> void:
 				# 농어: 차고 나간 다음 물 위로 뛰어오르는 일이 잦다
 				next_jump = hb == "jump" and rng.randf() < JUMP_AFTER_RUN
 				next_dir = 0 if next_jump else _choose_dir()
+				_tutor_next()
 
 	countering = run_dir != 0 and held and steer * run_dir <= -COUNTER_STEER
 	if run_dir != 0 and not countering:
@@ -578,6 +618,8 @@ func _update_reel(dt: float, held: bool) -> void:
 	# 끈질긴 고기(감성돔)는 쉽게 지치지 않는다: 체력 깎이는 속도를 stamina로 나눈다 (2026-11-12 사용자: 감성돔 너무 쉬움)
 	drain /= float(FishDB.get_fish(fish_id).get("stamina", 1.0))
 	fish_hp = clampf(fish_hp - drain * dt, 0.0, 1.0)
+	if tutoring():
+		fish_hp = maxf(fish_hp, 0.3) # 튜토리얼 차례가 남았으면 아직 지치지 않는다
 	if fish_hp <= 0.0 and not exhausted:
 		exhausted = true
 		run_dir = 0

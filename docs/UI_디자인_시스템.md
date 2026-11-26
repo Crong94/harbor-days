@@ -126,6 +126,7 @@ UI 코드는 직접 만들지만 그림(배경, 초상화, 아이콘, 간판)은
 | `section(제목, 오른쪽 글)` | 목록 구역 머리 |
 | `map_thumb(pos)` | 지도 그림에서 그 장소 둘레를 잘라 낸 썸네일 (새 그림 없이 건물 모습) |
 | `list_button(기호, 제목, 설명)` | 글만 있는 큰 단추 대신 기호 동그라미 + 두 줄 + › |
-| `GuideCard.show_once(장면, id)` | 처음 온 곳에서 한 번 뜨는 세 단계 안내 카드 (scripts/ui/guide_card.gd) |
+| `GuideCard.show_once(장면, id)` | 처음 온 곳에서 한 번 뜨는 세 단계 안내 카드. 헤더 메뉴 왼쪽에 ? 단추를 달아 다시 본다 (글은 Guides.LIST) |
 | `FishCoach.coach_for(logic)` | 낚시 아래 코치 글 (기호 + 할 일 + 까닭, 상황 색) |
-
+| `DashedSlot.make(크기)` | 고르기 칸. 안 골랐으면 둥근 점선 네모 가운데 ?, 고르면 그림. 눌러서 바꾸는 단추 대신 이걸 쓴다 |
+| `ChoicePicker.open(장면, 제목, items, tabs, 지금 것, 고른 뒤)` | 아래에서 올라오는 고르기 창. 갈래 탭(요리는 DISH_TABS: 구이, 회, 국물, 조림, 튀김) + 두 칸 카드 |

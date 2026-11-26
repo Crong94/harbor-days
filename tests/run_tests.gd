@@ -3027,3 +3027,29 @@ func _test_1126() -> void:
 	kl.tension = 0.1
 	_eq(FishCoach.coach_for(kl).key in FishCoach.PAUSE_KEYS, false, "느슨함 안내는 멈추지 않음")
 	_eq(Guides.LIST.has("school") and Guides.LIST.has("lab") and Guides.LIST.has("guesthouse"), true, "남은 장소 안내")
+	# 첫 볼락 튜토리얼 힘겨루기: 차고 나감, 바늘털이, 반대쪽, 확 당김을 모두 겪는다
+	var tl := FishingLogic.new()
+	tl.rng.seed = 3
+	tl.tutor_fight = true
+	tl.state = FishingLogic.State.BITE
+	tl.bite_depth = 0.5
+	tl._timer = 1.0
+	tl.press()
+	_eq(tl.fish_id, "bolak", "첫 고기는 볼락")
+	_eq(tl.tutor_script.size(), FishingLogic.TUTOR_SCRIPT.size() - 1, "튜토리얼 차례가 정해짐")
+	var saw_runs := {}
+	var saw_danger := false
+	for i in 60 * 90:
+		var held: bool = tl.tension < 0.6
+		tl.steer = -float(tl.run_dir)
+		tl.update(1.0 / 60.0, held)
+		if tl.run_dir != 0:
+			saw_runs[tl.run_dir] = true
+		if tl.tension >= FishingLogic.TENSION_DANGER:
+			saw_danger = true
+		if tl.state != FishingLogic.State.REELING:
+			break
+	_eq(saw_runs.size(), 2, "양쪽으로 차고 나감")
+	_eq(tl.jumps >= 1, true, "바늘털이를 봄")
+	_eq(saw_danger, true, "장력 위험을 봄")
+	_eq(tl.state, FishingLogic.State.CAUGHT, "끝내 잡힘")

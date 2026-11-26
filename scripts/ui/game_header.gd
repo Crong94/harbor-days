@@ -26,6 +26,7 @@ var _sea: Label
 var _money: Label
 var _badge: PanelContainer
 var _menu: GameMenu
+var _help_btn: Button # 도움말 ? (GuideCard.attach_help가 켠다)
 var _minutes := -1.0
 
 
@@ -81,6 +82,10 @@ func _ready() -> void:
 	_money.add_theme_font_size_override("font_size", 23)
 	h.add_child(_money)
 	h.add_child(UiKit.gap(2))
+	_help_btn = UiKit.action("?", "secondary", true)
+	_help_btn.custom_minimum_size = Vector2(46, 46)
+	_help_btn.hide()
+	h.add_child(_help_btn)
 	var menu_btn := UiKit.action("메뉴", "sun", true)
 	menu_btn.custom_minimum_size = Vector2(84, 46)
 	menu_btn.pressed.connect(open_menu)
@@ -125,6 +130,14 @@ func refresh() -> void:
 	if not loan.is_empty():
 		_sea.text += "  ·  " + loan
 	_money.text = GameState.format_won(GameState.money)
+
+
+## 이 장면 도움말 단추 (? 동그라미, 메뉴 왼쪽). 누르면 on_press
+func set_help(on_press: Callable) -> void:
+	for c in _help_btn.pressed.get_connections():
+		_help_btn.pressed.disconnect(c.callable)
+	_help_btn.pressed.connect(on_press)
+	_help_btn.show()
 
 
 func open_menu() -> void:

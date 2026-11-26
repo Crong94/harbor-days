@@ -10,11 +10,24 @@ extends Control
 
 ## 처음이면 띄운다. 띄웠으면 true
 static func show_once(parent: Node, id: String) -> bool:
+	attach_help(parent, id)
 	if GameState.flags.get("guide_" + id, false) or not Guides.LIST.has(id):
 		return false
 	GameState.flags["guide_" + id] = true
 	show_steps(parent, id)
 	return true
+
+
+## 장면 헤더 오른쪽 위에 ? 단추를 달아 언제든 다시 보게 한다 (11-26 사용자: "처음 왔어요" 대신 ? 단추나 튜토리얼로)
+static func attach_help(parent: Node, id: String) -> void:
+	if not Guides.LIST.has(id):
+		return
+	for c in parent.get_children():
+		if c is GameHeader:
+			(c as GameHeader).set_help(func():
+				Sound.play_sfx("page", 0.05, -6.0)
+				show_steps(parent, id))
+			return
 
 
 ## 다시 보기 (? 단추)
@@ -43,9 +56,6 @@ func _ready() -> void:
 	var v := UiKit.vbox(UiKit.SPACE_MD)
 	panel.add_child(v)
 	var g: Array = Guides.LIST[_id]
-	var tag := UiKit.info_chip("?", "처음 왔어요", "warn")
-	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(tag)
 	v.add_child(UiKit.text(GameState.line(g[0]), "h1", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UiKit.gap(4))
 	for step in g[1]:
@@ -66,6 +76,9 @@ func _ready() -> void:
 		row.add_child(t)
 		v.add_child(row)
 	v.add_child(UiKit.gap(6))
+	var again := UiKit.text("오른쪽 위 ? 단추로 언제든 다시 볼 수 있어요", "caption", UiKit.INK_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	again.add_theme_font_size_override("font_size", 16)
+	v.add_child(again)
 	var ok := UiKit.action("알겠어요", "primary")
 	ok.pressed.connect(func():
 		Sound.play_sfx("tap")
