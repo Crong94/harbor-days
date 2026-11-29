@@ -355,27 +355,106 @@ func _make_pin(id: String) -> Control:
 	UiKit._add_press_motion(b)
 	var mark := Errands.mark_at(GameState, id, GameState.time_minutes)
 	if not mark.is_empty():
-		b.add_child(_pin_mark(mark))
+		_dress_quest_pin(b, normal, hover, Friends.who_at(id, GameState.time_minutes, GameState.flags), mark)
 	return b
 
 
-## 핀 위 부탁 표시: "?" 새 부탁, "✓" 전할 부탁. 위아래로 살랑 (11-29 사용자)
-func _pin_mark(mark: String) -> Control:
+## 부탁이 있는 핀 (11-29 사용자: ? 표시를 요즘 앱처럼 예쁘게).
+## 이름 알약 왼쪽에 부탁하는 사람 얼굴을 넣고, 얼굴 어깨에 작은 알림 배지(? 새 부탁 / ✓ 전할 부탁)를 단다.
+## 알약은 따뜻한 크림색에 배지 색 테두리, 바깥으로 옅은 빛이 숨 쉬듯 번진다. 누가 무슨 일로 부르는지 한눈에 보인다
+const PIN_FACE := 46.0
+const PIN_BADGE := 30.0
+
+
+func _dress_quest_pin(b: Button, normal: StyleBoxFlat, hover: StyleBoxFlat, who: String, mark: String) -> void:
+	var tone: Color = UiKit.LEAF if mark == "✓" else UiKit.CORAL
+	for st in [normal, hover]:
+		st.bg_color = Color.WHITE if st == normal else UiKit.PAPER
+		st.border_color = UiKit.OUTLINE
+		st.set_border_width_all(3)
+		st.border_width_bottom = 6
+		st.content_margin_left = 6 + PIN_FACE + 10
+		st.content_margin_right = 22
+		st.content_margin_top = 8
+		st.content_margin_bottom = 12
+		st.shadow_color = Color(UiKit.SUN, 0.75)
+		st.shadow_offset = Vector2.ZERO
+	b.add_theme_font_size_override("font_size", 21)
+	for c in ["font_color", "font_hover_color", "font_focus_color"]:
+		b.add_theme_color_override(c, UiKit.INK)
+	# 바깥 빛: 햇빛색이 숨 쉬듯 번진다
+	var glow := func(v: float):
+		normal.shadow_size = int(v)
+		hover.shadow_size = int(v)
+	var tw := b.create_tween().set_loops()
+	tw.tween_method(glow, 3.0, 14.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(glow, 14.0, 3.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# 부탁하는 사람 얼굴 (초상화에서 얼굴만 동그랗게)
+	var face := _pin_face(who, tone)
+	b.add_child(face)
+	# 알림 배지: 알약 오른쪽 위 모서리에 걸친다
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bs := UiKit.box(tone, int(PIN_BADGE / 2.0), Color.WHITE, 3, 0)
+	bs.shadow_color = Color(UiKit.SHADOW, 0.3)
+	bs.shadow_size = 4
+	bs.shadow_offset = Vector2(0, 2)
+	badge.add_theme_stylebox_override("panel", bs)
+	badge.custom_minimum_size = Vector2(PIN_BADGE, PIN_BADGE)
+	var bl := UiKit.text(mark, "label", Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	bl.add_theme_font_override("font", UiKit.font("cute"))
+	bl.add_theme_font_size_override("font_size", 19)
+	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(bl)
+	b.add_child(badge)
+	var place := func():
+		face.position = Vector2(6, (b.size.y - 3.0 - PIN_FACE) / 2.0)
+		badge.position = Vector2(b.size.x - PIN_BADGE + 8.0, -PIN_BADGE / 2.0 + 2.0)
+		badge.pivot_offset = Vector2(PIN_BADGE, PIN_BADGE) / 2.0
+	b.resized.connect(place)
+	place.call_deferred()
+	# 배지는 가끔 톡 튄다
+	var pop := badge.create_tween().set_loops()
+	pop.tween_interval(1.6)
+	pop.tween_property(badge, "scale", Vector2(1.22, 1.22), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(badge, "scale", Vector2.ONE, 0.18)
+	b.tooltip_text = "%s · %s" % [Friends.person(who).get("call", who), "부탁을 전할 수 있어요" if mark == "✓" else "부탁이 있어요"]
+
+
+## 초상화에서 얼굴만 동그랗게 자른다 (대화 아바타는 허리 위까지 담아서 핀에선 얼굴이 너무 작다)
+func _pin_face(who: String, ring: Color) -> Control:
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.custom_minimum_size = Vector2(PIN_FACE, PIN_FACE)
+	frame.size = Vector2(PIN_FACE, PIN_FACE)
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	frame.add_theme_stylebox_override("panel", UiKit.box(Color.WHITE, int(PIN_FACE / 2.0), Color.TRANSPARENT, 0, 0)) # 자르는 틀은 불투명해야 얼굴이 흐려지지 않는다
+	var path := Portraits.path(who, "normal")
+	if path.is_empty():
+		var l := UiKit.text(who.substr(0, 1), "title", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		frame.add_child(l)
+	else:
+		var tex: Texture2D = load(path)
+		var w := float(tex.get_width())
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = Rect2(w * 0.27, tex.get_height() * 0.04, w * 0.46, w * 0.46)
+		var tr := TextureRect.new()
+		tr.texture = at
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(tr)
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	var bubble := PanelContainer.new()
-	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bubble.add_theme_stylebox_override("panel", UiKit.chunky(UiKit.LEAF if mark == "✓" else UiKit.SUN, 22, 0, 3))
-	bubble.custom_minimum_size = Vector2(44, 44)
-	var l := UiKit.text(mark, "h2", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bubble.add_child(l)
-	holder.add_child(bubble)
-	bubble.position = Vector2(-22, -52)
-	var tw := bubble.create_tween().set_loops()
-	tw.tween_property(bubble, "position:y", -60.0, 0.6).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(bubble, "position:y", -52.0, 0.6).set_trans(Tween.TRANS_SINE)
+	holder.size = Vector2(PIN_FACE, PIN_FACE)
+	holder.add_child(frame)
+	var ringc := Panel.new()
+	ringc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ringc.size = Vector2(PIN_FACE, PIN_FACE)
+	ringc.add_theme_stylebox_override("panel", UiKit.box(Color.TRANSPARENT, int(PIN_FACE / 2.0), ring, 3, 0))
+	holder.add_child(ringc)
 	return holder
 
 

@@ -74,8 +74,12 @@ func _build_junho() -> void:
 	row.offset_top = GameHeader.BOTTOM + 76.0
 	row.offset_bottom = GameHeader.BOTTOM + 330.0
 	add_child(row)
-	var junho := ArtSlot.make("portrait/junho_normal", "이준호", Vector2(190, 250))
-	row.add_child(junho)
+	# 주인은 시트(계산대) 뒤에 서 있다: 아래 끝을 시트 뒤로 숨긴다 (UiKit.counter_portrait)
+	add_child(UiKit.counter_portrait("portrait/junho_normal", "이준호", GameHeader.BOTTOM + 344.0))
+	var room := Control.new()
+	room.custom_minimum_size = Vector2(214, 0)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(room)
 	var bubble_holder := UiKit.vbox()
 	bubble_holder.alignment = BoxContainer.ALIGNMENT_END
 	bubble_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -140,10 +144,9 @@ func _refresh() -> void:
 		c.queue_free()
 	if _tab == "gear":
 		# 11-29 사용자: 한 번에 높은 단계를 사지 않고 강화처럼 한 단계씩. 낚싯대, 릴, 찌, 도구를 한 화면에
-		_list.add_child(UiKit.text("낚싯대와 릴", "label", UiKit.INK))
+		# 11-29 사용자: 낚싯대와 릴, 찌와 도구로 나눌 필요 없다. 한 목록에 모두
 		_list.add_child(_gear_card("rod"))
 		_list.add_child(_gear_card("reel"))
-		_list.add_child(UiKit.text("찌와 도구", "label", UiKit.INK))
 		_list.add_child(_kit_card("float"))
 		_list.add_child(_cooler_card())
 		for k in KitDB.KITS:

@@ -310,28 +310,18 @@ func _ready() -> void:
 	UiKit.fade_in(self, 1.0)
 	Sound.play_bgm("sea")
 	if not tutorial:
-		var best: Array = SeaDay.best_fish(sea, logic.brightness, 2, spot)
-		var names := ", ".join(PackedStringArray(best.map(func(id): return FishDB.get_fish(id).name)))
-		var intro := [
-			{"speaker": "", "text": Spots.get_spot(spot).intro},
-			{"speaker": "", "text": "오늘의 바다는 %s. 이런 날엔 %s 입질이 좋다." % [SeaDay.summary(sea), names]},
-		]
-		# 방파제에 오면 밤새 둔 통발부터 걷는다 (KitDB trap)
-		if spot == "breakwater" and KitDB.level(GameState.kits, "trap") > 0:
-			var got := GameState.haul_traps()
-			if got.is_empty():
-				intro.append({"speaker": "", "text": "밤새 둔 통발을 걷었다. 오늘은 빈 통발이다."})
-			else:
-				var kept := got.filter(func(e): return not e.get("released", false))
-				var freed := got.filter(func(e): return e.get("released", false))
-				var parts := PackedStringArray(kept.map(func(e): return "%s %.0fcm" % [FishDB.get_fish(e.id).name, e.size]))
-				if not kept.is_empty():
-					intro.append({"speaker": "", "text": "밤새 둔 통발을 걷었다. %s. 아이스박스에 넣었다." % ", ".join(parts)})
-				if not freed.is_empty():
-					var small := PackedStringArray(freed.map(func(e): return "%s %.0fcm" % [FishDB.get_fish(e.id).name, e.size]))
-					intro.append({"speaker": "", "text": "%s %s는 너무 작아서 바다로 돌려보냈다." % [("통발에 든" if kept.is_empty() else "그중"), ", ".join(small)]})
-		intro.append({"speaker": "{player}", "text": "오늘은 뭐가 물려나."})
-		_play_story(intro)
+		# 오늘의 바다 카드 (11-29 사용자: 매번 같은 대사 대신). 멈추지 않으니 바로 던질 수 있다
+		var trapped: bool = spot == "breakwater" and KitDB.level(GameState.kits, "trap") > 0
+		var got: Array = GameState.haul_traps() if trapped else []
+		var card := SeaCard.make(SeaCard.data(sea, spot, logic.brightness, order, got, trapped))
+		card.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		card.offset_left = 16
+		card.offset_right = -16
+		card.offset_top = GameHeader.BOTTOM + 12.0
+		card.offset_bottom = card.offset_top # 높이는 내용만큼
+		add_child(card)
+		if GameState.is_overfull():
+			_open_box(true) # 통발 고기로 넘쳤으면 먼저 놓아줄 고기를 고른다
 		return
 	_play_story([
 		{"speaker": "", "text": "다음 날 새벽 다섯 시. 물빛울포 북쪽 방파제."},

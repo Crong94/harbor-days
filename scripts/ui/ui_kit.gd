@@ -844,6 +844,26 @@ static func heart_meter(hearts: int, frac: float, max_h := 5, bar_w := 96.0, on_
 
 
 ## 사람 얼굴 동그라미 (대화 일러스트 윗부분을 잘라 쓴다). 그림이 없으면 이름 첫 글자
+## 가게 주인 일러스트 (11-29 사용자: 준호, 경자가 애매하게 잘린 것처럼 보인다).
+## 허리 위 초상화의 아래 끝을 물건 시트 뒤로 sink px만큼 숨겨서 계산대 뒤에 서 있는 것처럼 보이게 한다.
+## 시트보다 먼저 add_child해야 시트가 위에 그려진다. 그림이 없으면 빈 자리(ArtSlot)
+static func counter_portrait(id: String, label: String, sheet_top: float, width := 250.0, sink := 40.0, left := 6.0) -> Control:
+	if not ArtSlot.has_art(id):
+		var slot := ArtSlot.make(id, label, Vector2(190, 250))
+		slot.position = Vector2(left + 14.0, sheet_top - 260.0)
+		return slot
+	var tex: Texture2D = load(ArtSlot.art_path(id))
+	var h := width * float(tex.get_height()) / float(tex.get_width())
+	var r := TextureRect.new()
+	r.texture = tex
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.position = Vector2(left, sheet_top + sink - h)
+	r.size = Vector2(width, h)
+	return r
+
+
 static func avatar(speaker: String, px := 64, face := "normal", ring := CORAL) -> Control:
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = Vector2(px, px)

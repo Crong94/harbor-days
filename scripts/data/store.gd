@@ -5,8 +5,12 @@ extends RefCounted
 ## 텃밭에서 기르면 훨씬 싸다. 생선은 팔지 않는다 (식당 주재료는 직접 낚은 생선만)
 ## 보관: GameState.store_bought {"day": 날, id: 그날 산 수}, GameState.goods {선물 id: 개수}
 
-const STOCK := 4
-const INGREDIENTS := {"daepa": 800, "kkaennip": 800, "mu": 1200, "gochu": 1000, "maneul": 1200, "baechu": 1800, "egg": 1000}
+## 11-29 사용자: 채소를 다 사 먹을 수 있으면 농사를 안 하게 된다. 씨앗 값과 맞춰서 정했다:
+## 상회 채소 한 개 = 텃밭 한 개 값(씨앗 값 / 수확 양)의 약 4배. 요리에 채소를 넣어 더 받는 몫(Menu mult)을 거의 다 먹는다.
+## 그래서 사서 쓰면 본전, 길러 쓰면 남는다. 들어오는 양도 하루 STOCK개뿐 (달걀은 닭장이 따로 있어 그대로)
+const STOCK := 2
+const INGREDIENTS := {"daepa": 1000, "kkaennip": 1000, "mu": 2500, "gochu": 1600, "maneul": 2000, "baechu": 4000, "egg": 1000}
+const FARM_RATIO := 3.5 # 상회 값이 텃밭 한 개 값의 최소 이만큼 (테스트로 지킨다)
 const INGREDIENT_ORDER := ["daepa", "mu", "gochu", "kkaennip", "maneul", "baechu", "egg"]
 const GOODS := {
 	"makgeolli": {"name": "막걸리", "price": 3000, "desc": "만수 할아버지가 좋아하는 그 막걸리"},

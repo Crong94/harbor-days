@@ -2207,6 +2207,9 @@ func _test_sides() -> void:
 	_eq(Store.buy_ingredient(gs, "mu").is_empty(), false, "하루 물건 수 끝")
 	gs.day += 1
 	_eq(Store.stock(gs, "mu"), Store.STOCK, "다음 날 다시 들어옴")
+	for id in CropDB.CROPS:
+		var unit := float(CropDB.crop(id).price) / float(CropDB.crop(id).amount)
+		_eq(float(Store.INGREDIENTS[id]) >= unit * Store.FARM_RATIO, true, "상회 %s은 텃밭보다 훨씬 비쌈" % id)
 	_eq(Store.buy_goods(gs, "makgeolli"), "", "막걸리 사기")
 	_eq(Friends.taste("박만수", "goods:makgeolli"), "love", "만수는 막걸리를 좋아함")
 	var g: Dictionary = Friends.giftables(gs).filter(func(x): return x.thing == "goods:makgeolli")[0]
@@ -3206,6 +3209,14 @@ func _test_1126() -> void:
 	kl.tension = 0.1
 	_eq(FishCoach.coach_for(kl).key in FishCoach.PAUSE_KEYS, false, "느슨함 안내는 멈추지 않음")
 	_eq(Guides.LIST.has("school") and Guides.LIST.has("lab") and Guides.LIST.has("guesthouse"), true, "남은 장소 안내")
+	# 오늘의 바다 카드: 날씨, 물때, 잘 무는 고기, 주문, 통발
+	var sday := SeaDay.of(8)
+	var cd := SeaCard.data(sday, "breakwater", 0.5, {}, [], false)
+	_eq(cd.chips.size() >= 2 and (cd.fish as Array).size() == 3, true, "카드에 날씨, 물때, 고기 셋")
+	_eq((cd.notes as Array).is_empty(), true, "주문과 통발이 없으면 줄 없음")
+	var cd2 := SeaCard.data(sday, "breakwater", 0.5, {"fish": "bolak", "min_cm": 20}, [{"id": "ureok", "size": 30.0}], true)
+	_eq(cd2.notes.size(), 2, "주문과 통발 줄")
+	_eq(str(cd2.notes[1][1]).contains("우럭"), true, "통발 고기 이름")
 	# 첫 볼락 튜토리얼 힘겨루기: 다섯 동작을 차례로 모두 겪는다
 	var tl := FishingLogic.new()
 	tl.rng.seed = 3

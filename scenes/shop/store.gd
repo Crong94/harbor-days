@@ -66,7 +66,12 @@ func _build_owner() -> void:
 	row.offset_top = GameHeader.BOTTOM + 76.0
 	row.offset_bottom = GameHeader.BOTTOM + 330.0
 	add_child(row)
-	row.add_child(ArtSlot.make("portrait/gyeongja_normal", "문경자", Vector2(190, 250)))
+	# 주인은 시트(계산대) 뒤에 서 있다: 아래 끝을 시트 뒤로 숨긴다 (UiKit.counter_portrait)
+	add_child(UiKit.counter_portrait("portrait/gyeongja_normal", "문경자", GameHeader.BOTTOM + 344.0))
+	var room := Control.new()
+	room.custom_minimum_size = Vector2(214, 0)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(room)
 	var holder := UiKit.vbox()
 	holder.alignment = BoxContainer.ALIGNMENT_END
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -148,7 +153,7 @@ func _refresh() -> void:
 func _food_card(id: String) -> PanelContainer:
 	var left := Store.stock(GameState, id)
 	return _card(Pantry.art_of(id), "%s  ·  오늘 %d개 남음" % [Pantry.name_of(id), left], "들어가는 요리: " + Store.used_in(id) if not Store.used_in(id).is_empty() else "게시판 의뢰나 선물에 쓴다",
-		"가진 것 %d개" % int(GameState.produce.get(id, 0)), Store.price(GameState, int(Store.INGREDIENTS[id])) if left > 0 else -1, "품절",
+		"가진 것 %d개" % int(GameState.produce.get(id, 0)) + (" · 텃밭에서 기르면 한 개 약 %s" % GameState.format_won(int(roundf(float(CropDB.crop(id).price) / float(CropDB.crop(id).amount) / 10.0) * 10.0)) if CropDB.CROPS.has(id) else ""), Store.price(GameState, int(Store.INGREDIENTS[id])) if left > 0 else -1, "품절",
 		func(): _done(Store.buy_ingredient(GameState, id), TALK_FOOD.pick_random()))
 
 
