@@ -589,6 +589,7 @@ func _watch_fight_events(delta: float) -> void:
 	if logic.move != _last_move:
 		if logic.surging():
 			var big := logic.fish_strength() >= 0.7
+			_fight_pop(FishCoach.move_pop(logic.move, logic.run_dir), UiKit.SUN if logic.move == "jump" else UiKit.CORAL, _above_fish_mark(34), 34, true)
 			Sound.play_sfx("pop" if logic.move == "jump" else "surge", 0.1, -4.0 if big else -8.0)
 			Haptics.play("surge" if big else "pull")
 			_kick(0.5 if big else 0.2)

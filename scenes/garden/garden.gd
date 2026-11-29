@@ -1,5 +1,6 @@
 extends Control
-## 우리 텃밭 (세로). 이랑 네 줄에 씨앗을 심고, 다 자라면 거둔다. 규칙은 CropDB, 설계는 docs/텃밭_설계.md
+## 우리 텃밭 (세로). 경자상회에서 산 씨앗을 뿌리고, 날마다 물을 주고, 비료를 주고, 다 자라면 거둔다 (11-29 사용자).
+## 규칙은 CropDB, 설계는 docs/텃밭_설계.md
 ## 그림: 위쪽은 마을 지도(map_village)에서 텃밭 자리만 크게 보여 준다. 텃밭 전용 그림 bg_garden이 오면 그것을 쓴다.
 ##       작물 그림 crop_<id> (사용자에게 받음). 오기 전에는 ArtSlot 빈 자리로 둔다.
 ##
@@ -16,12 +17,14 @@ var _art_map: TextureRect
 var _art_rows: Control
 var _rows: VBoxContainer
 var _produce: Label
+var _bag: Label # 가진 씨앗과 비료
 var _hint: Label
 var _picker: Control
 var _picker_panel: PanelContainer
 var _picker_list: VBoxContainer
 var _picker_title: Label
 var _pick_index := -1
+var _pick_mode := "seed" # 고르기 창: seed 씨앗, fert 비료
 
 
 func _ready() -> void:
@@ -154,6 +157,9 @@ func _build_sheet() -> void:
 	v.add_child(UiKit.text("거둔 채소", "label", UiKit.INK))
 	_produce = UiKit.paragraph("", "body", UiKit.INK_SOFT)
 	v.add_child(_produce)
+	v.add_child(UiKit.text("가진 씨앗과 비료", "label", UiKit.INK))
+	_bag = UiKit.paragraph("", "body", UiKit.INK_SOFT)
+	v.add_child(_bag)
 	UiKit.rise_in(sheet, 0.1, 30.0)
 
 
@@ -169,8 +175,11 @@ func _refresh() -> void:
 		ready += int(st == CropDB.READY)
 		empty += int(st == CropDB.EMPTY)
 		_rows.add_child(_row_card(i))
+	var thirsty := CropDB.thirsty(GameState.garden, GameState.day)
 	if ready > 0:
 		_hint.text = "다 자란 이랑이 %d줄 있어요. 거둬 볼까요?" % ready
+	elif thirsty > 0:
+		_hint.text = "오늘 물을 줄 이랑이 %d줄 있어요. 물을 준 날만 자라요." % thirsty
 	elif empty == CropDB.SLOTS:
 		_hint.text = "이랑이 네 줄이라 한 번에 네 가지를 기를 수 있어요."
 	elif empty > 0:
@@ -183,6 +192,12 @@ func _refresh() -> void:
 		if n > 0:
 			parts.append("%s %d" % [CropDB.crop(id).name, n])
 	_produce.text = "  ·  ".join(parts) if not parts.is_empty() else "아직 거둔 채소가 없어요."
+	var bag: Array = []
+	for id in GameState.seeds:
+		bag.append("%s 씨앗 %d" % [CropDB.crop(id).name, int(GameState.seeds[id])])
+	for id in GameState.ferts:
+		bag.append("%s %d" % [CropDB.fert(id).name, int(GameState.ferts[id])])
+	_bag.text = "  ·  ".join(bag) if not bag.is_empty() else "씨앗과 비료는 경자상회에서 사요."
 
 
 ## 그림 자리가 든 흰 칸
@@ -217,15 +232,16 @@ func _row_card(index: int) -> PanelContainer:
 
 	if st == CropDB.EMPTY:
 		info.add_child(UiKit.text("빈 이랑", "title", UiKit.INK_MUTED))
-		info.add_child(UiKit.text("씨앗을 심을 수 있어요", "caption", UiKit.INK_SOFT))
-		var plant := UiKit.action("심기", "mint", true)
-		plant.custom_minimum_size.x = 112
-		plant.pressed.connect(_open_picker.bind(index))
+		info.add_child(UiKit.text("씨앗을 뿌릴 수 있어요", "caption", UiKit.INK_SOFT))
+		var plant := UiKit.action("씨 뿌리기", "mint", true)
+		plant.custom_minimum_size.x = 128
+		plant.pressed.connect(_open_picker.bind(index, "seed"))
 		h.add_child(plant)
 		return card
 
 	var c := CropDB.crop(slot.crop)
-	info.add_child(UiKit.text(c.name, "title", UiKit.INK))
+	var fert_id := str(slot.get("fert", ""))
+	info.add_child(UiKit.text(c.name + (" · " + CropDB.fert(fert_id).name if not fert_id.is_empty() else ""), "title", UiKit.INK))
 	if st == CropDB.GROWING:
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
@@ -235,14 +251,39 @@ func _row_card(index: int) -> PanelContainer:
 		bar.add_theme_stylebox_override("background", UiKit.box(UiKit.PAPER_LINE, UiKit.RADIUS_PILL, Color.TRANSPARENT, 0, 0))
 		bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.LEAF, UiKit.RADIUS_PILL, Color.TRANSPARENT, 0, 0))
 		info.add_child(bar)
-		h.add_child(UiKit.badge("%d일 남음" % CropDB.days_left(slot, GameState.day), UiKit.PAPER, UiKit.INK))
+		var wet := CropDB.watered(slot, GameState.day)
+		info.add_child(UiKit.text("물 줄 날 %d일 남음 · %s" % [CropDB.days_left(slot, GameState.day), "오늘 물 줬어요" if wet else "오늘 물이 필요해요"], "caption", UiKit.INK_SOFT if wet else UiKit.CORAL_DEEP))
+		var bv := UiKit.vbox(6)
+		bv.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_child(bv)
+		var water := UiKit.action("물 줬어요" if wet else "물 주기", "secondary" if wet else "primary", true)
+		water.custom_minimum_size.x = 128
+		water.disabled = wet
+		water.pressed.connect(_water.bind(index))
+		bv.add_child(water)
+		if fert_id.is_empty():
+			var fb := UiKit.action("비료 주기", "mint", true)
+			fb.custom_minimum_size.x = 128
+			fb.pressed.connect(_open_picker.bind(index, "fert"))
+			bv.add_child(fb)
 	else:
-		info.add_child(UiKit.text("다 자랐어요. %d개 거둘 수 있어요" % c.amount, "caption", UiKit.INK_SOFT))
+		info.add_child(UiKit.text("다 자랐어요. %d개 거둘 수 있어요" % CropDB.amount(slot), "caption", UiKit.INK_SOFT))
 		var pick := UiKit.action("거두기", "primary", true)
-		pick.custom_minimum_size.x = 112
+		pick.custom_minimum_size.x = 128
 		pick.pressed.connect(_harvest.bind(index))
 		h.add_child(pick)
 	return card
+
+
+func _water(index: int) -> void:
+	var err := GameState.water_crop(index)
+	if not err.is_empty():
+		Sound.play_sfx("bad", 0.0, -6.0)
+		_hint.text = err
+		return
+	Sound.play_sfx("plop", 0.1, -4.0)
+	_refresh()
+	_hint.text = "%d번 이랑에 물을 줬어요. 밤새 쑥 자랄 거예요." % (index + 1)
 
 
 func _harvest(index: int) -> void:
@@ -251,7 +292,7 @@ func _harvest(index: int) -> void:
 		return
 	Sound.play_sfx("good")
 	_refresh()
-	_hint.text = "%s %d개를 거뒀어요." % [CropDB.crop(id).name, CropDB.crop(id).amount]
+	_hint.text = "%s를 거뒀어요." % CropDB.crop(id).name
 
 
 # ─── 씨앗 고르기 ────────────────────────────────────
@@ -296,14 +337,25 @@ func _build_picker() -> void:
 	_picker.hide()
 
 
-func _open_picker(index: int) -> void:
+func _open_picker(index: int, mode := "seed") -> void:
 	_pick_index = index
+	_pick_mode = mode
 	Sound.play_sfx("tap", 0.05, -6.0)
-	_picker_title.text = "%d번 이랑 씨앗" % (index + 1)
+	_picker_title.text = ("%d번 이랑 씨앗" if mode == "seed" else "%d번 이랑 비료") % (index + 1)
 	for c in _picker_list.get_children():
 		c.queue_free()
-	for id in CropDB.CROPS:
-		_picker_list.add_child(_seed_card(id))
+	var bag: Dictionary = GameState.seeds if mode == "seed" else GameState.ferts
+	if bag.is_empty():
+		_picker_list.add_child(UiKit.callout("가진 %s 없어요. 경자상회 텃밭 탭에서 사 와요." % ("씨앗이" if mode == "seed" else "비료가"), "info", "?"))
+	elif mode == "seed":
+		for id in CropDB.CROPS:
+			if int(bag.get(id, 0)) > 0:
+				_picker_list.add_child(_seed_card(id))
+	else:
+		_picker_list.add_child(UiKit.callout("비료는 이랑 하나에 한 포만 줄 수 있어요.", "info", "!"))
+		for id in CropDB.FERT_ORDER:
+			if int(bag.get(id, 0)) > 0:
+				_picker_list.add_child(_fert_card(id))
 	_picker.show()
 	UiKit.rise_in(_picker_panel, 0.0, 40.0)
 
@@ -326,16 +378,50 @@ func _seed_card(id: String) -> PanelContainer:
 	info.add_child(UiKit.text(c.name, "title", UiKit.INK))
 	info.add_child(UiKit.paragraph(c.desc, "caption", UiKit.INK_SOFT))
 	var stat_row := UiKit.hbox(UiKit.SPACE_XS)
-	stat_row.add_child(UiKit.badge("%d일" % c.days, Color(UiKit.SEA, 0.18), UiKit.INK))
+	stat_row.add_child(UiKit.badge("물 %d일" % c.days, Color(UiKit.SEA, 0.18), UiKit.INK))
 	stat_row.add_child(UiKit.badge("%d개 수확" % c.amount, Color(UiKit.SEA, 0.18), UiKit.INK))
 	info.add_child(stat_row)
 	h.add_child(info)
-	var buy := UiKit.action(GameState.format_won(c.price), "primary", true)
-	buy.custom_minimum_size.x = 120
-	buy.disabled = GameState.money < int(c.price)
+	var buy := UiKit.action("뿌리기 (%d)" % int(GameState.seeds.get(id, 0)), "primary", true)
+	buy.custom_minimum_size.x = 140
 	buy.pressed.connect(_plant.bind(id))
 	h.add_child(buy)
 	return card
+
+
+func _fert_card(id: String) -> PanelContainer:
+	var f := CropDB.fert(id)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.inset_box(UiKit.SPACE_LG, UiKit.RADIUS_LG))
+	var h := UiKit.hbox(UiKit.SPACE_LG)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(h)
+	var ic := UiKit.icon_rect("fert_" + id, 72)
+	if ic:
+		h.add_child(ic)
+	var info := UiKit.vbox(UiKit.SPACE_XS)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(UiKit.text(f.name, "title", UiKit.INK))
+	info.add_child(UiKit.paragraph(f.desc, "caption", UiKit.INK_SOFT))
+	h.add_child(info)
+	var use := UiKit.action("주기 (%d)" % int(GameState.ferts.get(id, 0)), "primary", true)
+	use.custom_minimum_size.x = 140
+	use.pressed.connect(_fertilize.bind(id))
+	h.add_child(use)
+	return card
+
+
+func _fertilize(id: String) -> void:
+	var index := _pick_index
+	var err := GameState.fertilize(index, id)
+	_close_picker()
+	if not err.is_empty():
+		Sound.play_sfx("bad", 0.0, -6.0)
+		_hint.text = err
+		return
+	Sound.play_sfx("sold")
+	_refresh()
+	_hint.text = "%d번 이랑에 %s를 줬어요. %s." % [index + 1, CropDB.fert(id).name, CropDB.fert(id).desc]
 
 
 func _plant(id: String) -> void:
@@ -349,4 +435,4 @@ func _plant(id: String) -> void:
 	Sound.play_sfx("sold")
 	_refresh()
 	var c := CropDB.crop(id)
-	_hint.text = "%d번 이랑에 %s 씨앗을 심었어요. %d일 뒤에 거둘 수 있어요." % [index + 1, c.name, c.days]
+	_hint.text = "%d번 이랑에 %s 씨앗을 뿌렸어요. 날마다 물을 주면 %d일 뒤에 거둬요." % [index + 1, c.name, c.days]

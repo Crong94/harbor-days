@@ -6,7 +6,7 @@ extends Control
 
 const MAP_SCENE := "res://scenes/map/map.tscn"
 const SHOP_BTN := Vector2(124, 52)
-const TABS := [["food", "식재료"], ["gift", "선물"], ["kitchen", "주방"], ["home", "살림"]]
+const TABS := [["food", "식재료"], ["farm", "텃밭"], ["gift", "선물"], ["kitchen", "주방"], ["home", "살림"]]
 const GREETINGS := [
 	"왔나. 천천히 골라라.",
 	"채소는 매일 아침에 조금씩만 들어온다. 텃밭 거 떨어지면 와라.",
@@ -128,6 +128,11 @@ func _refresh() -> void:
 		"food":
 			for id in Store.INGREDIENT_ORDER:
 				_list.add_child(_food_card(id))
+		"farm":
+			for id in CropDB.CROPS:
+				_list.add_child(_seed_card(id))
+			for id in CropDB.FERT_ORDER:
+				_list.add_child(_fert_card(id))
 		"gift":
 			for id in Store.GOODS:
 				_list.add_child(_gift_card(id))
@@ -145,6 +150,19 @@ func _food_card(id: String) -> PanelContainer:
 	return _card(Pantry.art_of(id), "%s  ·  오늘 %d개 남음" % [Pantry.name_of(id), left], "들어가는 요리: " + Store.used_in(id) if not Store.used_in(id).is_empty() else "게시판 의뢰나 선물에 쓴다",
 		"가진 것 %d개" % int(GameState.produce.get(id, 0)), Store.price(GameState, int(Store.INGREDIENTS[id])) if left > 0 else -1, "품절",
 		func(): _done(Store.buy_ingredient(GameState, id), TALK_FOOD.pick_random()))
+
+
+func _seed_card(id: String) -> PanelContainer:
+	var c := CropDB.crop(id)
+	return _card("crop_" + id, "%s 씨앗" % c.name, "%s 물 줄 날 %d일, %d개 수확" % [c.desc, int(c.days), int(c.amount)],
+		"가진 씨앗 %d봉지" % int(GameState.seeds.get(id, 0)), Store.price(GameState, int(c.price)), "",
+		func(): _done(Store.buy_seed(GameState, id), "씨앗 뿌리고 물 잘 줘라. 물 안 주면 안 큰다."))
+
+
+func _fert_card(id: String) -> PanelContainer:
+	var f := CropDB.fert(id)
+	return _card("fert_" + id, f.name, f.desc + ". 이랑 하나에 한 포만 줘요", "가진 것 %d포" % int(GameState.ferts.get(id, 0)), Store.price(GameState, int(f.price)), "",
+		func(): _done(Store.buy_fert(GameState, id), "한 이랑에 한 포씩이다. 많이 준다고 더 크는 거 아니다."))
 
 
 func _gift_card(id: String) -> PanelContainer:

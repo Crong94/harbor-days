@@ -157,17 +157,22 @@ func _talk_to(who: String) -> void:
 	else:
 		var offer := Errands.offer_for(GameState, who)
 		if not offer.is_empty():
-			Errands.take(GameState, offer.id)
 			Sound.play_sfx("tap")
-			lines = Errands.ask_lines(offer.id)
+			_ensure_dialogue()
+			ErrandPrompt.ask(self, _dialogue, offer.id, func(_took: bool): _refresh())
+			return
 		else:
 			var said: Array = Friends.person(who).get("lines", ["장 보러 나왔다."])
 			lines = [{"speaker": who, "text": said[GameState.day % said.size()]}]
+	_ensure_dialogue()
+	_dialogue.play(lines)
+
+
+func _ensure_dialogue() -> void:
 	if _dialogue == null:
 		_dialogue = DialogueBox.new()
 		add_child(_dialogue)
 		_dialogue.finished.connect(_refresh)
-	_dialogue.play(lines)
 
 
 func _bait_line(id: String) -> PanelContainer:

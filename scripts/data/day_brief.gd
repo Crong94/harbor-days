@@ -81,6 +81,9 @@ static func _todo(gs: Object, day: int, m: int) -> Array:
 			ready += 1
 	if ready > 0:
 		rows.append({"text": "텃밭에서 %d줄 거두기" % ready, "state": "지금", "tone": "gold", "target": "garden"})
+	var thirsty := CropDB.thirsty(gs.garden, day)
+	if thirsty > 0:
+		rows.append({"text": "텃밭 %d줄 물 주기" % thirsty, "state": "오늘", "tone": "info", "target": "garden"})
 	var spots := Places.left_today(gs, m)
 	if gs.has_flag("first_guest_done") and not spots.is_empty():
 		var names := PackedStringArray(spots.map(func(id): return Locations.get_loc(id).name))

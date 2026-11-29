@@ -32,7 +32,8 @@ static func coach_for(l: FishingLogic, in_nice := false, first_day := false) -> 
 
 
 ## 첫 힘겨루기에서 처음 뜰 때 멈추고 "확인"을 받는 코치 (11-26 사용자). 나머지 key는 멈추지 않고 보여만 준다
-const PAUSE_KEYS := ["reel", "side", "run", "dive", "shake", "jump", "counter", "danger", "exhausted"]
+## 동작 다섯 가지는 처음 볼 때 그림 안내(fishing.gd _maybe_tip)가 멈추고 알려 주니 여기서는 또 멈추지 않는다
+const PAUSE_KEYS := ["reel", "counter", "danger", "exhausted"]
 
 
 ## 줄다리기 코치. 급한 것부터: 지침 > 줄 끊김 직전 > 지금 동작 > 예고 > 느슨함 > 보통
@@ -94,3 +95,19 @@ static func soon_coach(mv: String, dir := 0) -> Dictionary:
 		"jump":
 			return {"key": "jump_soon", "title": "곧 뛰어올라요", "sub": "손을 떼지 말고 버틸 준비", "icon": "!", "kind": "warn"}
 	return {}
+
+
+## 동작이 시작될 때 고기 위에 잠깐 뜨는 짧은 글 (11-29 사용자: "힘겨루기" 한마디 대신 동작마다 맞는 글)
+static func move_pop(mv: String, run_dir := 0) -> String:
+	match mv:
+		"side":
+			return "%s으로 달려요!" % _side(run_dir) if run_dir != 0 else "옆으로 달려요!"
+		"run":
+			return "먼바다로 내달려요!"
+		"dive":
+			return "바닥으로 처박아요!"
+		"shake":
+			return "머리를 흔들어요!"
+		"jump":
+			return "바늘털이!"
+	return ""

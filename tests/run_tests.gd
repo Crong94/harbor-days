@@ -823,6 +823,21 @@ func _test_economy() -> void:
 	_eq(gs.buy_gear("rod", "rod_2"), "이미 가지고 있어요.", "중복 구매 막기")
 	_eq(gs.buy_gear("reel", "reel_2"), "돈이 모자라요.", "돈 모자람")
 	_eq(gs.buy_gear("reel", "없는것"), "없는 물건이에요.", "없는 물건")
+	# 강화: 지금 쓰는 것의 바로 다음 단계만 (11-29)
+	_eq(GearDB.next_id("rod", "rod_1"), "rod_2", "낚싯대 다음 단계")
+	_eq(GearDB.next_id("rod", "rod_7"), "", "다음 바다 장비는 강화 안 됨")
+	var ug = load("res://scripts/autoload/game_state.gd").new()
+	ug.money = 2000000
+	_eq(ug.upgrade_gear("rod"), "", "1 → 2단계 강화")
+	_eq(ug.equipped_rod, "rod_2", "강화하면 바로 닮")
+	_eq(ug.upgrade_gear("rod"), "", "2 → 3단계 강화")
+	_eq(ug.equipped_rod, "rod_3", "한 단계씩")
+	_eq(ug.upgrade_gear("rod"), "", "3 → 4")
+	_eq(ug.upgrade_gear("rod").contains("열려요"), true, "이야기 단계는 잠김")
+	_eq(ug.equipped_rod, "rod_4", "잠기면 그대로")
+	ug.money = 0
+	_eq(ug.upgrade_gear("reel"), "돈이 모자라요.", "돈 모자라면 강화 못 함")
+	ug.free()
 	gs.earn(7000)
 	_eq(gs.money, 12000, "매출")
 	gs.inventory = [{"id": "mangsang", "size": 20.0}, {"id": "bolak", "size": 16.0}]
@@ -962,31 +977,62 @@ func _test_garden() -> void:
 	var g := CropDB.new_garden()
 	_eq(g.size(), 4, "빈 칸 네 개")
 	_eq(CropDB.stage(g[0], 1), CropDB.EMPTY, "처음엔 빈 칸")
-	_eq(CropDB.plant_error(g, 4, "mu", 10000), "없는 이랑이에요.", "다섯째 이랑은 없음")
-	_eq(CropDB.plant_error(g, 0, "sugar", 10000), "없는 씨앗이에요.", "없는 씨앗")
-	_eq(CropDB.plant_error(g, 0, "mu", 100), "돈이 모자라요.", "씨앗 값 모자람")
+	_eq(CropDB.plant_error(g, 4, "mu", {"mu": 1}), "없는 이랑이에요.", "다섯째 이랑은 없음")
+	_eq(CropDB.plant_error(g, 0, "sugar", {"mu": 1}), "없는 씨앗이에요.", "없는 씨앗")
+	_eq(CropDB.plant_error(g, 0, "mu", {}).contains("경자상회"), true, "씨앗이 없으면 못 심음")
 	var gs = load("res://scripts/autoload/game_state.gd").new()
-	gs.money = 20000
+	gs.money = 50000
 	gs.day = 3
+	gs.seeds = {}
+	for id in ["daepa", "mu", "baechu", "gochu", "kkaennip"]:
+		_eq(Store.buy_seed(gs, id), "", "씨앗 사기 " + id)
+	_eq(gs.money, 50000 - 1000 - 2000 - 3000 - 2000 - 1500, "씨앗 값이 나감")
 	_eq(gs.plant_crop(0, "daepa"), "", "대파 심기")
 	_eq(gs.plant_crop(1, "mu"), "", "무 심기")
 	_eq(gs.plant_crop(2, "baechu"), "", "배추 심기")
 	_eq(gs.plant_crop(3, "gochu"), "", "고추 심기")
+	_eq(gs.seeds.has("daepa"), false, "뿌린 씨앗은 줄어듦")
 	_eq(CropDB.kinds(gs.garden).size(), 4, "한 번에 네 종류")
-	_eq(gs.money, 20000 - 1000 - 2000 - 3000 - 2000, "씨앗 값이 나감")
 	_eq(gs.plant_crop(0, "mu"), "이미 심은 이랑이에요.", "심은 이랑에는 못 심음")
 	_eq(CropDB.stage(gs.garden[0], gs.day), CropDB.GROWING, "심은 날은 자라는 중")
 	_eq(gs.harvest_crop(0), "", "덜 자라면 못 거둠")
+	# 물을 안 주면 안 자란다
 	gs.end_day()
 	gs.end_day()
-	_eq(CropDB.stage(gs.garden[0], gs.day), CropDB.READY, "대파는 이틀이면 다 자람")
-	_eq(CropDB.stage(gs.garden[1], gs.day), CropDB.GROWING, "무는 사흘 걸림")
-	_eq(CropDB.days_left(gs.garden[1], gs.day), 1, "무는 하루 남음")
-	_eq(CropDB.growth(gs.garden[2], gs.day), 0.5, "배추는 절반 자람")
+	_eq(CropDB.stage(gs.garden[0], gs.day), CropDB.GROWING, "물을 안 주면 안 자람")
+	_eq(CropDB.thirsty(gs.garden, gs.day), 4, "물 줄 이랑 넷")
+	# 날마다 물을 주면 days일 뒤에 다 자란다
+	for i in 3:
+		for k in 4:
+			gs.water_crop(k)
+		if i == 0:
+			_eq(gs.water_crop(0), "오늘은 벌써 물을 줬어요.", "물은 하루 한 번")
+		gs.end_day()
+	_eq(CropDB.stage(gs.garden[0], gs.day), CropDB.READY, "대파는 물 이틀이면 다 자람")
+	_eq(CropDB.stage(gs.garden[1], gs.day), CropDB.READY, "무는 물 사흘")
+	_eq(CropDB.days_left(gs.garden[2], gs.day), 1, "배추는 하루 남음")
 	_eq(gs.harvest_crop(0), "daepa", "대파 수확")
 	_eq(int(gs.produce.get("daepa", 0)), 4, "대파 네 단")
 	_eq(CropDB.stage(gs.garden[0], gs.day), CropDB.EMPTY, "거두면 빈 칸")
 	_eq(gs.plant_crop(0, "kkaennip"), "", "빈 칸에 다시 심기")
+	# 비료: 종류마다 효과 하나, 이랑마다 하나만
+	for f in CropDB.FERT_ORDER:
+		_eq(Store.buy_fert(gs, f), "", "비료 사기 " + f)
+	_eq(Store.buy_fert(gs, "rich"), "", "풍년 비료 하나 더")
+	_eq(gs.fertilize(0, "rich"), "", "풍년 비료 주기")
+	_eq(gs.fertilize(0, "quick").contains("하나만"), true, "비료는 겹쳐 못 씀")
+	_eq(CropDB.amount(gs.garden[0]), 9, "풍년 비료는 1.5배 (깻잎 6 → 9)")
+	var q := CropDB.new_slot("maneul", 1)
+	q.fert = "quick"
+	_eq(CropDB.need(q), 4, "속성 비료는 물 줄 날 하루 덜 (마늘 5 → 4)")
+	var m := CropDB.new_slot("baechu", 1)
+	m.fert = "moist"
+	m.water = [1, 3]
+	_eq(CropDB.grown(m, 5), 4, "보습 비료는 물 준 다음 날도 자람")
+	m.fert = ""
+	_eq(CropDB.grown(m, 5), 2, "비료 없으면 물 준 날만")
+	_eq(CropDB.stage({"crop": "mu", "day": 1}, 9), CropDB.READY, "예전 저장 칸은 날짜로 자람")
+	_eq(load("res://scripts/autoload/game_state.gd").new().seeds.get("daepa", 0), 2, "처음엔 대파 씨앗 두 봉지")
 	_eq(CropDB.row_art({}, 5, 0), "", "빈 이랑은 지도 조각 없음")
 	for id in CropDB.CROPS:
 		for st in [CropDB.GROWING, CropDB.READY]:
@@ -3116,6 +3162,14 @@ func _test_1126() -> void:
 	eg.day = 6
 	_eq(Errands.offer_for(eg, "김복자").get("id", ""), "bokja_dadaegi", "다음 날 다음 부탁")
 	_eq(Errands.ask_lines("bokja_dadaegi").back().speaker, "{player}", "주인공이 대답")
+	_eq(Errands.request_lines("bokja_dadaegi").back().speaker, "김복자", "듣기만 하고 고른다")
+	var bp: String = Friends.person("김복자").place
+	var bt: int = int(Friends.person("김복자").get("time", [12 * 60, 13 * 60])[0])
+	_eq(Errands.mark_at(eg, bp, bt), "?", "부탁이 있으면 핀에 ?")
+	Errands.take(eg, "bokja_dadaegi")
+	_eq(Errands.mark_at(eg, bp, bt), "", "받고 물건이 없으면 표시 없음")
+	eg.produce["gochu"] = 3
+	_eq(Errands.mark_at(eg, bp, bt), "✓", "전할 수 있으면 ✓")
 	_eq(Friends.heart_text(2), "♥ 2/5", "하트 줄 대신 단계 숫자")
 	for eid in Errands.LIST:
 		_eq(Portraits.path(Errands.LIST[eid].who).is_empty(), false, "부탁하는 사람 일러스트 있음 " + eid)
@@ -3142,10 +3196,11 @@ func _test_1126() -> void:
 	_eq(FishCoach.coach_for(kl).key, "reel", "감기 코치 key")
 	kl.move = "side"
 	kl.run_dir = 1
-	_eq(FishCoach.coach_for(kl).key in FishCoach.PAUSE_KEYS, true, "차고 나감은 첫 힘겨루기에서 멈춤")
+	_eq(FishCoach.coach_for(kl).key in FishCoach.PAUSE_KEYS, false, "동작은 그림 안내가 멈추니 코치는 또 안 멈춤")
 	for mv in ["side", "run", "dive", "shake", "jump"]:
 		_eq(FishCoach.move_coach(mv, 1).key, mv, "동작마다 다른 코치 " + mv)
 		_eq(FishCoach.soon_coach(mv, 1).title.is_empty(), false, "동작마다 다른 예고 " + mv)
+		_eq(FishCoach.move_pop(mv, 1).is_empty(), false, "동작마다 뜨는 글 " + mv)
 	kl.move = ""
 	kl.run_dir = 0
 	kl.tension = 0.1

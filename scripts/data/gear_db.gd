@@ -113,6 +113,16 @@ static func shop_list(kind: String) -> Array:
 	return ids
 
 
+## 한 단계 위 장비 id (11-29 사용자: 강화처럼 한 단계씩만 올린다). 다음 바다 장비(later)나 끝이면 ""
+static func next_id(kind: String, id: String) -> String:
+	var table: Dictionary = RODS if kind == "rod" else REELS
+	var tier := int(table.get(id, table[DEFAULT_ROD if kind == "rod" else DEFAULT_REEL]).tier)
+	for k in table:
+		if int(table[k].tier) == tier + 1:
+			return "" if table[k].unlock == "later" else k
+	return ""
+
+
 ## 낚시 규칙에 장비 능력치를 넣는다.
 static func apply(logic: FishingLogic, rod_id: String, reel_id: String) -> void:
 	var r := rod(rod_id)

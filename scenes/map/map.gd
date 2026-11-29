@@ -353,7 +353,30 @@ func _make_pin(id: String) -> Control:
 	b.tooltip_text = GameState.line(loc.desc)
 	b.pressed.connect(_on_pin_pressed.bind(id))
 	UiKit._add_press_motion(b)
+	var mark := Errands.mark_at(GameState, id, GameState.time_minutes)
+	if not mark.is_empty():
+		b.add_child(_pin_mark(mark))
 	return b
+
+
+## 핀 위 부탁 표시: "?" 새 부탁, "✓" 전할 부탁. 위아래로 살랑 (11-29 사용자)
+func _pin_mark(mark: String) -> Control:
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	var bubble := PanelContainer.new()
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.add_theme_stylebox_override("panel", UiKit.chunky(UiKit.LEAF if mark == "✓" else UiKit.SUN, 22, 0, 3))
+	bubble.custom_minimum_size = Vector2(44, 44)
+	var l := UiKit.text(mark, "h2", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bubble.add_child(l)
+	holder.add_child(bubble)
+	bubble.position = Vector2(-22, -52)
+	var tw := bubble.create_tween().set_loops()
+	tw.tween_property(bubble, "position:y", -60.0, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(bubble, "position:y", -52.0, 0.6).set_trans(Tween.TRANS_SINE)
+	return holder
 
 
 ## 텃밭 이랑마다 심은 작물과 자란 정도에 맞는 조각을 뒤 이랑부터 차례로 덮는다
@@ -716,10 +739,16 @@ func _start_errand(who: String) -> void:
 	var e := Errands.offer_for(GameState, who)
 	if e.is_empty():
 		return
-	Errands.take(GameState, e.id)
 	Sound.play_sfx("tap")
-	_play_story(Errands.ask_lines(e.id), func():
-		_show_toast("부탁을 받았어요 · %s" % Errands.need_text(e.id))
+	if _dialogue == null:
+		_dialogue = DialogueBox.new()
+		add_child(_dialogue)
+	for c in _dialogue.finished.get_connections():
+		_dialogue.finished.disconnect(c.callable)
+	ErrandPrompt.ask(self, _dialogue, e.id, func(took: bool):
+		if took:
+			_show_toast("부탁을 받았어요 · %s" % Errands.need_text(e.id))
+		_rebuild_pins()
 		if _drawer:
 			_drawer.refresh_dot())
 
@@ -735,6 +764,7 @@ func _finish_errand(who: String) -> void:
 	Sound.play_sfx("coin")
 	_refresh_hud()
 	_play_story(Errands.done_lines(id, got), func():
+		_rebuild_pins()
 		if _drawer:
 			_drawer.refresh_dot())
 

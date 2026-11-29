@@ -33,10 +33,31 @@ static func _sheet(id: String) -> Dictionary:
 		for y in range(0, img.get_height(), 6):
 			s += img.get_pixel(x, y).a
 		cols[x] = s
-	var used := img.get_used_rect()
-	var e := {"tex": tex, "cuts": GuestSD.find_cuts_n(cols, 8), "top": used.position.y, "bottom": used.end.y}
+	var ext := opaque_rows(img)
+	var e := {"tex": tex, "cuts": GuestSD.find_cuts_n(cols, 8), "top": ext.x, "bottom": ext.y}
 	_cache[id] = e
 	return e
+
+
+## 그림이 실제로 그려진 세로 범위 [위, 아래). 11-29 사용자: 주민 크기가 제각각이다.
+## 복자, 준호 시트는 가장자리까지 옅은 반투명 얼룩이 있어서 get_used_rect가 키를 크게 잡았고, 그만큼 작게 그려졌다.
+## 반쯤 넘게 불투명한 줄만 세어서 모두 박만수(얼룩 없는 시트)와 같은 키로 그린다
+static func opaque_rows(img: Image) -> Vector2i:
+	var h := img.get_height()
+	var top := 0
+	while top < h - 1 and not _row_solid(img, top):
+		top += 1
+	var bottom := h
+	while bottom > top + 1 and not _row_solid(img, bottom - 1):
+		bottom -= 1
+	return Vector2i(top, bottom)
+
+
+static func _row_solid(img: Image, y: int) -> bool:
+	for x in range(0, img.get_width(), 3):
+		if img.get_pixel(x, y).a > 0.5:
+			return true
+	return false
 
 
 func _ready() -> void:

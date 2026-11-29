@@ -200,12 +200,44 @@ static func finish(gs: Object, id: String) -> int:
 
 ## 부탁 듣는 대사 (말한 사람 이름은 Friends 이름. 주인공 대답까지)
 static func ask_lines(id: String) -> Array:
+	var out := request_lines(id)
+	out.append_array(accept_lines(id))
+	return out
+
+
+## 부탁하는 말만 (11-29 사용자: 들은 뒤에 수락, 거절을 고른다)
+static func request_lines(id: String) -> Array:
 	var e := get_errand(id)
 	var out: Array = []
 	for t in e.ask:
 		out.append({"speaker": e.who, "text": t})
-	out.append({"speaker": "{player}", "text": "알겠어요. %s 구해 볼게요." % Josa.attach(need_text(id), "을/를")})
 	return out
+
+
+static func accept_lines(id: String) -> Array:
+	return [{"speaker": "{player}", "text": "알겠어요. %s 구해 볼게요." % Josa.attach(need_text(id), "을/를")}]
+
+
+## 거절해도 손해는 없다. 그날 다시 말을 걸면 또 부탁한다
+static func decline_lines(id: String) -> Array:
+	var e := get_errand(id)
+	return [
+		{"speaker": "{player}", "text": "지금은 좀 어렵겠어요. 다음에 꼭 도와드릴게요."},
+		{"speaker": e.who, "text": "그래, 바쁠 때는 괜찮다. 생각나면 또 와."},
+	]
+
+
+## 지도 핀 위 표시 (11-29 사용자: 주민이 돌아다니기보다 가게 이름 위에 ?로 알려 주면 좋겠다).
+## "✓" 전할 부탁이 있음, "?" 새 부탁이 있음, "" 없음
+static func mark_at(gs: Object, place: String, minutes: int) -> String:
+	var who := Friends.who_at(place, minutes, gs.flags)
+	if who.is_empty():
+		return ""
+	if not finishable_for(gs, who).is_empty():
+		return "✓"
+	if not offer_for(gs, who).is_empty():
+		return "?"
+	return ""
 
 
 ## 끝낼 때 대사

@@ -1,10 +1,10 @@
 extends Control
-## 준호네 낚시방 (세로). 낚싯대와 릴(10단계)을 사고 바로 장착하고, 미끼를 산다.
+## 준호네 낚시방 (세로). 낚싯대와 릴(10단계), 찌와 도구를 한 단계씩 강화하고, 미끼를 산다 (11-29 사용자: 강화처럼).
 ## 이야기로 받는 장비(unlock story)는 조건만 보여 주고, 다음 바다 장비(later)는 진열하지 않는다.
 ## 그림: 가게 내부 bg_tackle_shop (지금은 바다 한 접시의 임시 그림), 준호 초상화 npc_junho (사용자에게 받음)
 ##       장비 아이콘 gear_icon/* (바다 한 접시에서 가져옴, GearDB의 icon)
 ##
-## 구성: 위 유리 상단바 / 준호와 말풍선 / 아래 종이 시트(낚싯대·릴·미끼·도구 탭과 상품 목록)
+## 구성: 위 유리 상단바 / 준호와 말풍선 / 아래 종이 시트(장비 강화·미끼 탭과 목록)
 ## 도구 탭(11-19, 여울 참고): 쿨러(아이스박스 칸 수)와 KitDB 도구 아홉 가지. 단계마다 하나씩 올려 산다
 
 const MAP_SCENE := "res://scenes/map/map.tscn"
@@ -20,7 +20,7 @@ const GREETINGS := [
 var _header: GameHeader
 var _talk: Label
 var _list: VBoxContainer
-var _tab := "rod"
+var _tab := "gear"
 var _tab_buttons := {}
 
 
@@ -121,7 +121,7 @@ func _make_tabs() -> PanelContainer:
 	var track := UiKit.tab_track()
 	var h := UiKit.hbox(UiKit.SPACE_XS)
 	track.add_child(h)
-	for kind in [["rod", "낚싯대"], ["reel", "릴"], ["bait", "미끼"], ["kit", "도구"]]:
+	for kind in [["gear", "장비 강화"], ["bait", "미끼"]]:
 		var b := UiKit.tab_button(kind[1])
 		b.pressed.connect(func():
 			_tab = kind[0]
@@ -138,74 +138,58 @@ func _refresh() -> void:
 		_tab_buttons[k].set_pressed_no_signal(k == _tab)
 	for c in _list.get_children():
 		c.queue_free()
-	if _tab == "rod":
-		for id in [GearDB.DEFAULT_ROD] + GearDB.shop_list("rod"):
-			var r: Dictionary = GearDB.RODS[id]
-			_list.add_child(_item_card("rod", id, r, ["던지기 %d%%" % int(r.cast * 100), "버티기 +%d%%" % int(r.strength * 100)]))
-	elif _tab == "reel":
-		for id in [GearDB.DEFAULT_REEL] + GearDB.shop_list("reel"):
-			var l: Dictionary = GearDB.REELS[id]
-			_list.add_child(_item_card("reel", id, l, ["감기 %d%%" % int(l.speed * 100), "드랙 +%d%%" % int(l.drag * 100)]))
-	elif _tab == "bait":
+	if _tab == "gear":
+		# 11-29 사용자: 한 번에 높은 단계를 사지 않고 강화처럼 한 단계씩. 낚싯대, 릴, 찌, 도구를 한 화면에
+		_list.add_child(UiKit.text("낚싯대와 릴", "label", UiKit.INK))
+		_list.add_child(_gear_card("rod"))
+		_list.add_child(_gear_card("reel"))
+		_list.add_child(UiKit.text("찌와 도구", "label", UiKit.INK))
+		_list.add_child(_kit_card("float"))
+		_list.add_child(_cooler_card())
+		for k in KitDB.KITS:
+			if k.id != "float":
+				_list.add_child(_kit_card(k.id))
+	else:
 		for id in BaitDB.ORDER:
 			if BaitDB.bait(id).amount > 0:
 				_list.add_child(_bait_card(id))
-	else:
-		_list.add_child(_cooler_card())
-		for k in KitDB.KITS:
-			_list.add_child(_kit_card(k.id))
 
 
-func _item_card(kind: String, id: String, item: Dictionary, stats: Array) -> PanelContainer:
-	var owned: Array = GameState.owned_rods if kind == "rod" else GameState.owned_reels
-	var equipped: String = GameState.equipped_rod if kind == "rod" else GameState.equipped_reel
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _card_box(id == equipped))
-	var h := UiKit.hbox(UiKit.SPACE_LG)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	card.add_child(h)
-
-	var thumb := PanelContainer.new()
-	thumb.add_theme_stylebox_override("panel", UiKit.box(Color.WHITE, UiKit.RADIUS_MD, Color.TRANSPARENT, 0, 6))
-	thumb.custom_minimum_size = Vector2(92, 92)
-	var ic := UiKit.icon_rect(GearDB.icon_art(item), 80)
-	if ic:
-		thumb.add_child(ic)
-	h.add_child(thumb)
-
-	var info := UiKit.vbox(UiKit.SPACE_XS)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_child(UiKit.text(item.name, "title", UiKit.INK))
-	info.add_child(UiKit.paragraph(item.desc, "caption", UiKit.INK_SOFT))
-	var stat_row := UiKit.hbox(UiKit.SPACE_MD)
-	for st in stats:
-		stat_row.add_child(_stat_text(st))
-	info.add_child(stat_row)
-	h.add_child(info)
-
-	# 오른쪽 칸은 단추든 상태 표시든 같은 크기 (SHOP_BTN)
-	if id == equipped:
-		h.add_child(UiKit.status_tag("쓰는 중", UiKit.GOLD_SOFT, UiKit.GOLD_DARK, SHOP_BTN))
-	elif id in owned:
-		var eq := UiKit.game_button("장착", UiKit.TEAL_BTN, SHOP_BTN)
-		eq.pressed.connect(func():
-			_equip(kind, id)
-			_say("좋죠! %s, 손에 착 붙을 거예요." % item.name))
-		h.add_child(eq)
-	elif item.get("unlock", "shop") == "story":
+## 낚싯대나 릴 강화 칸: 지금 단계와 능력치, 다음 단계에서 오르는 것, 강화 단추 (이야기 단계는 잠김)
+func _gear_card(kind: String) -> PanelContainer:
+	var cur: String = GameState.equipped_rod if kind == "rod" else GameState.equipped_reel
+	var item: Dictionary = GearDB.rod(cur) if kind == "rod" else GearDB.reel(cur)
+	var nx := GearDB.next_id(kind, cur)
+	var ni: Dictionary = {} if nx.is_empty() else (GearDB.rod(nx) if kind == "rod" else GearDB.reel(nx))
+	var label := "낚싯대" if kind == "rod" else "릴"
+	var title := "%s Lv.%d · %s" % [label, int(item.tier), item.name]
+	var now := _gear_stats(kind, item)
+	var next_text := "" if ni.is_empty() else "Lv.%d %s · %s" % [int(ni.tier), ni.name, _gear_stats(kind, ni)]
+	if not ni.is_empty() and ni.unlock == "story":
+		var card := _tool_card(GearDB.icon_art(item), title, item.desc, now, next_text, -1, Callable())
+		var h: HBoxContainer = card.get_child(0)
+		h.get_child(h.get_child_count() - 1).queue_free()
 		var lock := UiKit.vbox(4)
 		lock.alignment = BoxContainer.ALIGNMENT_CENTER
 		lock.add_child(UiKit.status_tag("잠김", Color(UiKit.NOTE_DARK, 0.8), UiKit.NOTE_INK_SOFT, SHOP_BTN))
-		var why := UiKit.paragraph(item.get("unlock_text", ""), "caption", UiKit.NOTE_INK_SOFT, SHOP_BTN.x, HORIZONTAL_ALIGNMENT_CENTER)
-		lock.add_child(why)
+		lock.add_child(UiKit.paragraph(ni.get("unlock_text", ""), "caption", UiKit.NOTE_INK_SOFT, SHOP_BTN.x, HORIZONTAL_ALIGNMENT_CENTER))
 		h.add_child(lock)
-	else:
-		var cost := AppWork.shop_price(GameState.flags, int(item.price))
-		var buy := UiKit.game_button(GameState.format_won(cost), UiKit.CORAL_DEEP, SHOP_BTN, 19)
-		buy.disabled = GameState.money < cost
-		buy.pressed.connect(_buy.bind(kind, id))
-		h.add_child(buy)
-	return card
+		return card
+	return _tool_card(GearDB.icon_art(item), title, item.desc, now, next_text, -1 if ni.is_empty() else int(ni.price), func():
+		var err := GameState.upgrade_gear(kind)
+		if not err.is_empty():
+			Sound.play_sfx("bad", 0.0, -6.0)
+			_say("아이고 형, " + err)
+			return
+		Sound.play_sfx("sold")
+		_say("강화 끝! %s 바로 달아 드렸어요. 방파제 가면 차이 느끼실걸요." % ni.name)
+		_refresh())
+
+
+func _gear_stats(kind: String, it: Dictionary) -> String:
+	if kind == "rod":
+		return "던지기 %d%% · 버티기 +%d%%" % [int(it.cast * 100), int(it.strength * 100)]
+	return "감기 %d%% · 드랙 +%d%%" % [int(it.speed * 100), int(it.drag * 100)]
 
 
 ## 상품 칸: 공책 위 옅은 칸. 쓰는 것은 금테
@@ -253,26 +237,6 @@ func _bait_card(id: String) -> PanelContainer:
 		_refresh())
 	h.add_child(buy)
 	return card
-
-
-func _buy(kind: String, id: String) -> void:
-	var err := GameState.buy_gear(kind, id)
-	if not err.is_empty():
-		Sound.play_sfx("bad", 0.0, -6.0)
-		_say("아이고 형, " + err)
-		return
-	Sound.play_sfx("sold")
-	_equip(kind, id)
-	var item := GearDB.rod(id) if kind == "rod" else GearDB.reel(id)
-	_say("감사합니다! %s 바로 달아 드렸어요. 방파제 가면 차이 느끼실걸요." % item.name)
-
-
-func _equip(kind: String, id: String) -> void:
-	if kind == "rod":
-		GameState.equipped_rod = id
-	else:
-		GameState.equipped_reel = id
-	_refresh()
 
 
 func _say(t: String) -> void:

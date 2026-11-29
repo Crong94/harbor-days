@@ -1,7 +1,7 @@
 class_name Store
 extends RefCounted
 ## 경자상회 (2026-11-24 사용자: 낚시점처럼 안으로 들어가 탭별로 사게). 화면은 scenes/shop/store.gd
-## 탭: 식재료(요리에 넣는 채소와 달걀, 하루 STOCK개씩) / 선물 / 주방(KitchenDB) / 살림(활어 수조 Tank, 닭 모이 Coop)
+## 탭: 식재료(요리에 넣는 채소와 달걀, 하루 STOCK개씩) / 텃밭(씨앗과 비료, CropDB) / 선물 / 주방(KitchenDB) / 살림(활어 수조 Tank, 닭 모이 Coop)
 ## 텃밭에서 기르면 훨씬 싸다. 생선은 팔지 않는다 (식당 주재료는 직접 낚은 생선만)
 ## 보관: GameState.store_bought {"day": 날, id: 그날 산 수}, GameState.goods {선물 id: 개수}
 
@@ -73,4 +73,27 @@ static func buy_gear(gs: Object, id: String) -> String:
 		return "돈이 모자라네. 외상은 안 된다."
 	gs.spend(p)
 	gs.kitchen[id] = KitchenDB.level(gs.kitchen, id) + 1
+	return ""
+
+
+## 씨앗 한 봉지 (이랑 한 줄)
+static func buy_seed(gs: Object, id: String) -> String:
+	if not CropDB.CROPS.has(id):
+		return "그건 없다."
+	var p := price(gs, int(CropDB.crop(id).price))
+	if gs.money < p:
+		return "돈이 모자라네. 외상은 안 된다."
+	gs.spend(p)
+	gs.seeds[id] = int(gs.seeds.get(id, 0)) + 1
+	return ""
+
+
+static func buy_fert(gs: Object, id: String) -> String:
+	if not CropDB.FERTS.has(id):
+		return "그건 없다."
+	var p := price(gs, int(CropDB.fert(id).price))
+	if gs.money < p:
+		return "돈이 모자라네. 외상은 안 된다."
+	gs.spend(p)
+	gs.ferts[id] = int(gs.ferts.get(id, 0)) + 1
 	return ""

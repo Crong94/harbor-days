@@ -122,6 +122,8 @@ var staff := {}
 
 ## 우리 텃밭 (CropDB). 칸 네 개, 칸마다 {} 또는 {"crop": id, "day": 심은 날}
 var garden: Array = CropDB.new_garden()
+var seeds := {"daepa": 2} # 가진 씨앗. 처음엔 대파 두 봉지 {작물 id: 개수} (경자상회에서 산다)
+var ferts := {} # 가진 비료 {비료 id: 개수}
 ## 수확해 둔 채소. 작물 id → 개수
 var produce := {}
 
@@ -236,13 +238,61 @@ func buy_gear(kind: String, id: String) -> String:
 	return ""
 
 
-## 텃밭 이랑(index 0~3)에 씨앗을 사서 심는다. 문제가 없으면 빈 문자열, 있으면 안내 문구를 돌려준다.
+## 낚싯대나 릴을 한 단계 올린다 (낚시방 강화). 지금 쓰는 것의 바로 다음 단계만 살 수 있고, 사면 바로 단다.
+## 이야기로 받는 단계(story)는 잠겨 있다. 문제가 없으면 빈 문자열
+func upgrade_gear(kind: String) -> String:
+	var cur: String = equipped_rod if kind == "rod" else equipped_reel
+	var nx := GearDB.next_id(kind, cur)
+	if nx.is_empty():
+		return "더 좋은 건 아직 안 들어왔어요."
+	var item := GearDB.rod(nx) if kind == "rod" else GearDB.reel(nx)
+	if item.unlock == "story":
+		return "다음 단계는 '%s' 뒤에 열려요." % str(item.get("unlock_text", "이야기"))
+	var owned: Array = owned_rods if kind == "rod" else owned_reels
+	if not nx in owned:
+		var err := buy_gear(kind, nx)
+		if not err.is_empty():
+			return err
+	if kind == "rod":
+		equipped_rod = nx
+	else:
+		equipped_reel = nx
+	return ""
+
+
+## 텃밭 이랑(index 0~3)에 가진 씨앗을 뿌린다. 문제가 없으면 빈 문자열, 있으면 안내 문구를 돌려준다.
 func plant_crop(index: int, crop_id: String) -> String:
-	var err := CropDB.plant_error(garden, index, crop_id, money)
+	var err := CropDB.plant_error(garden, index, crop_id, seeds)
 	if not err.is_empty():
 		return err
-	spend(int(CropDB.crop(crop_id).price))
-	garden[index] = {"crop": crop_id, "day": day}
+	seeds[crop_id] = int(seeds[crop_id]) - 1
+	if int(seeds[crop_id]) <= 0:
+		seeds.erase(crop_id)
+	garden[index] = CropDB.new_slot(crop_id, day)
+	return ""
+
+
+## 이랑에 물을 준다 (하루 한 번)
+func water_crop(index: int) -> String:
+	var err := CropDB.water_error(garden, index, day)
+	if not err.is_empty():
+		return err
+	var slot: Dictionary = garden[index]
+	if not slot.has("water"):
+		slot["water"] = []
+	slot.water.append(day)
+	return ""
+
+
+## 이랑에 비료를 준다 (이랑마다 하나만)
+func fertilize(index: int, fert_id: String) -> String:
+	var err := CropDB.fert_error(garden, index, fert_id, ferts, day)
+	if not err.is_empty():
+		return err
+	ferts[fert_id] = int(ferts[fert_id]) - 1
+	if int(ferts[fert_id]) <= 0:
+		ferts.erase(fert_id)
+	garden[index]["fert"] = fert_id
 	return ""
 
 
@@ -254,7 +304,7 @@ func harvest_crop(index: int) -> String:
 	if CropDB.stage(slot, day) != CropDB.READY:
 		return ""
 	var id: String = slot.crop
-	produce[id] = int(produce.get(id, 0)) + int(CropDB.crop(id).amount)
+	produce[id] = int(produce.get(id, 0)) + CropDB.amount(slot)
 	garden[index] = {}
 	return id
 
