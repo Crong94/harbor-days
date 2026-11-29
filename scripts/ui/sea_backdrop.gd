@@ -92,6 +92,7 @@ var _sun_node: Control # 해는 물결 셰이더가 안 먹게 자식 노드에 
 ## 물결: 배경 그림의 바다 부분(그림 세로 비율 x 위 ~ y 아래)을 셰이더로 일렁이게 한다. ZERO면 끈다
 var water_band := Vector2.ZERO
 var water_strength := 1.0 # 물결 세기 (날씨마다. Spots.wave_strength)
+var water_mask := "" # 물 마스크 그림 id (water_mask/<낚시터>). 없으면 물결을 켜지 않는다
 const WATER_SHADER := "res://scripts/ui/sea_water.gdshader"
 
 
@@ -117,12 +118,13 @@ func _ready() -> void:
 		_sun_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_sun_node.draw.connect(_draw_sun)
 		add_child(_sun_node)
-	if _base_tex and water_band != Vector2.ZERO:
+	if _base_tex and water_band != Vector2.ZERO and not water_mask.is_empty() and ArtSlot.has_art(water_mask):
 		var mat := ShaderMaterial.new()
 		mat.shader = load(WATER_SHADER)
 		mat.set_shader_parameter("water_top", water_band.x)
 		mat.set_shader_parameter("water_bottom", water_band.y)
 		mat.set_shader_parameter("strength", water_strength)
+		mat.set_shader_parameter("water_mask", load(ArtSlot.art_path(water_mask)))
 		material = mat
 
 

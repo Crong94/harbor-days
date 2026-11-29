@@ -3215,7 +3215,12 @@ func _test_1126() -> void:
 	var wr := Spots.weather_schedule([[0, "bg_fishing_night_v"]], "nope")
 	_eq(wr[0][1], "bg_fishing_night_v", "날씨 그림이 없으면 원래 그림")
 	_eq(Spots.sun_visible("rain") or Spots.sun_visible("cloudy"), false, "흐림과 비엔 해가 안 보임")
-	_eq(Spots.wave_strength("windy") > Spots.wave_strength("sunny"), true, "바람 부는 날 너울이 크다")
+	_eq(Spots.wave_strength(12.0) > Spots.wave_strength(2.0), true, "바람이 셀수록 물결이 크다")
+	for dd in range(2, 40):
+		var sd := SeaDay.of(dd)
+		var rg: Array = SeaDay.WIND_RANGE[sd.weather]
+		_eq(sd.wind >= rg[0] and sd.wind <= rg[1], true, "바람 세기는 날씨 범위 안 %d" % dd)
+	_eq(SeaDay.of(9).wind, SeaDay.of(9).wind, "같은 날은 같은 바람")
 	# 오늘의 바다 카드: 날씨, 물때, 잘 무는 고기, 주문, 통발
 	var sday := SeaDay.of(8)
 	var cd := SeaCard.data(sday, "breakwater", 0.5, {}, [], false)

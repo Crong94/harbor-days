@@ -258,7 +258,8 @@ func _ready() -> void:
 	_bg.sun_low = sun[0]
 	_bg.sun_clip = sun[1]
 	_bg.water_band = Vector2(WATER_TOP_Y, WATER_BOTTOM_Y)
-	_bg.water_strength = Spots.wave_strength(sea.weather)
+	_bg.water_strength = Spots.wave_strength(float(sea.get("wind", 3)))
+	_bg.water_mask = Spots.water_mask(spot, _bg.art_schedule)
 	_bg.minutes = minutes
 	_world.add_child(_bg)
 

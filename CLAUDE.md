@@ -59,6 +59,7 @@ godot --headless --path . --export-release "Web" build/web/index.html  # 웹 빌
 - 배경 그림, 지도, 설정화는 투명 배경이 필요 없다
 - 뽑는 순서: ① 설정화 ② 낚시 자세 ③ 볼락 ④ 망상어, 노래미 ⑤ 마을 지도 ⑥ 방파제 낮 ⑦ 방파제 밤 ⑧ 식당 외관 ⑨ 식당 내부 낮 ⑩ 식당 내부 밤 ⑪ 항구
 - 화풍: 둥글고 귀여운 코지 (굵고 둥근 남보라 외곽선, 단순한 면, 볼터치, 파스텔). 기준 그림은 `docs/ref/SD_설정화_3면.png`(주인공)와 물고기 시트(`assets/art/fish_bolak.png`)
+- 낚시터 날씨 배경: `bg_fishing_[rocks_]<시각>_v_<cloudy|rain|windy>`. 원본 그림을 ChatGPT에 올려 날씨만 바꿔 받는다(구도 어긋남 0px 확인). 원본은 `docs/ref/날씨배경/`
 - 지금 임시 그림: 낚시 배경(`bg_fishing_night`, `bg_fishing_day`), 지도(`map_village`), 낚시방(`bg_tackle_shop`)은 바다 한 접시 그림이다. 오늘의 바다 전용 세로 그림으로 바꾼다
 
 ## 바다 한 접시 (이전 게임) 자료
@@ -105,6 +106,7 @@ scripts/fishing   FishingLogic (낚시 규칙, 헤드리스 테스트 가능)
 scripts/cooking   CookingLogic (간 맞추기, 굽기 규칙)
 scripts/data      FishDB (어종 18종, 희귀도, 채비 수심, 금어기), GearDB (낚싯대·릴 10단계), BaitDB (미끼), SeaDay (물때·날씨), Orders (식당 주문), Locations (장소), StoryCh3 (네 주 뒤 메인 이야기 챕터 3), Quests (메인·서브·오늘 부탁 이야기 목록, 모든 줄에 누가와 왜), CropDB (텃밭 네 칸과 작물 6종, docs/텃밭_설계.md), Catalog (바다 한 접시 어종 71종, 레시피 50개)
 assets/art        사용자에게 받은 그림 (docs/그림_요청_목록.md). dish, cook_tool, kitchen, ingredient, gear_icon은 바다 한 접시에서 가져옴
+assets/art/water_mask  낚시터별 물 마스크 (그림 아님, 물결 셰이더 자료. 맑은 아침 그림에서 만든다)
 assets/art/sd     주인공 SD 동작 프레임 (back_01~12 낚시 뒷모습, front_01~12 앞모습)
 assets/audio      배경음악 bgm, 효과음 sfx (바다 한 접시에서 가져옴)
 assets/data       species.json, recipes.json (바다 한 접시 데이터)
@@ -112,5 +114,5 @@ scripts/autoload  GameState (전역 상태), Sound (배경음악, 효과음)
 scripts/ui        UiKit(디자인 시스템), SeaBackdrop(그림 없을 때 임시 배경), DialogueBox, ArtSlot(그림 자리)
 scripts/util      Josa (조사 처리)
 tests             헤드리스 테스트
-tools             설치, 백업 스크립트, 그림 자르기 (slice_sheet: 낱개 그림 시트, slice_grid: 동작 시트)
+tools             설치, 백업 스크립트, 그림 자르기 (slice_sheet: 낱개 그림 시트, slice_grid: 동작 시트), 물 마스크 (make_water_mask: 낚시터 바다만 물결치게)
 ```

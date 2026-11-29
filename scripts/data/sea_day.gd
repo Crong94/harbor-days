@@ -17,6 +17,8 @@ const WEATHER := {
 	"windy": {"name": "바람", "icon": "≋", "bite": 0.95},
 }
 const WEATHER_ORDER := ["sunny", "sunny", "cloudy", "cloudy", "rain", "windy"]
+## 바람 세기 m/s 범위 (11-29 사용자: 바람 세기에 따라 물결 세기를 다르게). 날씨마다 범위 안에서 날짜로 정한다
+const WIND_RANGE := {"sunny": [1, 4], "cloudy": [2, 6], "rain": [4, 8], "windy": [8, 13]}
 
 
 ## 첫날은 이야기에 맞춰 맑은 7물(사리 무렵)로 고정한다
@@ -35,7 +37,16 @@ static func of(day: int) -> Dictionary:
 		"weather_name": WEATHER[w].name,
 		"weather_icon": WEATHER[w].icon,
 		"bite": TIDE_BITE[tide_i] * WEATHER[w].bite,
+		"wind": wind(day, w),
 	}
+
+
+## 그날 바람 세기 (m/s, 정수). 날씨 난수와 따로 정해서 날씨가 바뀌지 않는다
+static func wind(day: int, weather: String) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("바람-%d" % day)
+	var r: Array = WIND_RANGE.get(weather, [1, 4])
+	return rng.randi_range(int(r[0]), int(r[1]))
 
 
 ## 오늘 떼로 들어온 어종 (없으면 ""). 나흘에 하루쯤, 그 달에 나오는 고기 가운데 하나가 SCHOOL_MULT배 잘 문다

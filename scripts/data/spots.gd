@@ -67,9 +67,17 @@ static func weather_schedule(sched: Array, weather: String) -> Array:
 	return out
 
 
-## 너울 세기 (바다 물결 셰이더 strength). 바람 부는 날 가장 크게 친다
-static func wave_strength(weather: String) -> float:
-	return {"windy": 1.7, "rain": 1.3, "cloudy": 1.1}.get(weather, 1.0)
+## 물결 세기 (바다 물결 셰이더 strength). 바람 세기(m/s)에 비례: 1m/s 0.5배, 13m/s 2배
+static func wave_strength(wind: float) -> float:
+	return lerpf(0.5, 2.0, clampf((wind - 1.0) / 12.0, 0.0, 1.0))
+
+
+## 물결 셰이더가 쓰는 물 마스크 (tools/make_water_mask.py로 맑은 아침 그림에서 만든다). 그 낚시터 배경을 쓸 때만
+static func water_mask(spot: String, sched: Array) -> String:
+	var prefix: String = get_spot(spot).get("bg_prefix", "bg_fishing_")
+	var uses_own: bool = prefix == "bg_fishing_" or String(sched[0][1]).begins_with(prefix)
+	var id := "water_mask/" + (spot if uses_own else "breakwater")
+	return id
 
 
 ## 해가 보이는 날씨인지 (흐림, 비는 구름에 가려 해를 그리지 않는다)

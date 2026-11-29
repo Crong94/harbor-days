@@ -51,7 +51,7 @@ var _frames: Array = []
 var _blank_tex: Texture2D
 var _butt_tex: Texture2D
 var _t := 0.0
-var _hum_timer := 4.0
+var _hum_timer := 10.0
 
 
 func _ready() -> void:
@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 	if pose == "wait":
 		_hum_timer -= delta
 		if _hum_timer < -1.4:
-			_hum_timer = randf_range(5.0, 9.0)
+			_hum_timer = randf_range(14.0, 22.0) # 콧노래는 가끔만 (예전 5~9초마다)
 	queue_redraw()
 
 
@@ -103,7 +103,7 @@ func _body_xform() -> Transform2D:
 	var pivot := Vector2(size.x / 2.0, size.y)
 	var breathe := 1.0
 	if pose in ["idle", "wait", "stand"]:
-		breathe = 1.0 + 0.012 * sin(_t * 2.4)
+		breathe = 1.0 + 0.005 * sin(_t * 1.6) # 11-29 사용자: 주인공 움직임을 줄인다 (예전 1.2%, 2.4)
 	return Transform2D(deg_to_rad(lean), Vector2(1.0, breathe), 0.0, pivot) * Transform2D(0.0, -pivot)
 
 
