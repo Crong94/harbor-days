@@ -14,8 +14,8 @@ extends RefCounted
 ## mult: 구이 값에 곱하는 배수. share: 메뉴판 없이 손님이 고를 때 비율. fresh: 오늘 잡았거나 수조에서 꺼낸 생선만
 ## art: dish/<id> (어종별이면 {어종: 그림, "": 그 밖}). art_new: 그림이 들어오면 먼저 쓴다
 const RECIPES := {
-	"hoe": {"name": "회", "who": "최세라", "basic": true, "fish": ["gamseongdom", "nongeo", "ureok", "noraemi"], "needs": {}, "mult": 1.4, "share": 0.25, "fresh": true,
-		"art": {"gamseongdom": "gamseongdom-hoe", "": "sungeo-hoe"}, "art_new": {"nongeo": "nongeo-hoe", "ureok": "ureok-hoe", "noraemi": "noraemi-hoe"}, "tip": "비싼 고기는 그날 회로 내야 제값을 받아요."},
+	"hoe": {"name": "회", "who": "최세라", "basic": true, "fish": ["gamseongdom", "nongeo", "ureok", "noraemi", "gwangeo", "chamdom", "doldom", "bulgbari", "bengedom", "busiri", "dodari"], "needs": {}, "mult": 1.4, "share": 0.25, "fresh": true,
+		"art": {"gamseongdom": "gamseongdom-hoe", "gwangeo": "gwangeo-hoe", "chamdom": "chamdom-hoe", "": "sungeo-hoe"}, "art_new": {"nongeo": "nongeo-hoe", "ureok": "ureok-hoe", "noraemi": "noraemi-hoe"}, "tip": "비싼 고기는 그날 회로 내야 제값을 받아요."},
 	"jorim": {"name": "생선조림", "who": "최순덕", "fish": [], "needs": {"produce:mu": 1}, "mult": 1.4, "share": 0.3,
 		"art": "godeungeo-jorim", "art_new": "saengseon-jorim", "tip": "무를 깔고 자작하게 졸여야 해. 간장은 나중에."},
 	"pajjim": {"name": "대파 생선찜", "who": "정태식", "fish": [], "needs": {"produce:daepa": 1}, "mult": 1.3, "share": 0.25,
@@ -34,7 +34,7 @@ const RECIPES := {
 		"art": "bungjangeo-twigim", "art_new": "fish-jeon", "tip": "할머니가 달걀물 입혀서 부쳐 주는 거예요!"},
 	"jiri": {"name": "생선 맑은탕", "who": "김복자", "fish": [], "needs": {"sea:bajirak": 2}, "mult": 1.5, "share": 0.3,
 		"art": "dodari-ssukguk", "art_new": "saengseon-jiri", "tip": "바지락으로 국물을 내믄 생선 맛이 산다."},
-	"chobap": {"name": "생선초밥", "who": "이준호", "fish": ["hakgongchi", "bolak", "nongeo", "ureok"], "needs": {"produce:maneul": 1}, "mult": 1.6, "share": 0.25, "fresh": true,
+	"chobap": {"name": "생선초밥", "who": "이준호", "fish": ["hakgongchi", "bolak", "nongeo", "ureok", "jeongaengi", "gwangeo", "chamdom"], "needs": {"produce:maneul": 1}, "mult": 1.6, "share": 0.25, "fresh": true,
 		"art": "jeongaengi-chobap", "art_new": "saengseon-chobap", "tip": "형, 구운 마늘 한 쪽 올리면 도시 초밥집 안 부러워요."},
 	"haemultang": {"name": "해물탕", "who": "김복자", "fish": [], "needs": {"sea:nakji": 1, "sea:bajirak": 2}, "mult": 2.0, "share": 0.25,
 		"art": "galchi-ttukbaegi", "art_new": "haemultang", "tip": "낙지는 마지막에 넣어야 질기지 않다."},

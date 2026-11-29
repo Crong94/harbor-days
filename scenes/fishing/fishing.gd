@@ -144,7 +144,10 @@ var _summary_btn: Button
 var _held := false
 var _mend_held := false
 var _press_x := 0.0
+var _press_y := 0.0
 var _drag_steer := 0.0
+var _drag_lift := 0.0 # 아래로 끈 정도 (대 세우기)
+var _key_lift := 0.0
 var _key_steer := 0.0
 var _hook_flash := 0.0 # 챔질 순간 낚싯대를 확 세우는 연출 시간
 var _slack := 0.0 # 착수 직후 늘어진 줄
@@ -164,13 +167,23 @@ var _shake := 0.0
 var _gauge_t := 0.0 # 장력 게이지 바늘 (부드럽게 따라감)
 var _hitstop := 0.0
 var _was_exhausted := false
-var _last_run := 0
-var _last_jumps := 0
 var _last_beat := 0 # 어종 박자 진동 (FishingLogic.beat_ticks)
-var _hole_seen := false
 var _last_fight_pop: Label
 var _hint_sticky := false # 실패 안내를 READY에서도 남겨 두는지
 var _was_countering := false
+var _drag_move := ""
+var _tip: Control # 처음 보는 힘겨루기 동작 안내 (동작마다 한 번)
+var _tip_title: Label
+var _tip_text: Label
+var _tip_art: Control
+var _tip_wait := false # 안내를 닫고 다시 누를 때까지 멈춤
+var _fish_prev := Vector2.ZERO # 물속 물고기 앞 자리와 머리 방향 (_draw_fish_shadow)
+var _fish_head := Vector2(-0.4, -0.9)
+var _fish_deep := 1.0
+var _move_t := 0.0 # 지금 동작이 시작된 뒤 흐른 시간 (안내 그림)
+var _line_out := 0.0 # 줄이 풀려 나가는 소리 간격
+var _last_move := ""
+var _tana_btn: Button
 var _tutor_fight_shown := false
 var _bite_dip := 0.0 # 입질 순간 찌가 쏙 들어갔다 올라오는 연출 (1에서 0으로)
 var _ripples: Array = [] # 찌 둘레 물결 {t, p(바다 좌표), r}
@@ -279,6 +292,7 @@ func _ready() -> void:
 	_build_box_sheet()
 	_build_card()
 	_build_summary()
+	_build_tip()
 
 	_dialogue = DialogueBox.new()
 	add_child(_dialogue)
@@ -287,7 +301,7 @@ func _ready() -> void:
 	UiKit.fade_in(self, 1.0)
 	Sound.play_bgm("sea")
 	if not tutorial:
-		var best: Array = SeaDay.best_fish(sea, logic.brightness, 2)
+		var best: Array = SeaDay.best_fish(sea, logic.brightness, 2, spot)
 		var names := ", ".join(PackedStringArray(best.map(func(id): return FishDB.get_fish(id).name)))
 		var intro := [
 			{"speaker": "", "text": Spots.get_spot(spot).intro},
@@ -321,7 +335,7 @@ func _ready() -> void:
 # ─── 입력 ───────────────────────────────────────────
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _in_story or _summary.visible or _bait_sheet.visible or _box_sheet.visible or _header.is_menu_open():
+	if _in_story or _summary.visible or _bait_sheet.visible or _box_sheet.visible or _tip.visible or _header.is_menu_open():
 		return
 	# 견제: 오른쪽 클릭 또는 Shift
 	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT) \
@@ -330,15 +344,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		_mend_held = event.pressed
 		return
 	# 줄다리기 방향키
-	if event is InputEventKey and event.keycode in [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT]:
+	if event is InputEventKey and event.keycode in [KEY_A, KEY_D, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_DOWN]:
 		get_viewport().set_input_as_handled()
 		var left := Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 		var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+		_key_lift = 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) else 0.0
 		_key_steer = (1.0 if right else 0.0) - (1.0 if left else 0.0)
 		return
 	if event is InputEventMouseMotion and _held:
 		# 처음 누른 곳보다 왼쪽(오른쪽)에 있는 동안 낚싯대를 그쪽으로 눕혀 버틴다
 		_drag_steer = FightView.steer_from_drag(event.position.x - _press_x, STEER_RANGE)
+		_drag_lift = FightView.lift_from_drag(event.position.y - _press_y, STEER_RANGE)
 		if logic.state == FishingLogic.State.REELING:
 			if _trail.is_empty() or _trail[-1].p.distance_to(event.position) > 14.0:
 				_trail.append({"t": 0.0, "p": event.position})
@@ -350,7 +366,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		pressed = event.pressed
 		if pressed:
 			_press_x = event.position.x
+			_press_y = event.position.y
 			_drag_steer = 0.0
+			_drag_lift = 0.0
 	elif event is InputEventKey and event.keycode == KEY_SPACE and not event.echo:
 		is_action = true
 		pressed = event.pressed
@@ -381,6 +399,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_in_nice_zone = false
 	else:
 		_drag_steer = 0.0
+		_drag_lift = 0.0
 		var was_charging := logic.state == FishingLogic.State.CHARGING
 		logic.release()
 		if was_charging and logic.state == FishingLogic.State.CASTING:
@@ -400,11 +419,19 @@ func _steer() -> float:
 	return clampf(_drag_steer + _key_steer, -1.0, 1.0) if _held else 0.0
 
 
+func _lift() -> float:
+	return clampf(_drag_lift + _key_lift, 0.0, 1.0) if _held else 0.0
+
+
 # ─── 진행 ───────────────────────────────────────────
 
 func _process(delta: float) -> void:
 	_t += delta
-	var playing := not _in_story and not _summary.visible and logic.state != FishingLogic.State.CAUGHT and not _header.is_menu_open()
+	var playing := not _in_story and not _summary.visible and logic.state != FishingLogic.State.CAUGHT and not _header.is_menu_open() and not _tip.visible
+	if _tip_wait and (_held or logic.move == "run" or not logic.surging()):
+		_tip_wait = false
+	if _tip_wait:
+		playing = false
 	if _hitstop > 0.0:
 		_hitstop -= delta
 		playing = false
@@ -415,10 +442,20 @@ func _process(delta: float) -> void:
 			_warned_end = true
 			_pop_text("%d분 뒤면 철수할 시간이에요" % maxi(1, ceili(session_end - minutes)), UiKit.SUN, Vector2(size.x / 2.0, size.y * 0.3), 30)
 		logic.brightness = FishingLogic.brightness_at(minutes)
+		if logic.move != _drag_move:
+			# 새 동작이 시작되면 지금 손가락 자리에서 다시 잰다 (앞 동작에서 끌어 둔 게 남지 않게)
+			_drag_move = logic.move
+			var mp := get_viewport().get_mouse_position()
+			_press_x = mp.x
+			_press_y = mp.y
+			_drag_steer = 0.0
+			_drag_lift = 0.0
 		logic.steer = _steer()
+		logic.steer_y = _lift()
 		logic.update(delta, _held, _mend_held)
 		_play_loop_sounds(delta)
 		_watch_fight_events(delta)
+		_maybe_tip()
 		_watch_charge()
 	_hook_flash = maxf(0.0, _hook_flash - delta)
 	_slack = maxf(0.0, _slack - delta / 0.6)
@@ -459,6 +496,7 @@ func _process(delta: float) -> void:
 	_quit_btn.visible = not tutorial
 	_order_card.visible = calm and not order.is_empty()
 	_bait_btn.visible = calm
+	_tana_btn.visible = calm and not tutorial
 	_box_btn.visible = calm and not tutorial
 	if _box_btn.visible:
 		_box_btn.text = "아이스박스 %d/%d" % [GameState.inventory.size(), GameState.icebox_size]
@@ -477,19 +515,21 @@ func _process(delta: float) -> void:
 	for s in _splashes:
 		s.t += delta
 	_splashes = _splashes.filter(func(s): return s.t < 0.5)
-	if logic.state == FishingLogic.State.REELING and randf() < delta * (5.0 if logic.run_dir != 0 else 2.0):
+	if logic.state == FishingLogic.State.REELING and randf() < delta * ((7.0 if logic.surging() else 2.0) + 6.0 * clampf(1.0 - _float_depth() * 4.0, 0.0, 1.0)):
 		_splashes.append({"t": 0.0, "off": Vector2(randf_range(-18, 18), randf_range(-4, 4))})
 
 	# 화면 흔들림 (바다와 주인공만). 설정에서 끄면 흔들지 않는다
 	_shake = maxf(0.0, _shake - delta * 2.5)
 	var fight_shake := 0.0
 	if logic.state == FishingLogic.State.REELING and _hitstop <= 0.0:
-		if logic.run_dir != 0 and not logic.countering:
+		if logic.surging() and not logic.countering:
 			fight_shake += logic.fish_pull() * 1.6 # 물고기가 차고 나갈 때 화면도 끌려간다
 	var amp := (_shake * 14.0 + fight_shake) if GameState.screen_shake_on else 0.0
 	_world.position = Vector2(randf_range(-amp, amp), randf_range(-amp, amp)) if amp > 0.2 else Vector2.ZERO
 
 	_place_player()
+	if _tip.visible:
+		_tip_art.queue_redraw()
 	_layer.queue_redraw()
 	_world.get_node("LineLayer").queue_redraw()
 	_hud_draw.queue_redraw()
@@ -512,7 +552,13 @@ func _play_loop_sounds(delta: float) -> void:
 		Haptics.play("nibble")
 		_add_ripple(0.5)
 	_was_nibble = nib
-	if logic.state == FishingLogic.State.REELING and _held:
+	# 줄이 풀려 나가는 소리: 물고기가 멀어지는 동안 빠르게
+	if logic.state == FishingLogic.State.REELING and logic.dist_rate > 0.03:
+		_line_out -= delta
+		if _line_out <= 0.0:
+			Sound.play_sfx("tick", 0.15, -10.0)
+			_line_out = clampf(0.012 / logic.dist_rate, 0.05, 0.2)
+	if logic.state == FishingLogic.State.REELING and _held and logic.dist_rate <= 0.0:
 		_reel_sound -= delta
 		if _reel_sound <= 0.0:
 			Sound.play_sfx("reel", 0.08, -6.0)
@@ -524,41 +570,23 @@ func _play_loop_sounds(delta: float) -> void:
 ## 줄다리기 중 바뀌는 순간 (차고 나감, 지침, 장력 위험)과 반복 진동
 func _watch_fight_events(delta: float) -> void:
 	if logic.state != FishingLogic.State.REELING:
-		_last_run = 0
+		_last_move = ""
+		_move_t = 0.0
 		_last_tension_level = 0
 		_last_beat = 0
-		_hole_seen = false
 		return
-	# 어종 버릇: 바늘털이 (jump 고기, 지금은 없음), 첫 파고들기 (우럭)
-	if logic.jumps != _last_jumps:
-		_last_jumps = logic.jumps
-		if logic.jumps > 0:
-			Sound.play_sfx("pop", 0.1)
-			Haptics.play("surge")
-			_kick(0.3)
-			for i in 6:
-				_splashes.append({"t": 0.0, "off": Vector2(randf_range(-30, 30), randf_range(-14, 4))})
-			_fight_pop("바늘털이! 계속 감아요", UiKit.SUN, _above_fish_mark(34), 34, true)
-	if logic.run_dir != 0 and _last_run == 0:
-		Sound.play_sfx("surge", 0.1, -4.0)
-		Haptics.play("surge")
-		_kick(0.35)
-		_haptic_pull = 0.25
-		if logic.run_count == 1 and logic.habit() == "dive":
-			_kick(0.6)
-			_fight_pop("바위로 파고들어요!", UiKit.CORAL, _above_fish_mark(34), 34, true)
-		elif logic.run_count == 1 and logic.habit() == "long":
-			_fight_pop("길게 차고 나가요!", UiKit.CORAL, _above_fish_mark(32), 32, true)
-		elif logic.run_count == 1 and logic.habit() == "side":
-			_fight_pop("몸을 눕혀 버텨요!", UiKit.CORAL, _above_fish_mark(32), 32, true)
-		elif not logic.hole_dived or _hole_seen:
-			_fight_pop("힘겨루기!", UiKit.SUN, _above_fish_mark(32), 32, true)
-	if logic.hole_dived and not _hole_seen:
-		_hole_seen = true
-		_kick(0.6)
-		Haptics.play("surge")
-		_fight_pop("바위틈으로 처박아요!", UiKit.CORAL, _above_fish_mark(34), 34, true)
-	_last_run = logic.run_dir
+	# 물고기 동작은 글로 알리지 않는다 (2026-11-25 사용자: 글이 많고 어종이 드러남). 물보라, 흔들림, 진동과 반투명 안내로
+	_move_t = 0.0 if logic.move != _last_move else _move_t + delta
+	if logic.move != _last_move:
+		if logic.surging():
+			var big := logic.fish_strength() >= 0.7
+			Sound.play_sfx("pop" if logic.move == "jump" else "surge", 0.1, -4.0 if big else -8.0)
+			Haptics.play("surge" if big else "pull")
+			_kick(0.5 if big else 0.2)
+			_haptic_pull = 0.25
+			for i in (8 if logic.move == "jump" else (5 if big else 3)):
+				_splashes.append({"t": 0.0, "off": Vector2(randf_range(-34, 34), randf_range(-16, 6))})
+		_last_move = logic.move
 	if logic.countering and not _was_countering:
 		Sound.play_sfx("tick", 0.05)
 		Haptics.play("tick") # 원이 "여기까지" 칸에 들어가는 순간
@@ -566,7 +594,9 @@ func _watch_fight_events(delta: float) -> void:
 	if logic.exhausted and not _was_exhausted:
 		Sound.play_sfx("pop")
 		Haptics.play("exhausted")
-		_fight_pop("지쳤어요!", UiKit.LEAF, _above_fish_mark(44), 44)
+		# 오래 싸운 고기만 알린다. 잔챙이는 힘 막대가 연두로 바뀌는 것으로 충분하다
+		if logic.run_count >= 2:
+			_fight_pop("지쳤어요!", UiKit.LEAF, _above_fish_mark(44), 44)
 	_was_exhausted = logic.exhausted
 
 	# 장력 위험: 들어가는 순간 소리, 있는 동안 짧은 진동을 빠르게 반복
@@ -585,13 +615,13 @@ func _watch_fight_events(delta: float) -> void:
 	# 쉬는 동안 어종 박자대로 톡 (볼락은 잘게 자주, 망상어는 느긋하게)
 	if logic.beat_ticks != _last_beat:
 		_last_beat = logic.beat_ticks
-		if _held and logic.run_dir == 0 and not logic.exhausted and _haptic_pull <= 0.0:
+		if _held and logic.move == "" and not logic.exhausted and _haptic_pull <= 0.0:
 			Haptics.play("nibble")
 			return
 	# 물고기가 당길 때 약하게 반복. 반대로 잘 버티는 중이면 드물게, 쉬는 중에는 힘센 고기만 가끔
 	if logic.exhausted or _haptic_pull > 0.0:
 		return
-	if logic.run_dir != 0:
+	if logic.surging():
 		Haptics.play("pull")
 		_haptic_pull = 0.45 if logic.countering else 0.22
 	elif _held and logic.fish_pull() > 0.75:
@@ -950,6 +980,22 @@ func _build_hud() -> void:
 	bv.add_child(_bait_label)
 	_refresh_bait()
 
+	# 채비 수심 (오른쪽 아래, 조용할 때만). 누를 때마다 상층, 중층, 바닥
+	_tana_btn = UiKit.action("", "secondary")
+	_tana_btn.custom_minimum_size = Vector2(150, 64)
+	_tana_btn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_tana_btn.offset_left = -170
+	_tana_btn.offset_right = -20
+	_tana_btn.offset_top = -130
+	_tana_btn.offset_bottom = -60
+	_tana_btn.pressed.connect(func():
+		GameState.float_tana = (GameState.float_tana + 1) % 3
+		Sound.play_sfx("tick", 0.05)
+		Haptics.play("tap")
+		_refresh_tana())
+	add_child(_tana_btn)
+	_refresh_tana()
+
 	# 견제 버튼 (오른쪽 아래, 누르고 있기)
 	_mend_btn = UiKit.action("견제", "mint")
 	_mend_btn.custom_minimum_size = Vector2(130, 64)
@@ -987,6 +1033,11 @@ func _set_hint(t: String, color: Color) -> void:
 	if not t.is_empty():
 		_hint_pill.modulate.a = 0.0
 		_hint_pill.create_tween().tween_property(_hint_pill, "modulate:a", 1.0, UiKit.MOTION_BASE)
+
+
+func _refresh_tana() -> void:
+	logic.tana = 1 if tutorial else GameState.float_tana
+	_tana_btn.text = "수심 " + FishDB.TANA_NAMES[logic.tana]
 
 
 func _refresh_bait() -> void:
@@ -1391,7 +1442,7 @@ func _show_card() -> void:
 		tags.append("PERFECT 챔질")
 	if logic.cast_grade == "nice":
 		tags.append("NICE CAST")
-	if FishDB.must_release(id, logic.fish_size):
+	if FishDB.must_release(id, logic.fish_size, logic.month):
 		_card_value.text = "  ·  ".join(PackedStringArray(tags)) # 놓아줄 고기라 값은 안 보인다
 	else:
 		_card_value.text = "값 %s%s" % [GameState.format_won(FishDB.value_of(id, logic.fish_size)), ("  ·  " + "  ·  ".join(PackedStringArray(tags))) if not tags.is_empty() else ""]
@@ -1409,11 +1460,11 @@ func _show_card() -> void:
 		_card_box.text = "아이스박스 %d / %d" % [GameState.inventory.size(), cap]
 		_card_box.add_theme_color_override("font_color", UiKit.INK_SOFT)
 	# 금지체장 이하는 쿨러에 못 넣는다. 첫날 튜토리얼 볼락은 놓아줄 수 없다 (식당 첫 손님 재료)
-	var small := FishDB.must_release(id, logic.fish_size)
-	_card_continue.text = FishDB.legal_text(id) if small else ("보통 먹지 않는 고기라 놓아주는 꾼이 많아요" if FishDB.is_bycatch(id) else "")
+	var small := FishDB.must_release(id, logic.fish_size, logic.month)
+	_card_continue.text = FishDB.legal_text(id, logic.month) if small else ("보통 먹지 않는 고기라 놓아주는 꾼이 많아요" if FishDB.is_bycatch(id) else "")
 	_card_continue.visible = not _card_continue.text.is_empty()
 	_card_keep.disabled = small
-	_card_keep.text = "작아서 못 넣어요" if small else "쿨러에 넣기"
+	_card_keep.text = ("금어기예요" if FishDB.is_closed(id, logic.month) else "작아서 못 넣어요") if small else "쿨러에 넣기"
 	_card_free.visible = not tutorial
 	var rare := rar != FishDB.RARITY.common
 	Sound.play_sfx("newfish" if (_card_new or rare) else "catch")
@@ -1469,7 +1520,7 @@ func _animate_card(stars: int) -> void:
 
 ## 쿨러에 넣는다. 주문에 맞으면 보내고, 꽉 차면 카드를 닫은 뒤 뺄 고기를 고른다
 func _keep_catch() -> void:
-	if _card_entry.is_empty() or FishDB.must_release(_card_entry.id, _card_entry.size):
+	if _card_entry.is_empty() or FishDB.must_release(_card_entry.id, _card_entry.size, logic.month):
 		return
 	Sound.play_sfx("tap", 0.05, -6.0)
 	GameState.store_catch(_card_entry, false)
@@ -1654,14 +1705,16 @@ func _place_player() -> void:
 			bend = 0.1 + logic.bite_depth * 0.25
 		FishingLogic.State.REELING:
 			# 누르면 숙이며 감고, 떼면 세워 버틴다. 물고기가 당기면 끌려 숙여진다
-			pitch = (48.0 if _held else 68.0) - logic.fish_pull() * 8.0
+			pitch = (48.0 if _held else 68.0) - logic.fish_pull() * 8.0 + _lift() * 34.0
+			if logic.surging() and not logic.countering and logic.move in ["dive", "run"]:
+				pitch -= 14.0 # 대 끝이 물 쪽으로 끌려 들어간다
 			lean = -2.0 + logic.fish_x * 3.0
 			bend = FightView.rod_bend(logic.tension) # 장력은 휨새로 읽는다
 			if logic.exhausted:
 				pose = "reel"
 			elif logic.tension > 0.78:
 				pose = "strain_hard"
-			elif logic.run_dir != 0 or logic.tension > 0.5:
+			elif logic.surging() or logic.tension > 0.5:
 				pose = "strain"
 			else:
 				pose = "reel"
@@ -1680,8 +1733,10 @@ func _place_player() -> void:
 	# 물고기가 당기는 힘만큼 낚싯대 끝이 투둑투둑 떨린다 (버티는 손맛)
 	var quiver := 0.0
 	if logic.state == FishingLogic.State.REELING and not logic.exhausted:
-		var k := logic.fish_pull() * (1.0 if logic.run_dir != 0 and not logic.countering else 0.45)
+		var k := logic.fish_pull() * (1.0 if logic.surging() and not logic.countering else 0.45)
 		quiver = k * 0.09 * sin(_t * 23.0) + k * 0.05 * sin(_t * 9.0)
+		if logic.move == "shake" and not logic.countering:
+			quiver += 0.12 * sin(_t * 30.0)
 		pitch += k * 2.5 * sin(_t * 17.0)
 	elif logic.state == FishingLogic.State.BITE:
 		quiver = 0.05 * sin(_t * 20.0) * (1.0 - logic.bite_depth * 0.5)
@@ -1727,14 +1782,17 @@ func _depth_scale(depth: float) -> float:
 ## 지금 찌(또는 물고기)가 있는 깊이
 func _float_depth() -> float:
 	if logic.state == FishingLogic.State.REELING:
-		return logic.cast_power * logic.distance
+		return minf(1.0, logic.cast_power * logic.distance)
 	return logic.cast_power
 
 
 ## 줄다리기 중 물고기 자리
 func _fish_point() -> Vector2:
 	var d := _float_depth()
-	return _water_point(d) + Vector2(logic.fish_x * FISH_SWAY_PX * _depth_scale(d), 0)
+	var p := _water_point(d) + Vector2(logic.fish_x * FISH_SWAY_PX * _depth_scale(d), 0)
+	if logic.move == "shake" and logic.surging():
+		p.x += sin(_t * 26.0) * 9.0 * _depth_scale(d) # 머리를 턴다
+	return p
 
 
 func _float_pos() -> Vector2:
@@ -1781,6 +1839,16 @@ func _draw_layer() -> void:
 	if s == FishingLogic.State.REELING:
 		var fp := _fish_point()
 		var ssc := _depth_scale(_float_depth())
+		_draw_fish_shadow(fp, ssc)
+		# 멀어질 때: 먼 쪽으로 V자 물살이 벌어진다. 빠르게 멀어질수록 또렷하게
+		if logic.dist_rate > 0.02:
+			var va := clampf(logic.dist_rate / 0.14, 0.25, 0.9)
+			for i in 3:
+				var k := fmod(_t * 2.2 + i / 3.0, 1.0)
+				var tipp := fp + Vector2(0, (-16.0 + k * 40.0) * ssc)
+				var arm := (16.0 + k * 26.0) * ssc
+				for sd in [-1.0, 1.0]:
+					_layer.draw_line(tipp, tipp + Vector2(sd * arm, arm * 0.55), Color(1, 1, 1, va * (1.0 - k)), 3.0, true)
 		# 도망가는 물고기 뒤로 흰 물살 꼬리 (가는 쪽 반대편으로 길게)
 		if logic.run_dir != 0 and not logic.exhausted:
 			for i in 3:
@@ -1792,6 +1860,58 @@ func _draw_layer() -> void:
 		for sp in _splashes:
 			var a: float = 1.0 - sp.t / 0.5
 			_draw_ellipse_arc(fp + sp.off * ssc * 0.5, (6.0 + sp.t * 26.0) * ssc, Color(1, 1, 1, a * 0.6), 2.0)
+
+
+## 물속 물고기 (2026-11-25 사용자: 그림자를 대놓고 보여 주지 말고 실제처럼).
+## 실제로 물 밖에서 보이는 것: 멀리서는 물이 하늘을 되비춰 고기는 안 보이고 수면만 술렁인다(nervous water).
+## 가까워지면 등이 물빛보다 조금 짙은 흐릿한 얼룩으로 비치고, 잔물결에 잘려 일렁인다. 몸을 틀 때 은빛이 잠깐 번쩍인다.
+## 깊이 파고들면 사라진다. 어종이 드러나지 않게 윤곽은 모두 같고 크기만 다르다
+func _draw_fish_shadow(p: Vector2, sc: float) -> void:
+	var near := clampf(1.0 - _float_depth() / 0.6, 0.0, 1.0)
+	# 헤엄치는 쪽: 화면에서 움직인 쪽을 천천히 따라간다
+	var vel := p - _fish_prev
+	_fish_prev = p
+	if vel.length() > 0.25 and vel.length() < 60.0:
+		_fish_head = _fish_head.lerp(vel.normalized(), 0.08)
+	if _fish_head.length() < 0.2:
+		_fish_head = Vector2(-0.4, -0.9)
+	var dir := _fish_head.normalized()
+	# 술렁이는 수면: 고기 뒤로 처지는 짧은 물결 조각. 멀리서도 보인다
+	var stir := 0.35 + (0.5 if logic.surging() else 0.0) + clampf(absf(logic.dist_rate) * 3.0, 0.0, 0.3)
+	for i in 7:
+		var k := fmod(_t * 0.9 + i * 0.37, 1.0)
+		var off := -dir * (8.0 + i * 8.0) * sc + Vector2(sin(i * 2.4 + _t * 1.7) * (10.0 + i * 3.0), cos(i * 1.9 + _t) * 4.0) * sc
+		var w := (7.0 + 12.0 * k) * sc
+		_layer.draw_arc(p + off + Vector2(0, 5.0 * sc), w, PI * 1.15, PI * 1.85, 10, Color(1, 1, 1, stir * 0.55 * sin(k * PI)), 1.6, true)
+	var deep := 0.25 if logic.move == "dive" and logic.surging() else 1.0
+	_fish_deep = lerpf(_fish_deep, deep, 0.08)
+	var see := near * _fish_deep
+	if see < 0.02:
+		return
+	# 흐릿한 등: 머리에서 꼬리까지 가늘어지는 얼룩을 여러 겹 겹친다. 꼬리로 갈수록 크게 흔들린다
+	var len_px := clampf(50.0 + logic.fish_size * 1.1, 60.0, 130.0) * (0.5 + near * 0.6)
+	var beat := 5.0 + (7.0 if logic.surging() else 0.0)
+	var perp := Vector2(-dir.y, dir.x)
+	var c := p + Vector2(0, 16.0 * sc)
+	for layer in 3:
+		var grow := 1.0 + layer * 0.45
+		for i in 12:
+			var u := i / 11.0
+			var girth := sin(pow(clampf(u + 0.06, 0.0, 1.0), 0.6) * PI) * len_px * 0.15 + len_px * 0.02
+			if u > 0.88:
+				girth = len_px * 0.07 # 꼬리지느러미
+			var sway := sin(_t * beat - u * 4.2) * len_px * 0.09 * u
+			var q := c - dir * (u - 0.35) * len_px + perp * sway
+			q.x += sin(q.y * 0.22 + _t * 4.0) * 4.0 * sc # 잔물결에 어긋나 보인다
+			var cut := 0.6 + 0.4 * sin(q.y * 0.3 - _t * 3.0 + q.x * 0.05) # 잔물결이 군데군데 가린다
+			_layer.draw_set_transform(q, 0.0, Vector2(1.0, 0.55))
+			_layer.draw_circle(Vector2.ZERO, girth * grow, Color(0.03, 0.16, 0.30, see * 0.17 * cut))
+	_layer.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# 은빛 번쩍: 몸을 틀 때 잠깐
+	var glint := pow(maxf(0.0, sin(_t * (2.3 if logic.surging() else 1.1))), 24.0) * see
+	if glint > 0.05 and not logic.exhausted:
+		var g := c + dir * len_px * 0.05
+		_layer.draw_line(g - dir * len_px * 0.18, g + dir * len_px * 0.14, Color(0.92, 0.98, 1.0, glint * 0.8), 3.5 * sc, true)
 
 
 func _draw_point(alpha := 1.0, show_label := true) -> void:
@@ -1897,7 +2017,7 @@ func _draw_line_layer(ci: Control) -> void:
 
 
 ## 물 위 물고기 표시 (T2): 줄이 들어가는 자리 위에 작은 힘 막대(분홍, 지치면 연두), 그 위에 남은 줄 숫자,
-## 막대 옆에 물고기가 가는 방향 갈매기표. 사용자는 그 반대로 끌어 버틴다. 화면 밖으로 나가지 않게
+## 버티는 법은 화면 아래 반투명 안내(_draw_move_guide)로만 보여 준다
 const MARK_W := 96.0 # 물 위 힘 막대
 const MARK_H := 16.0
 const MARK_SIDE := 46.0 # 갈매기표 자리
@@ -1933,24 +2053,15 @@ func _draw_fish_mark(ci: Control, c: Vector2) -> void:
 	# 남은 줄
 	var font := UiKit.font("number")
 	var t := "%dm" % FightView.line_meters(logic.distance, logic.cast_power)
-	var fs := MARK_NUM_PX
+	var out := clampf(logic.dist_rate / 0.1, 0.0, 1.0)
+	var coming := clampf(-logic.dist_rate / 0.2, 0.0, 1.0)
+	var num_col := UiKit.FOAM.lerp(UiKit.CORAL, out).lerp(UiKit.LEAF.lightened(0.2), coming * (1.0 - out))
+	var fs := MARK_NUM_PX + int(out * 10.0) + int(clampf(1.0 - _float_depth() * 3.0, 0.0, 1.0) * 6.0)
+	t = ("▲ " if out > 0.3 else ("▼ " if coming > 0.5 else "")) + t
 	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var tp := Vector2(x + (w - tw) / 2.0, top - 8.0)
 	ci.draw_string_outline(font, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, UiKit.OUTLINE)
-	ci.draw_string(font, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.FOAM)
-	# 물고기가 가는 방향: 막대 옆에서 그쪽으로 흘러가는 갈매기표 둘. 잘 버티면 연두, 놓치기 직전이면 산호
-	if logic.run_dir == 0 or logic.exhausted:
-		return
-	var d := float(logic.run_dir)
-	var col: Color = UiKit.LEAF if logic.countering else (UiKit.CORAL if logic.escape > 0.55 else UiKit.SUN)
-	var cy := top + h / 2.0
-	var x0 := (x + w + 12.0) if d > 0.0 else (x - 12.0)
-	var slide := 0.0 if logic.countering else fmod(_t * 2.2, 1.0) * 8.0
-	for i in 2:
-		var ax := x0 + d * (i * 14.0 + slide)
-		var pts := PackedVector2Array([Vector2(ax, cy - 10.0), Vector2(ax + d * 10.0, cy), Vector2(ax, cy + 10.0)])
-		ci.draw_polyline(pts, UiKit.OUTLINE, 9.0, true)
-		ci.draw_polyline(pts, Color(col, 1.0 - 0.35 * i), 4.5, true)
+	ci.draw_string(font, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, num_col)
 
 
 ## 들어 올리기: 발 앞까지 끌려온 물고기를 낚싯대 탄력으로 방파제 위로 올린다
@@ -1989,7 +2100,9 @@ func _draw_hud() -> void:
 		for tr in _trail:
 			var tk: float = 1.0 - tr.t / TRAIL_TIME
 			_hud_draw.draw_circle(tr.p, 3.0 + 4.0 * tk, Color(UiKit.FOAM, tk * 0.7))
-		if _guide_on:
+		if logic.surging():
+			_draw_move_guide()
+		elif _guide_on:
 			_draw_fight_guide()
 	# 누른 자리 고리 (누르는 순간 바로 보이는 반응)
 	for tc in _touches:
@@ -2011,6 +2124,21 @@ func _draw_danger_edge() -> void:
 		_hud_draw.draw_style_box(UiKit.box(Color.TRANSPARENT, 0, Color(UiKit.DANGER, a * float(alphas[i])), int(widths[i]), 0), full)
 
 
+## 세로 게이지 안의 한 칸. 게이지 위아래 끝에 닿는 쪽은 바탕과 같은 둥근 모양으로 (2026-11-25 사용자: 뒤는 둥근데 앞이 네모라 어색)
+func _gauge_fill(inner: Rect2, y0: float, y1: float, col: Color) -> void:
+	if y1 - y0 < 1.0:
+		return
+	var box := UiKit.box(col, 0, Color.TRANSPARENT, 0, 0)
+	var rad := int(minf(inner.size.x / 2.0, y1 - y0))
+	if y0 <= inner.position.y + 1.0:
+		box.corner_radius_top_left = rad
+		box.corner_radius_top_right = rad
+	if y1 >= inner.end.y - 1.0:
+		box.corner_radius_bottom_left = rad
+		box.corner_radius_bottom_right = rad
+	_hud_draw.draw_style_box(box, Rect2(inner.position.x, y0, inner.size.x, y1 - y0))
+
+
 ## 오른쪽 세로 장력 게이지 (캐스팅 거리 게이지와 같은 자리). 아래부터 느슨, 알맞음, 드랙, 위험.
 ## 드랙 구간에 들면 릴이 줄을 내주고(남은 줄이 늘어남), 위험 끝까지 차서 버티면 줄이 끊긴다.
 ## 바늘은 흔들지 않고 부드럽게 따라간다 (2026-11-12 사용자: 떨림은 별로)
@@ -2025,16 +2153,16 @@ func _draw_tension_gauge() -> void:
 		var hi: float = z[0]
 		var y0: float = y_of.call(hi)
 		var y1: float = y_of.call(lo)
-		_hud_draw.draw_rect(Rect2(inner.position.x, y0, inner.size.x, y1 - y0), cols[z[1]])
+		_gauge_fill(inner, y0, y1, cols[z[1]])
 		lo = hi
 	# 끊어지기까지: 위험 구간 위에서 아래로 어둡게 차오른다
 	var bp := logic.break_progress()
 	if bp > 0.0:
 		var d0: float = y_of.call(1.0)
 		var d1: float = y_of.call(FishingLogic.TENSION_DANGER)
-		_hud_draw.draw_rect(Rect2(inner.position.x, d0, inner.size.x, (d1 - d0) * bp), Color(UiKit.OUTLINE, 0.6))
+		_gauge_fill(inner, d0, d0 + (d1 - d0) * bp, Color(UiKit.OUTLINE, 0.6))
 	# 지금 장력 바늘
-	_gauge_t = lerpf(_gauge_t, logic.tension, 0.35)
+	_gauge_t = lerpf(_gauge_t, logic.tension, 0.28)
 	var cy: float = y_of.call(_gauge_t)
 	var zone := FightView.gauge_zone(_gauge_t)
 	var knob_col: Color = {"slack": UiKit.SKY, "good": UiKit.LEAF, "drag": UiKit.SUN, "danger": UiKit.CORAL}[zone]
@@ -2043,23 +2171,15 @@ func _draw_tension_gauge() -> void:
 	_hud_draw.draw_style_box(UiKit.chunky(knob_col, 9, 0, 2), Rect2(r.position.x + 1, cy - 9, r.size.x - 2, 18))
 	var font := UiKit.font("cute")
 	var label := "장력"
-	# 힘겨루기 (물고기가 차고 나가는 중): 막대 테두리가 숨 쉬듯 빛나고 글이 바뀐다. 반대로 잘 버티면 연두
-	if logic.run_dir != 0 and not logic.exhausted:
+	# 물고기가 힘쓰는 중: 막대 테두리가 숨 쉬듯 빛난다. 잘 버티면 연두
+	if logic.surging():
 		var tug: Color = UiKit.LEAF if logic.countering else UiKit.SUN
 		var a := 0.55 + 0.45 * sin(_t * 9.0)
 		_hud_draw.draw_style_box(UiKit.box(Color.TRANSPARENT, 26, Color(tug, a), 5, 0), r.grow(6))
-		label = "버텨요" if logic.countering else "힘겨루기"
 	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	var lp := Vector2(minf(r.get_center().x - lw / 2.0, size.x - lw - 10.0), r.position.y - 16)
 	_hud_draw.draw_string_outline(font, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, UiKit.OUTLINE)
 	_hud_draw.draw_string(font, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.FOAM)
-	# 드랙이 줄을 내주는 중: 게이지 아래에 짧게 알린다
-	if logic.drag_slip:
-		var t := "드르륵"
-		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		var tp := Vector2(r.position.x + r.size.x / 2.0 - tw / 2.0, r.end.y + 30.0)
-		_hud_draw.draw_string_outline(font, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, UiKit.OUTLINE)
-		_hud_draw.draw_string(font, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UiKit.SUN)
 
 
 ## 오른쪽 세로 거리 게이지: 아래가 발밑, 위가 가장 먼 물. 포인트 구간이 반짝인다
@@ -2072,7 +2192,7 @@ func _draw_cast_gauge() -> void:
 	# 던질 수 없는 거리 (장비 한계)
 	var max_y: float = y_of.call(logic.cast_mult)
 	if max_y > inner.position.y + 2:
-		_hud_draw.draw_rect(Rect2(inner.position, Vector2(inner.size.x, max_y - inner.position.y)), Color(0, 0, 0, 0.45))
+		_gauge_fill(inner, inner.position.y, max_y, Color(0, 0, 0, 0.45))
 	# GOOD, NICE 구간
 	var pd := logic.point_depth
 	var g0: float = y_of.call(pd + FishingLogic.CAST_GOOD)
@@ -2090,6 +2210,131 @@ func _draw_cast_gauge() -> void:
 	var font := UiKit.font("cute")
 	_hud_draw.draw_string_outline(font, Vector2(r.position.x - 6, r.position.y - 14), "거리", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, UiKit.OUTLINE)
 	_hud_draw.draw_string(font, Vector2(r.position.x - 6, r.position.y - 14), "거리", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.FOAM)
+
+
+## 힘겨루기 안내: 글 없이 반투명 화살표와 고리로 손가락이 할 일을 보여 준다 (2026-11-25 사용자)
+## side 반대쪽으로 흐르는 화살표, dive 아래로 흐르는 화살표, run 벌어지며 사라지는 고리(손 떼기),
+## shake 톡톡 깜빡이는 고리, jump 채워진 고리(누른 채 그대로). 잘 버티면 연두로 바뀌며 옅어진다
+func _draw_move_guide() -> void:
+	var fade := clampf(_move_t / 0.12, 0.0, 1.0) if not _tip_wait else 1.0
+	var col: Color = UiKit.LEAF if logic.countering else UiKit.FOAM
+	var a := fade * (0.28 if logic.countering else 0.62)
+	_draw_guide(_hud_draw, logic.move, logic.run_dir, Vector2(size.x / 2.0, size.y * 0.80), Vector2(size.x * 0.24, size.y * 0.78), 118.0, col, a)
+
+
+## c: 화살표 가운데, spot: 고리 자리, gap: 가운데에서 화살표까지 (주인공을 비켜 간다)
+func _draw_guide(ci: Control, mv: String, dir: int, c: Vector2, spot: Vector2, gap: float, col: Color, a: float) -> void:
+	match mv:
+		"side":
+			var d := -float(dir)
+			for i in 3:
+				var k := fmod(_t * 1.6 + i / 3.0, 1.0)
+				_guide_chevron(ci, c + Vector2(d * (gap + k * 120.0), 0), Vector2(d, 0), col, a * sin(k * PI))
+		"dive":
+			for sd in [-1.0, 1.0]:
+				for i in 3:
+					var k := fmod(_t * 1.6 + i / 3.0, 1.0)
+					_guide_chevron(ci, c + Vector2(sd * (gap + 47.0), -70.0 + k * 150.0), Vector2(0, 1), col, a * sin(k * PI))
+		"run":
+			for i in 2:
+				var k := fmod(_t * 1.3 + i / 2.0, 1.0)
+				_guide_ring(ci, spot, 24.0 + k * 62.0, col, a * (1.0 - k), 6.0)
+			for i in 2:
+				var k := fmod(_t * 1.3 + i / 2.0, 1.0)
+				_guide_chevron(ci, spot + Vector2(0, -62.0 - k * 70.0), Vector2(0, -1), col, a * sin(k * PI) * 0.8)
+		"shake":
+			var beat := absf(sin(_t * 9.0))
+			_guide_ring(ci, spot, 46.0 - beat * 16.0, col, a, 7.0)
+			ci.draw_circle(spot, 9.0 + beat * 9.0, Color(col, a * beat))
+		"jump":
+			_guide_ring(ci, spot, 46.0, col, a, 7.0)
+			ci.draw_circle(spot, 30.0 + sin(_t * 5.0) * 2.0, Color(col, a * 0.7))
+
+
+func _guide_chevron(ci: Control, p: Vector2, dir: Vector2, col: Color, a: float) -> void:
+	var side := Vector2(-dir.y, dir.x)
+	var pts := PackedVector2Array([p - dir * 16.0 + side * 34.0, p + dir * 16.0, p - dir * 16.0 - side * 34.0])
+	ci.draw_polyline(pts, Color(UiKit.OUTLINE, a * 0.45), 20.0, true)
+	ci.draw_polyline(pts, Color(col, a), 12.0, true)
+
+
+func _guide_ring(ci: Control, p: Vector2, r: float, col: Color, a: float, w: float) -> void:
+	ci.draw_arc(p, r, 0.0, TAU, 48, Color(UiKit.OUTLINE, a * 0.45), w + 6.0, true)
+	ci.draw_arc(p, r, 0.0, TAU, 48, Color(col, a), w, true)
+
+
+# ─── 처음 보는 힘겨루기 안내 ─────────────────────────
+## 동작마다 처음 한 번만, 싸움을 멈추고 조작을 알려 준다. "모두 건너뛰기"를 누르면 다시 뜨지 않는다 (2026-11-25 사용자)
+
+func _build_tip() -> void:
+	_tip = Control.new()
+	_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_tip)
+	_tip.add_child(UiKit.scrim(0.5))
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(center)
+	var panel := UiKit.paper_panel(UiKit.SPACE_LG, UiKit.RADIUS_LG)
+	panel.custom_minimum_size.x = 560
+	center.add_child(panel)
+	var v := UiKit.vbox(UiKit.SPACE_MD)
+	panel.add_child(v)
+	_tip_title = UiKit.text("", "h2", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(_tip_title)
+	var sea_box := PanelContainer.new()
+	sea_box.add_theme_stylebox_override("panel", UiKit.box(Color("2f7fc4"), UiKit.RADIUS_MD, UiKit.OUTLINE, 3, 0))
+	v.add_child(sea_box)
+	_tip_art = Control.new()
+	_tip_art.custom_minimum_size = Vector2(0, 250)
+	_tip_art.clip_contents = true
+	_tip_art.draw.connect(_draw_tip)
+	sea_box.add_child(_tip_art)
+	_tip_text = UiKit.paragraph("", "body", UiKit.INK, 0.0, HORIZONTAL_ALIGNMENT_CENTER)
+	_tip_text.add_theme_font_size_override("font_size", 23)
+	v.add_child(_tip_text)
+	var h := UiKit.hbox(UiKit.SPACE_MD)
+	v.add_child(h)
+	var skip := UiKit.action("모두 건너뛰기", "secondary")
+	skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skip.pressed.connect(func():
+		GameState.flags["tip_move_skip"] = true
+		_close_tip())
+	h.add_child(skip)
+	var ok := UiKit.action("알겠어요", "sun")
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ok.pressed.connect(_close_tip)
+	h.add_child(ok)
+	_tip.hide()
+
+
+func _maybe_tip() -> void:
+	if not logic.surging() or GameState.has_flag("tip_move_skip") or GameState.has_flag("tip_move_" + logic.move):
+		return
+	GameState.flags["tip_move_" + logic.move] = true
+	var t := FightView.move_tip(logic.move)
+	_tip_title.text = t[0]
+	_tip_text.text = t[1]
+	_held = false
+	_mend_held = false
+	_trail.clear()
+	_guide_on = false
+	_tip.show()
+	UiKit.fade_in(_tip, UiKit.MOTION_BASE)
+	Sound.play_sfx("page", 0.05, -4.0)
+
+
+## 닫으면 손가락을 다시 댈 때까지 기다렸다가 이어 간다 (손을 떼야 하는 동작은 바로)
+func _close_tip() -> void:
+	_tip.hide()
+	Sound.play_sfx("tap")
+	_held = false
+	_tip_wait = logic.move != "run"
+
+
+func _draw_tip() -> void:
+	var c := _tip_art.size / 2.0
+	_draw_guide(_tip_art, logic.move, logic.run_dir, c - Vector2(float(-logic.run_dir) * 60.0, 0), c + Vector2(0, 30.0 if logic.move == "run" else 0.0), 0.0, UiKit.FOAM, 0.95)
 
 
 ## 첫 줄다리기 조작 안내: 주인공과 바다 사이, 낚싯대와 겹치지 않게 조금 왼쪽. 손가락 고리가 좌우로 오가며 자취를 남긴다

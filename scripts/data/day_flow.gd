@@ -92,13 +92,15 @@ static func can_open_shop(minutes: int, opened_today: bool) -> bool:
 
 
 ## 다음 할 일 안내 (지도 위 알림)
-static func next_hint(minutes: int, opened_today: bool, day_fished := false) -> String:
+static func next_hint(minutes: int, opened_today: bool, day_fished := false, best := -1) -> String:
 	var s := fishing_slot(minutes)
 	if not s.is_empty() and s.id == "day" and not day_fished:
+		if best > minutes:
+			return "낮 낚시는 하루 한 번이에요. 오늘은 %s쯤 물이 좋아요" % Bus.clock(best)
 		return "낮 낚시는 하루 한 번, 세 시간이에요. 언제 갈지 골라요"
 	if not opened_today and minutes < SHOP_CLOSE:
 		if minutes < SHOP_OPEN:
-			return "낮에는 마을을 돌아봐요. 저녁 6시에 식당 문을 열어요"
+			return "마을을 돌아보거나 집에서 쉬어요. 가게는 저녁 6시"
 		return "가게 열 시간이에요. 식당으로 가요"
 	if not s.is_empty():
 		return "밤 낚시를 하면 내일은 늦잠을 자요"

@@ -811,6 +811,66 @@
           "target": 0.38
         }
       ]
+    },
+    {
+      "id": "doldom-gui",
+      "tool": "grill",
+      "name": "돌돔구이",
+      "species": "doldom",
+      "price": 34000,
+      "raw": false,
+      "steps": [
+        {
+          "flavor": "salty",
+          "target": 0.55
+        }
+      ],
+      "art": "beomdom-gui"
+    },
+    {
+      "id": "bulgbari-gui",
+      "tool": "grill",
+      "name": "붉바리구이",
+      "species": "bulgbari",
+      "price": 40000,
+      "raw": false,
+      "steps": [
+        {
+          "flavor": "salty",
+          "target": 0.55
+        }
+      ],
+      "art": "ssombaengi-gui"
+    },
+    {
+      "id": "borimyeol-gui",
+      "tool": "grill",
+      "name": "보리멸구이",
+      "species": "borimyeol",
+      "price": 6000,
+      "raw": false,
+      "steps": [
+        {
+          "flavor": "salty",
+          "target": 0.55
+        }
+      ],
+      "art": "hakgongchi-gui"
+    },
+    {
+      "id": "busiri-gui",
+      "tool": "grill",
+      "name": "부시리구이",
+      "species": "busiri",
+      "price": 26000,
+      "raw": false,
+      "steps": [
+        {
+          "flavor": "salty",
+          "target": 0.55
+        }
+      ],
+      "art": "nongeo-gui"
     }
   ]
 }

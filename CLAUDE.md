@@ -36,7 +36,7 @@ godot --headless --path . --export-release "Web" build/web/index.html  # 웹 빌
 
 ## 그림 규칙 (중요)
 - **이미지는 절대 직접 만들지 않는다.** 코드로 그리는 장식 그림도 새로 만들지 않는다. 모든 그림은 ChatGPT로 받는다 (사용자 평가: 코드로 그린 임시 배경은 촌스럽다)
-- 그림을 뽑을 때는 **사용자에게 ChatGPT 대화 링크를 받아** 그 대화에서 Chrome으로 진행한다. 링크를 받기 전에 아무 대화나 열어 요청하지 않는다. 받은 결과는 보여 주고 검토받은 뒤 게임과 드라이브 ref에 넣는다
+- 그림을 뽑을 때는 **새 세션에서 https://chatgpt.com/ 에 들어가** Chrome으로 진행한다 (2026-11-25 사용자: 대화 링크를 요청하지 않는다). 다운로드 폴더는 바로 쓰고 막힐 때만 접근을 요청한다. 받은 결과는 보여 주고 검토받은 뒤 게임과 드라이브 ref에 넣는다
 - 배경 그림이 들어오면 SeaBackdrop의 코드 그림 대신 그림(art_base, art_blend)을 쓴다
 - 물고기 그림은 사용자가 준 시트(드라이브 ref/sheets)를 `tools/slice_sheet.py`로 잘라 쓴다. 볼락도 시트 조각으로 통일했다(세밀화는 이질적이라 접음). 어떤 조각이 어떤 어종인지는 `docs/물고기_그림_목록.md`
 - 그림, 일러스트, 캐릭터, 배경 이미지는 **직접 만들지 않는다.** 필요한 그림은 `docs/그림_요청_목록.md`에 적고 사용자에게 요청한다.
@@ -83,7 +83,7 @@ assets/fonts      폰트
 docs              기획 문서
 scenes/title      타이틀
 scenes/prologue   사직서(플레이어명 입력), 간판(가게명 입력)
-scenes/fishing    방파제 찌낚시. 첫날은 새벽 튜토리얼(첫 물고기 볼락), 그 뒤는 낮 낚시 하루 한 번(06~17시 사이 아무 때나 세 시간)과 밤 21~23:30(선택). scripts/data/day_flow.gd. 캐스팅 포인트, 챔질 PERFECT, 좌우 줄다리기, 미끼, 물때·날씨, 주문
+scenes/fishing    방파제 찌낚시. 첫날은 새벽 튜토리얼(첫 물고기 볼락), 그 뒤는 낮 낚시 하루 한 번(06~17시 사이 아무 때나 세 시간)과 밤 21~23:30(선택). scripts/data/day_flow.gd. 캐스팅 포인트, 챔질 PERFECT, 힘겨루기 다섯 동작(반투명 화살표와 고리로 안내), 채비 수심, 미끼, 물때·날씨, 주문
 scenes/restaurant 〈첫 번째 손님〉 식당 장면 (볼락구이, 최순덕)
 scenes/shop       준호네 낚시방 (장비 구매, 장착). 경자상회 store.gd (식재료, 선물, 주방 장비, 살림 탭. 규칙은 Store, KitchenDB, Tank)
 scenes/garden     우리 텃밭. 이랑 네 줄에 심고 거두기 (CropDB)
@@ -93,7 +93,7 @@ scenes/places     전망대, 분교, 등대민박, 연구소 (낮에 하루 한 
 scenes/map        마을 지도. 장소 선택, 이동 시간, 해금 (scripts/data/locations.gd)
 scripts/fishing   FishingLogic (낚시 규칙, 헤드리스 테스트 가능)
 scripts/cooking   CookingLogic (간 맞추기, 굽기 규칙)
-scripts/data      FishDB (어종 7종, 희귀도), GearDB (낚싯대·릴 10단계), BaitDB (미끼), SeaDay (물때·날씨), Orders (식당 주문), Locations (장소), StoryCh3 (네 주 뒤 메인 이야기 챕터 3), Quests (메인·서브·오늘 부탁 이야기 목록, 모든 줄에 누가와 왜), CropDB (텃밭 네 칸과 작물 6종, docs/텃밭_설계.md), Catalog (바다 한 접시 어종 71종, 레시피 50개)
+scripts/data      FishDB (어종 18종, 희귀도, 채비 수심, 금어기), GearDB (낚싯대·릴 10단계), BaitDB (미끼), SeaDay (물때·날씨), Orders (식당 주문), Locations (장소), StoryCh3 (네 주 뒤 메인 이야기 챕터 3), Quests (메인·서브·오늘 부탁 이야기 목록, 모든 줄에 누가와 왜), CropDB (텃밭 네 칸과 작물 6종, docs/텃밭_설계.md), Catalog (바다 한 접시 어종 71종, 레시피 50개)
 assets/art        사용자에게 받은 그림 (docs/그림_요청_목록.md). dish, cook_tool, kitchen, ingredient, gear_icon은 바다 한 접시에서 가져옴
 assets/art/sd     주인공 SD 동작 프레임 (back_01~12 낚시 뒷모습, front_01~12 앞모습)
 assets/audio      배경음악 bgm, 효과음 sfx (바다 한 접시에서 가져옴)

@@ -87,6 +87,7 @@ var tank: Array = []
 const START_KRILL := 30
 var baits := {BaitDB.DEFAULT: START_KRILL}
 var equipped_bait := BaitDB.DEFAULT
+var float_tana := 1 # 채비 수심 (0 상층, 1 중층, 2 바닥)
 
 ## 오늘의 주문 (Orders.of(day)). 잡은 수와 받았는지
 var order_filled := 0

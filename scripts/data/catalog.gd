@@ -86,7 +86,9 @@ static func month_factor(species_id: String, month: int) -> float:
 
 
 static func dish_art(recipe_id: String) -> String:
-	return "dish/" + recipe_id
+	# 그림이 아직 없는 요리는 recipes.json의 art(비슷한 요리)를 빌려 쓴다
+	var own := str(recipe(recipe_id).get("art", recipe_id))
+	return "dish/" + own
 
 
 static func tool_art(tool: String) -> String:

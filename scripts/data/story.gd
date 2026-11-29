@@ -12,7 +12,7 @@ extends RefCounted
 
 const EVENTS := [
 	{
-		"id": "mansu_mend", "note": "방파제 노인은 박만수 할아버지였다. 견제하는 법을 배웠다.", "place": "breakwater", "day": 2, "needs": ["first_guest_done"], "time": [6 * 60, 12 * 60],
+		"id": "mansu_mend", "note": "방파제 노인은 박만수 할아버지였다. 견제하는 법을 배웠다.", "place": "breakwater", "day": 2, "needs": ["first_guest_done"], "time": [6 * 60, 17 * 60],
 		"set": ["met_mansu"],
 		"lines": [
 			{"speaker": "", "text": "방파제 끝에 어제 그 노인이 또 앉아 있다. 오늘은 혼자 막걸리 한 병을 옆에 두었다."},
@@ -51,7 +51,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "bokja_diner", "note": "복자네 밥집 사장님이 망하지만 말고 버텨 보라고 했다.", "place": "diner", "day": 4, "needs": [],
+		"id": "bokja_diner", "note": "복자네 밥집 사장님이 망하지만 말고 버텨 보라고 했다.", "place": "diner", "day": 2, "needs": [],
 		"set": ["met_bokja"],
 		"lines": [
 			{"speaker": "", "text": "점심 장사를 막 끝낸 밥집에서 고소한 냄새가 흘러나온다. 앞치마를 두른 아주머니가 팔짱을 끼고 나온다."},
@@ -64,7 +64,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "mansu_tide", "note": "만수 할아버지한테 물때를 배웠다. 감성돔 한 마리 올리면 갯바위에 데려가 준단다.", "place": "breakwater", "day": 5, "needs": ["met_mansu"], "time": [6 * 60, 12 * 60],
+		"id": "mansu_tide", "note": "만수 할아버지한테 물때를 배웠다. 감성돔 한 마리 올리면 갯바위에 데려가 준단다.", "place": "breakwater", "day": 5, "needs": ["met_mansu"], "time": [6 * 60, 17 * 60],
 		"set": ["learned_tide_talk"],
 		"lines": [
 			{"speaker": "박만수", "text": "니 물때 볼 줄 아나."},
@@ -79,7 +79,7 @@ const EVENTS := [
 	},
 	{
 		# 기획서 5장 김해솔: 복자의 손녀, 물빛분교의 유일한 학생, 질문이 끝이 없다. 고양이 고등어와 논다
-		"id": "haesol_first", "note": "복자네 손녀 해솔이를 만났다. 질문이 끝이 없다.", "place": "diner", "day": 6, "needs": ["met_bokja"], "time": [14 * 60, 19 * 60],
+		"id": "haesol_first", "note": "복자네 손녀 해솔이를 만났다. 질문이 끝이 없다.", "place": "diner", "day": 3, "needs": ["met_bokja"], "time": [14 * 60, 19 * 60],
 		"set": ["met_haesol"],
 		"lines": [
 			{"speaker": "", "text": "밥집 평상에 책가방을 멘 여자아이가 엎드려 공책에 뭔가를 쓰고 있다. 발치에서 고등어 무늬 고양이가 졸고 있다."},
@@ -98,7 +98,7 @@ const EVENTS := [
 	#    분교에서 숙제를 받고 → 전망대, 시장, 경자상회에서 자랑 세 가지 → 방파제에서 해솔이 첫 볼락 → 분교에서 발표 → 밥집에서 복자가 고마워함
 	#    모두 해솔이 학교 끝난 오후(14~19시)에만. 진행은 flags hw_* (HAESOL_HW_STEPS)
 	{
-		"id": "haesol_hw_start", "note": "해솔이 숙제 '우리 마을 자랑하기'를 돕기로 했다. 자랑 세 가지를 모으자.", "place": "school", "day": 7, "needs": ["met_haesol"], "time": [14 * 60, 19 * 60],
+		"id": "haesol_hw_start", "note": "해솔이 숙제 '우리 마을 자랑하기'를 돕기로 했다. 자랑 세 가지를 모으자.", "place": "school", "day": 4, "needs": ["met_haesol"], "time": [14 * 60, 19 * 60],
 		"set": ["hw_haesol"],
 		"lines": [
 			{"speaker": "", "text": "교실 창가 책상 하나에 해솔이가 턱을 괴고 앉아 있다. 칠판에 '우리 마을 자랑하기 발표'라고 적혀 있다."},
@@ -111,7 +111,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "hw_lookout", "note": "해솔이 숙제 하나: 뒷산 전망대에서 보는 마을.", "place": "lookout", "day": 7, "needs": ["hw_haesol"], "time": [14 * 60, 19 * 60],
+		"id": "hw_lookout", "note": "해솔이 숙제 하나: 뒷산 전망대에서 보는 마을.", "place": "lookout", "day": 4, "needs": ["hw_haesol"], "time": [14 * 60, 19 * 60],
 		"set": ["hw_lookout"],
 		"lines": [
 			{"speaker": "", "text": "정자에 오르니 해솔이가 먼저 와서 숨을 몰아쉬고 있다."},
@@ -121,7 +121,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "hw_market", "note": "해솔이 숙제 둘: 수산시장 경매 종.", "place": "market", "day": 7, "needs": ["hw_haesol", "met_yongpal"], "time": [14 * 60, 17 * 60],
+		"id": "hw_market", "note": "해솔이 숙제 둘: 수산시장 경매 종.", "place": "market", "day": 4, "needs": ["hw_haesol", "met_yongpal"], "time": [14 * 60, 17 * 60],
 		"set": ["hw_market"],
 		"lines": [
 			{"speaker": "", "text": "해솔이가 경매 종 앞에 쪼그려 앉아 있다. 용팔 아저씨가 종을 닦다가 웃는다."},
@@ -133,7 +133,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "hw_store", "note": "해솔이 숙제 셋: 경자상회 외상장부.", "place": "store", "day": 7, "needs": ["hw_haesol", "met_kyungja"], "time": [14 * 60, 19 * 60],
+		"id": "hw_store", "note": "해솔이 숙제 셋: 경자상회 외상장부.", "place": "store", "day": 4, "needs": ["hw_haesol", "met_kyungja"], "time": [14 * 60, 19 * 60],
 		"set": ["hw_store"],
 		"lines": [
 			{"speaker": "", "text": "해솔이가 계산대에 매달려 경자 할머니 장부를 들여다보고 있다."},
@@ -145,7 +145,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "hw_fishing", "note": "해솔이가 방파제에서 첫 볼락을 잡았다. 내 첫 물고기도 볼락이었다.", "place": "breakwater", "day": 7,
+		"id": "hw_fishing", "note": "해솔이가 방파제에서 첫 볼락을 잡았다. 내 첫 물고기도 볼락이었다.", "place": "breakwater", "day": 4,
 		"needs": ["hw_lookout", "hw_market", "hw_store"], "time": [14 * 60, 19 * 60],
 		"set": ["hw_fished"],
 		"lines": [
@@ -162,7 +162,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "haesol_hw_done", "note": "해솔이가 마을 자랑 발표를 했다. 선생님이 참 잘했다고 했단다.", "place": "school", "day": 8, "needs": ["hw_fished"], "after": "hw_fishing", "time": [14 * 60, 19 * 60],
+		"id": "haesol_hw_done", "note": "해솔이가 마을 자랑 발표를 했다. 선생님이 참 잘했다고 했단다.", "place": "school", "day": 5, "needs": ["hw_fished"], "after": "hw_fishing", "time": [14 * 60, 19 * 60],
 		"set": ["haesol_hw_done"],
 		"lines": [
 			{"speaker": "", "text": "교실 뒤 게시판에 해솔이 숙제가 붙어 있다. 맨 위에 크게 '우리 마을 자랑 네 가지'라고 적혀 있다."},
@@ -175,7 +175,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "haesol_bokja_thanks", "note": "복자 할머니가 해솔이 숙제 고맙다며 생선튀김 비법을 알려 줬다.", "place": "diner", "day": 8, "needs": ["haesol_hw_done"],
+		"id": "haesol_bokja_thanks", "note": "복자 할머니가 해솔이 숙제 고맙다며 생선튀김 비법을 알려 줬다.", "place": "diner", "day": 5, "needs": ["haesol_hw_done"],
 		"set": ["recipe_fish_fry"],
 		"lines": [
 			{"speaker": "김복자", "face": "sad", "text": "니가 우리 해솔이 숙제 봐줬다매. 그 아가 저녁 내내 볼락 얘기만 하더라."},
@@ -199,7 +199,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "taesik_first", "note": "이장 정태식 아저씨를 만났다. 마을회관 게시판에 붙은 의뢰를 들어주면 된다.", "place": "store", "day": 9, "needs": ["first_guest_done"], "time": [9 * 60, 19 * 60],
+		"id": "taesik_first", "note": "이장 정태식 아저씨를 만났다. 마을회관 게시판에 붙은 의뢰를 들어주면 된다.", "place": "store", "day": 5, "needs": ["first_guest_done"], "time": [9 * 60, 19 * 60],
 		"set": ["hall_open", "met_taesik"],
 		"lines": [
 			{"speaker": "", "text": "경자상회 평상에 양복 조끼를 입은 아저씨가 서류 봉투를 끼고 앉아 있다."},
@@ -213,7 +213,7 @@ const EVENTS := [
 	},
 	# ── 갯벌, 앱 만들기 (11-19): 새로 할 거리는 마을 사람이 먼저 말을 꺼낸다 ──
 	{
-		"id": "bokja_flat", "note": "복자 사장님이 물 빠지면 아래 갯벌에서 바지락을 캐 보라고 했다.", "place": "diner", "day": 5, "needs": ["met_bokja"], "time": [9 * 60, 18 * 60],
+		"id": "bokja_flat", "note": "복자 사장님이 물 빠지면 아래 갯벌에서 바지락을 캐 보라고 했다.", "place": "diner", "day": 3, "needs": ["met_bokja"], "time": [9 * 60, 18 * 60],
 		"set": ["flat_open"],
 		"lines": [
 			{"speaker": "", "text": "밥집 앞 고무 대야에 바지락이 가득하다. 복자가 소금물을 붓고 있다."},
@@ -225,7 +225,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "junho_app_ask", "note": "준호가 가게를 접을까 고민 중이다. 조황 페이지를 만들어 주기로 했다.", "place": "tackle", "day": 6, "needs": ["met_junho", "first_guest_done"],
+		"id": "junho_app_ask", "note": "준호가 가게를 접을까 고민 중이다. 조황 페이지를 만들어 주기로 했다.", "place": "tackle", "day": 4, "needs": ["met_junho", "first_guest_done"],
 		"set": ["app_junho"],
 		"lines": [
 			{"speaker": "", "text": "낚시방 계산대에 준호가 턱을 괴고 앉아 있다. 오늘은 기어비 얘기를 안 한다."},
@@ -238,7 +238,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "kyungja_ledger_ask", "note": "경자 할머니 외상장부를 컴퓨터로 옮겨 드리기로 했다.", "place": "store", "day": 10, "needs": ["met_kyungja", "ev_kyungja_store"],
+		"id": "kyungja_ledger_ask", "note": "경자 할머니 외상장부를 컴퓨터로 옮겨 드리기로 했다.", "place": "store", "day": 7, "needs": ["met_kyungja", "ev_kyungja_store"],
 		"set": ["app_kyungja"],
 		"lines": [
 			{"speaker": "", "text": "경자상회 서랍이 다 열려 있다. 할머니가 돋보기를 쓰고 누런 장부를 넘긴다."},
@@ -249,7 +249,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "taesik_excel_ask", "note": "이장님 엑셀 파일을 정리하고 마을 게시판 앱을 만들어 드리기로 했다.", "place": "hall", "day": 12, "needs": ["met_taesik"],
+		"id": "taesik_excel_ask", "note": "이장님 엑셀 파일을 정리하고 마을 게시판 앱을 만들어 드리기로 했다.", "place": "hall", "day": 9, "needs": ["met_taesik"],
 		"set": ["app_taesik"],
 		"lines": [
 			{"speaker": "", "text": "회관 컴퓨터 앞에서 이장이 한숨을 쉰다. 화면에 칸이 다 어긋난 표가 떠 있다."},

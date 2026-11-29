@@ -223,7 +223,7 @@ func _build_dex() -> void:
 	for id in FishDB.FISH:
 		if GameState.dex.get(id, 0.0) > 0.0:
 			found += 1
-	var head := UiKit.text("북쪽 방파제  ·  발견 %d / %d  ·  잡은 고기를 누르면 자세히" % [found, FishDB.FISH.size()], "body", UiKit.NOTE_INK_SOFT)
+	var head := UiKit.text("물빛 바다  ·  발견 %d / %d  ·  잡은 고기를 누르면 자세히" % [found, FishDB.FISH.size()], "body", UiKit.NOTE_INK_SOFT)
 	head.add_theme_font_size_override("font_size", 16)
 	_list.add_child(head)
 	var grid := GridContainer.new()

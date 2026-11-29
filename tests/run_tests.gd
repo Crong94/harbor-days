@@ -36,6 +36,8 @@ func _init() -> void:
 	_test_fishing_depth()
 	_test_journal()
 	_test_fight_view()
+	_test_fight_moves()
+	_test_new_fish()
 	_test_guest_sd()
 	_test_dining()
 	_test_shop_decor()
@@ -152,6 +154,104 @@ func _new_logic(seed_value: int) -> FishingLogic:
 	return l
 
 
+## 요령: 장력이 높으면 손을 떼고, 동작마다 맞게 버틴다
+func _smart(x: FishingLogic) -> bool:
+	x.steer = -x.run_dir
+	x.steer_y = 1.0 if x.move == "dive" else 0.0
+	match x.move:
+		"run":
+			return false
+		"shake":
+			return fmod(x._t, 0.36) < 0.2
+		"side", "dive", "jump":
+			return true
+	return x.tension < 0.75
+
+
+## 힘겨루기 다섯 동작: 맞게 버티면 체력이 깎이고, 글 없이도 어종이 겹치게 섞인다
+func _test_fight_moves() -> void:
+	var S := FishingLogic.State
+	for mv in ["side", "run", "dive", "shake", "jump"]:
+		var drains := []
+		for good in [true, false]:
+			var l := _new_logic(200)
+			l.forgiving = false
+			l.force_first_fish = "gamseongdom"
+			_cast(l)
+			_run_until(l, [S.BITE], func(_x): return false, 20.0)
+			l.press()
+			l.moves_left = 0
+			l._start_move(mv, 1.0)
+			l._run_time = 9.0
+			l.tension = 0.4
+			var hp := l.fish_hp
+			var d := l.distance
+			for i in 40:
+				var h: bool = _smart(l) if good else mv == "run"
+				if not good:
+					l.steer = 0.0
+					l.steer_y = 0.0
+				l.update(1.0 / 60.0, h)
+				if l.state != S.REELING:
+					break
+			_eq(str(FightView.move_tip(mv)[1]).is_empty(), false, "%s 안내 글" % mv)
+			if good:
+				_eq(l.countering, true, "%s 맞게 버티기" % mv)
+			drains.append(hp - l.fish_hp)
+			if mv == "run" and good:
+				_eq(l.distance > d, true, "내달리면 멀어짐")
+				_eq(l.dist_rate > 0.0, true, "멀어지는 빠르기")
+		_eq(drains[0] > drains[1], true, "%s 잘 버티면 체력이 더 깎임" % mv)
+	# 한 동작은 두 가지가 넘는 버릇이 함께 쓴다
+	for mv in ["side", "run", "dive", "shake"]:
+		_eq(FishingLogic.HABIT_MOVES.values().filter(func(t): return t.has(mv)).size() >= 3, true, "%s는 여러 어종이 함께 씀" % mv)
+	for id in FishDB.FISH:
+		_eq(FishingLogic.HABIT_MOVES.has(FishDB.get_fish(id).habit), true, "%s 동작 표" % id)
+	# 작은 고기는 많아야 한 번, 큰 고기는 두 번 넘게
+	var b := FishingLogic.new()
+	b.forgiving = false
+	for i in 30:
+		b.fish_id = "mangsang"
+		b.fish_size = 15.0
+		_eq(b.move_budget() <= 1, true, "망상어 동작 수")
+		b.fish_id = "gamseongdom"
+		b.fish_size = 45.0
+		_eq(b.move_budget() >= 3, true, "감성돔 동작 수")
+	# 손을 떼도 장력이 한 번에 뚝 떨어지지 않는다
+	var t := _new_logic(201)
+	t.forgiving = false
+	_cast(t)
+	_run_until(t, [S.BITE], func(_x): return false, 20.0)
+	t.press()
+	t.tension = 0.7
+	t.update(0.25, false)
+	_eq(t.tension > 0.5, true, "0.25초 떼도 천천히 (%.2f)" % t.tension)
+
+
+## 지역, 수심, 금어기 (2026-11-25)
+func _test_new_fish() -> void:
+	_eq(FishDB.weight_of("doldom", {}), 0.0, "돌돔은 방파제에 없음")
+	_eq(FishDB.weight_of("doldom", {"spot": "rocks"}) > 0.0, true, "돌돔은 갯바위")
+	_eq(FishDB.weight_of("borimyeol", {"spot": "rocks"}), 0.0, "보리멸은 갯바위에 없음")
+	for id in ["dodari", "gwangeo", "borimyeol"]:
+		_eq(FishDB.weight_of(id, {"tana": 2}) > FishDB.weight_of(id, {"tana": 0}) * 5.0, true, "%s는 바닥" % id)
+	_eq(FishDB.weight_of("bengedom", {"tana": 0}) > FishDB.weight_of("bengedom", {"tana": 2}), true, "벵에돔은 상층")
+	_eq(FishDB.weight_of("bulgbari", {"spot": "rocks", "month": 1}) < FishDB.weight_of("bulgbari", {"spot": "rocks", "month": 8}) * 0.1, true, "붉바리는 겨울에 안 나옴")
+	_eq(FishDB.must_release("gamseongdom", 50.0, 5), true, "감성돔 5월 금어기")
+	_eq(FishDB.must_release("gamseongdom", 50.0, 6), false, "감성돔 6월")
+	_eq(FishDB.must_release("dodari", 30.0, 12), true, "도다리 12월 금어기")
+	_eq(FishDB.must_release("gwangeo", 35.0), true, "광어 35cm")
+	_eq(BaitDB.like_mult("shell", "doldom") > 1.0, true, "돌돔은 소라살")
+	# 철마다, 낚시터마다, 수심마다 무언가는 나온다
+	for spot in Spots.SPOTS:
+		for m in range(1, 13):
+			for tn in 3:
+				var tot := 0.0
+				for id in FishDB.FISH:
+					tot += FishDB.weight_of(id, {"spot": spot, "month": m, "tana": tn, "brightness": 1.0})
+				_eq(tot > 0.5, true, "%s %d월 수심 %d" % [spot, m, tn])
+
+
 func _cast(l: FishingLogic) -> void:
 	l.press()
 	_run_until(l, [], func(_x): return true, 0.5)
@@ -244,8 +344,7 @@ func _test_fishing() -> void:
 	var always := func(_x): return true
 	# 요령: 장력이 높으면 손을 떼고, 물고기가 옆으로 가면 반대로 끈다
 	var smart := func(x):
-		x.steer = -x.run_dir
-		return x.tension < 0.8
+		return _smart(x)
 
 	var l := _new_logic(3)
 	l.press()
@@ -652,7 +751,7 @@ func _test_brightness() -> void:
 ## 바다 한 접시에서 가져온 어종, 레시피 데이터
 func _test_catalog() -> void:
 	_eq(Catalog.species_ids().size(), 71, "어종 71종")
-	_eq(Catalog.recipe_ids().size(), 50, "레시피 50개")
+	_eq(Catalog.recipe_ids().size(), 54, "레시피 54개")
 	_eq(Catalog.species("bollak").get("name", ""), "볼락", "볼락 데이터")
 	_eq(Catalog.flavor("salty").get("name", ""), "짠맛", "짠맛 데이터")
 	_eq(Catalog.month_factor("bollak", 7) < Catalog.month_factor("bollak", 12), true, "볼락은 여름보다 겨울")
@@ -829,6 +928,28 @@ func _test_day_flow() -> void:
 	_eq(DayFlow.next_hint(7 * 60, false).contains("낮 낚시"), true, "아침 안내: 낮 낚시 한 번")
 	_eq(DayFlow.next_hint(13 * 60, false, true).contains("저녁 6시"), true, "낮 낚시를 했으면: 가게 여는 시각")
 	_eq(DayFlow.next_hint(13 * 60, false, true).contains("마을"), true, "낮 안내: 마을 일")
+	_eq(DayFlow.next_hint(7 * 60, false, false, 13 * 60).contains("13:00"), true, "물 좋은 때를 권함")
+	# 시간 보내기
+	var starts := {}
+	for d in range(1, 30):
+		var bs := Tide.best_start(d)
+		starts[bs] = true
+		_eq(bs >= 6 * 60 and bs + DayFlow.DAY_SESSION <= 17 * 60, true, "%d일 권하는 낚시 시각" % d)
+		_eq(Flat.open_times(d).is_empty(), false, "%d일 갯벌에 들어갈 때가 있음" % d)
+	_eq(starts.size() >= 5, true, "좋은 때가 날마다 다름")
+	print("권하는 낚시 시작: ", range(1, 15).map(func(d): return Bus.clock(Tide.best_start(d))))
+	var wgs = load("res://scripts/autoload/game_state.gd").new()
+	wgs.day = 3
+	_eq(WaitTime.options(wgs, 9 * 60), [], "첫 손님 전엔 없음")
+	wgs.flags = {"first_guest_done": true, "met_bokja": true, "ev_bokja_diner": true, "flat_open": true, "ev_bokja_flat": true}
+	wgs.day_fished = true
+	var wo := WaitTime.options(wgs, 9 * 60)
+	_eq(wo.any(func(o): return int(o.at) == 14 * 60 and str(o.text).contains("복자네")), true, "14시 밥집 이야기까지 쉬기")
+	_eq(wo.any(func(o): return str(o.text).contains("갯벌")), true, "갯벌 물 빠질 때까지 쉬기")
+	_eq(wo.all(func(o): return int(o.at) > 9 * 60 and int(o.at) < DayFlow.SHOP_OPEN), true, "지난 시각과 영업 시각은 없음")
+	wgs.opened_today = true
+	_eq(WaitTime.options(wgs, 9 * 60), [], "영업 뒤엔 없음")
+	wgs.free()
 	_eq(DayFlow.next_hint(21 * 60 + 30, true).contains("늦잠"), true, "밤 낚시 안내")
 
 
@@ -1232,12 +1353,12 @@ func _test_story() -> void:
 		_eq(Locations.LIST.has(place), true, "잡담 장소 %s" % place)
 		_eq(Story.small_talk(place, 3).is_empty(), false, "%s 잡담" % place)
 	_eq(Story.small_talk("없는곳", 1), [], "잡담 없는 곳")
-	# 해솔: 복자를 만난 뒤 엿새째 오후 밥집에서 처음 만나고, 분교가 열리고, 지도에 걷기 시작한다
+	# 해솔: 복자를 만난 뒤 사흘째 오후 밥집에서 처음 만나고, 분교가 열리고, 지도에 걷기 시작한다
 	var hf := {"met_bokja": true, "ev_bokja_diner": true}
 	_eq(Story.pending("diner", 6, 15 * 60, {}).get("id", ""), "bokja_diner", "복자를 먼저 만남")
-	_eq(Story.pending("diner", 5, 15 * 60, hf).get("id", ""), "bokja_flat", "닷새째엔 해솔 대신 복자가 갯벌 얘기")
+	_eq(Story.pending("diner", 3, 10 * 60, hf).get("id", ""), "bokja_flat", "사흘째 오전엔 해솔 대신 복자가 갯벌 얘기")
 	_eq(Story.pending("diner", 6, 10 * 60, hf).get("id", "") != "haesol_first", true, "오전엔 학교 가서 없음")
-	_eq(Story.pending("diner", 6, 15 * 60, hf).get("id", ""), "haesol_first", "엿새째 오후 밥집에서 해솔")
+	_eq(Story.pending("diner", 6, 15 * 60, hf).get("id", ""), "haesol_first", "사흘째부터 오후 밥집에서 해솔")
 	_eq(Locations.is_unlocked("school", hf), false, "만나기 전엔 분교 잠김")
 	_eq(Walkers.active(15 * 60, hf).any(func(w): return w.id == "haesol"), false, "만나기 전엔 지도에 없음")
 	var hgs = load("res://scripts/autoload/game_state.gd").new()
@@ -1255,7 +1376,7 @@ func _test_story() -> void:
 	hgs.flags["ev_kyungja_store"] = true
 	hgs.day = 7
 	_eq(Story.pending("lookout", 7, 15 * 60, hgs.flags).is_empty(), true, "숙제 받기 전엔 전망대 사건 없음")
-	_eq(Story.pending("school", 6, 15 * 60, hgs.flags).is_empty(), true, "엿새째엔 숙제 안 받음")
+	_eq(Story.pending("school", 3, 15 * 60, hgs.flags).is_empty(), true, "사흘째엔 숙제 안 받음")
 	_eq(Story.pending("school", 7, 10 * 60, hgs.flags).is_empty(), true, "오전엔 수업 중")
 	var hw: Dictionary = Story.pending("school", 7, 15 * 60, hgs.flags)
 	_eq(hw.get("id", ""), "haesol_hw_start", "이레째 오후 분교에서 숙제")
@@ -1361,9 +1482,10 @@ func _test_fishing_depth() -> void:
 	_eq(sb.exhausted, true, "쏨뱅이 지침")
 	sb.distance = FishingLogic.HOLE_AT - 0.01
 	sb.update(1.0 / 60.0, true)
-	_eq(sb.hole_dived and not sb.exhausted and sb.run_dir != 0, true, "쏨뱅이 발밑 처박기")
+	_eq(sb.hole_dived and not sb.exhausted and sb.move == "dive", true, "쏨뱅이 발밑 처박기")
 	var runs := sb.run_count
-	sb.run_dir = 0
+	sb._end_move()
+	sb.moves_left = 0
 	sb.update(1.0 / 60.0, true)
 	_eq(sb.run_count, runs, "처박기는 한 번만")
 	# 망상어: 거의 늘 같은 쪽으로 차고 나간다
@@ -1376,6 +1498,8 @@ func _test_fishing_depth() -> void:
 		_cast(m)
 		_run_until(m, [S.BITE], func(_x): return false, 20.0)
 		m.press()
+		m.moves_left = 9
+		m.fish_hp = 1.0
 		var prev := 0
 		var last_count := 0
 		for i in 1200:
@@ -2869,6 +2993,6 @@ func _test_places() -> void:
 	for id in FishDB.FISH:
 		gs.day += 1
 		Places.record(gs, {"id": id, "size": 30.0})
-	_eq(gs.specimens.size(), 8, "여덟 가지")
+	_eq(gs.specimens.size(), FishDB.FISH.size(), "모든 어종")
 	_eq(gs.flags.get("lab_8", false), true, "마지막 단계")
 	gs.free()
