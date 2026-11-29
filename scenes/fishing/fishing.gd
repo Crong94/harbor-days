@@ -327,6 +327,10 @@ func _ready() -> void:
 		card.offset_top = GameHeader.BOTTOM + 12.0
 		card.offset_bottom = card.offset_top # 높이는 내용만큼
 		add_child(card)
+		# 카드는 대사가 아니라 멈추지 않는다. _in_story는 처음에 true라서 예전엔 시작 대사가 끝날 때 풀었다.
+		# 대사 대신 카드를 띄우면 여기서 바로 풀어야 한다 (11-29: 안 풀어서 카드 뒤로 입력이 다 막혔다)
+		_in_story = false
+		_last_state = -1
 		if GameState.is_overfull():
 			_open_box(true) # 통발 고기로 넘쳤으면 먼저 놓아줄 고기를 고른다
 		return
