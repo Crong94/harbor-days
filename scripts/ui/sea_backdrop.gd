@@ -91,6 +91,7 @@ var _sun_node: Control # 해는 물결 셰이더가 안 먹게 자식 노드에 
 
 ## 물결: 배경 그림의 바다 부분(그림 세로 비율 x 위 ~ y 아래)을 셰이더로 일렁이게 한다. ZERO면 끈다
 var water_band := Vector2.ZERO
+var water_strength := 1.0 # 물결 세기 (날씨마다. Spots.wave_strength)
 const WATER_SHADER := "res://scripts/ui/sea_water.gdshader"
 
 
@@ -121,6 +122,7 @@ func _ready() -> void:
 		mat.shader = load(WATER_SHADER)
 		mat.set_shader_parameter("water_top", water_band.x)
 		mat.set_shader_parameter("water_bottom", water_band.y)
+		mat.set_shader_parameter("strength", water_strength)
 		material = mat
 
 

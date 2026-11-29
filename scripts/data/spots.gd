@@ -54,6 +54,29 @@ static func schedule(spot: String, base: Array) -> Array:
 	return out
 
 
+## 날씨 배경 (11-29 사용자: 지금 배경을 바탕으로 바위, 산, 건물은 그대로 두고 구름과 가시거리만 날씨에 맞게).
+## 그림 이름 끝에 _<날씨>가 붙은 그림(예: bg_fishing_morning_v_cloudy)이 있으면 그것으로 바꾼다. 맑음은 원래 그림.
+## 시각 하나씩 따로 본다: 아침 흐림 그림만 있으면 아침만 흐린 그림, 나머지는 원래 그림
+static func weather_schedule(sched: Array, weather: String) -> Array:
+	if weather.is_empty() or weather == "sunny":
+		return sched
+	var out := []
+	for e in sched:
+		var id := "%s_%s" % [e[1], weather]
+		out.append([e[0], id if ArtSlot.has_art(id) else e[1]])
+	return out
+
+
+## 너울 세기 (바다 물결 셰이더 strength). 바람 부는 날 가장 크게 친다
+static func wave_strength(weather: String) -> float:
+	return {"windy": 1.7, "rain": 1.3, "cloudy": 1.1}.get(weather, 1.0)
+
+
+## 해가 보이는 날씨인지 (흐림, 비는 구름에 가려 해를 그리지 않는다)
+static func sun_visible(weather: String) -> bool:
+	return not weather in ["cloudy", "rain"]
+
+
 ## 해가 떠오르는 자리와 수평선 자르기 [sun_low, sun_clip]. 그 낚시터 그림을 쓰지 않으면(schedule이 방파제 그림표) 방파제 값
 static func sun_of(spot: String, base: Array, sched: Array) -> Array:
 	var sp := get_spot(spot)

@@ -3209,6 +3209,13 @@ func _test_1126() -> void:
 	kl.tension = 0.1
 	_eq(FishCoach.coach_for(kl).key in FishCoach.PAUSE_KEYS, false, "느슨함 안내는 멈추지 않음")
 	_eq(Guides.LIST.has("school") and Guides.LIST.has("lab") and Guides.LIST.has("guesthouse"), true, "남은 장소 안내")
+	# 날씨 배경: 그림이 있는 시각만 바꾸고 맑음은 그대로
+	var ws := Spots.weather_schedule(SeaBackdrop.FISHING_SCHEDULE, "sunny")
+	_eq(ws, SeaBackdrop.FISHING_SCHEDULE, "맑음은 원래 그림")
+	var wr := Spots.weather_schedule([[0, "bg_fishing_night_v"]], "nope")
+	_eq(wr[0][1], "bg_fishing_night_v", "날씨 그림이 없으면 원래 그림")
+	_eq(Spots.sun_visible("rain") or Spots.sun_visible("cloudy"), false, "흐림과 비엔 해가 안 보임")
+	_eq(Spots.wave_strength("windy") > Spots.wave_strength("sunny"), true, "바람 부는 날 너울이 크다")
 	# 오늘의 바다 카드: 날씨, 물때, 잘 무는 고기, 주문, 통발
 	var sday := SeaDay.of(8)
 	var cd := SeaCard.data(sday, "breakwater", 0.5, {}, [], false)

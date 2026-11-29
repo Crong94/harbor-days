@@ -251,9 +251,14 @@ func _ready() -> void:
 	_bg.sun_art = "sun"
 	_bg.art_schedule = Spots.schedule(spot, SeaBackdrop.FISHING_SCHEDULE) # 밤, 새벽, 아침, 저녁 그림을 시각에 따라 이어 붙인다 (낚시터마다)
 	var sun := Spots.sun_of(spot, SeaBackdrop.FISHING_SCHEDULE, _bg.art_schedule)
+	# 날씨 그림 (구름, 가시거리). 바위와 산은 그대로인 같은 구도의 그림이라 시각 그림과 똑같이 이어 붙는다
+	_bg.art_schedule = Spots.weather_schedule(_bg.art_schedule, sea.weather)
+	if not Spots.sun_visible(sea.weather):
+		_bg.sun_art = ""
 	_bg.sun_low = sun[0]
 	_bg.sun_clip = sun[1]
 	_bg.water_band = Vector2(WATER_TOP_Y, WATER_BOTTOM_Y)
+	_bg.water_strength = Spots.wave_strength(sea.weather)
 	_bg.minutes = minutes
 	_world.add_child(_bg)
 
