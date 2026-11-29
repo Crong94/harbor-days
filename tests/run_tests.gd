@@ -3228,6 +3228,9 @@ func _test_1126() -> void:
 		sun_windy = sun_windy or (sd.weather == "sunny" and sd.windy)
 	_eq(rain_calm and rain_storm and sun_windy, true, "비와 바람이 따로 정해짐")
 	_eq(Spots.sky_art("rain", true), "rain", "비 오고 바람 센 날은 비 그림")
+	_eq(SeaDay.map_tint({"weather": "sunny"}), Color.WHITE, "맑은 날 지도는 그대로")
+	_eq(SeaDay.map_tint({"weather": "rain"}).v < SeaDay.map_tint({"weather": "cloudy"}).v, true, "비 오는 날 지도가 더 어둡다")
+	_eq(RainLayer.slant(15.0) > RainLayer.slant(2.0), true, "바람 셀수록 비가 비스듬")
 	_eq(Spots.sky_art("sunny", true), "windy", "맑고 바람 센 날은 바람 그림")
 	var wctx := {"weather": "rain", "month": 6, "spot": "breakwater"}
 	var nw_calm := FishDB.weight_of("nongeo", wctx)

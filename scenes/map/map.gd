@@ -92,6 +92,7 @@ func _ready() -> void:
 	_world.add_child(_walker_layer)
 	_rebuild_walkers()
 	_rebuild_pins()
+	_apply_weather()
 
 	# 헤더 아래 글자가 잘 읽히게 위쪽만 살짝 어둡게
 	add_child(UiKit.shade([[0.0, 0.45], [0.14, 0.0], [1.0, 0.0]]))
@@ -250,6 +251,19 @@ const WALKER_H := 0.055 # 주민 키 (지도 높이 비율)
 
 
 ## 지금 시각에 나와 있는 주민만 만든다 (걷기 그림이 있는 사람만)
+## 마을 지도에 그날 날씨를 입힌다 (11-29 사용자): 흐리면 잿빛, 비 오면 어둡게 하고 빗줄기가 내린다
+func _apply_weather() -> void:
+	var sea := SeaDay.of(GameState.day)
+	_map.modulate = SeaDay.map_tint(sea)
+	_garden_layer.modulate = _map.modulate
+	_walker_layer.modulate = _map.modulate.lerp(Color.WHITE, 0.5)
+	if sea.weather == "rain":
+		var rain := RainLayer.new()
+		rain.wind = float(sea.get("wind", 3))
+		rain.amount = 0.95
+		_view.add_child(rain)
+
+
 func _rebuild_walkers() -> void:
 	for c in _walker_layer.get_children():
 		c.queue_free()

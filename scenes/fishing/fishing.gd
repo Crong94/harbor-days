@@ -289,6 +289,11 @@ func _ready() -> void:
 	line_layer.name = "LineLayer"
 	_world.add_child(line_layer)
 
+	# 비 오는 날 떨어지는 빗줄기 (그림 위, 화면 글자 아래)
+	if sea.weather == "rain":
+		var rain := RainLayer.new()
+		rain.wind = float(sea.get("wind", 3))
+		add_child(rain)
 	_build_hud()
 	_hud_draw = Control.new()
 	_hud_draw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

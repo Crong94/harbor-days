@@ -61,6 +61,16 @@ static func wind(day: int) -> int:
 	return 3
 
 
+## 마을 지도에 씌우는 날씨 빛 (11-29 사용자: 지도와 날씨 연계). 흐리면 잿빛, 비 오면 더 어둡고 푸르게
+static func map_tint(info: Dictionary) -> Color:
+	match str(info.get("weather", "sunny")):
+		"cloudy":
+			return Color(0.86, 0.88, 0.93)
+		"rain":
+			return Color(0.70, 0.75, 0.86)
+	return Color.WHITE
+
+
 ## 바람 세기 이름
 static func wind_name(wd: int) -> String:
 	if wd >= STORM_AT:
