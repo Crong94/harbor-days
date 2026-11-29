@@ -87,6 +87,7 @@ var tank: Array = []
 const START_KRILL := 30
 var baits := {BaitDB.DEFAULT: START_KRILL}
 var equipped_bait := BaitDB.DEFAULT
+var float_tana := 1 # 채비 수심 (0 상층, 1 중층, 2 바닥)
 
 ## 오늘의 주문 (Orders.of(day)). 잡은 수와 받았는지
 var order_filled := 0
@@ -356,7 +357,7 @@ func sell_fish(entry: Dictionary, price := -1) -> int:
 	if i < 0:
 		return 0
 	inventory.remove_at(i)
-	var got := Market.price(entry.id, entry.size) if price < 0 else price
+	var got := Market.price(entry.id, entry.size, day) if price < 0 else price
 	earn(got)
 	return got
 
@@ -387,7 +388,7 @@ func pay_extra() -> int:
 ## 쿨러를 다음 단계로 산다. 문제가 없으면 빈 문자열
 func buy_cooler() -> String:
 	if cooler + 1 >= KitDB.COOLERS.size():
-		return "더 큰 쿨러는 아직 없어요."
+		return "더 큰 아이스박스는 아직 없어요."
 	var c := KitDB.cooler(cooler + 1)
 	var cprice := AppWork.shop_price(flags, int(c.price))
 	if money < cprice:

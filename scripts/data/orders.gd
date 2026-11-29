@@ -93,6 +93,7 @@ static func call_name(name: String) -> String:
 const POOL := [
 	["bolak", 2], ["bolak", 3], ["noraemi", 2],
 	["ssombaengi", 2], ["ureok", 1], ["hakgongchi", 2],
+	["dodari", 1], ["jeongaengi", 2], ["godeungeo", 2], ["borimyeol", 2],
 ]
 
 
@@ -115,7 +116,7 @@ static func of(day: int, flags = null) -> Dictionary:
 	var c: Dictionary = who[rng.randi() % who.size()]
 	# 철이 아닌 고기(여름 학공치)는 주문하지 않는다
 	var month := int(Calendar.date(day).month)
-	var pool := POOL.filter(func(q): return FishDB.season_mult(q[0], month) >= 0.3)
+	var pool := POOL.filter(func(q): return FishDB.season_mult(q[0], month) >= 0.3 and not FishDB.is_closed(q[0], month))
 	var p: Array = pool[rng.randi() % pool.size()]
 	var fish: String = p[0]
 	var f := FishDB.get_fish(fish)

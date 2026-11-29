@@ -10,9 +10,9 @@ extends RefCounted
 
 const COOLERS := [
 	{"name": "스티로폼 아이스박스", "desc": "식당 창고에 있던 것. 10마리 들어간다", "price": 0, "size": 10},
-	{"name": "아이스 쿨러", "desc": "15마리. 뚜껑이 꼭 닫힌다", "price": 50000, "size": 15},
+	{"name": "튼튼한 아이스박스", "desc": "15마리. 뚜껑이 꼭 닫힌다", "price": 50000, "size": 15},
 	{"name": "대형 아이스박스", "desc": "22마리. 얼음 가득", "price": 180000, "size": 22},
-	{"name": "활어 쿨러", "desc": "30마리. 물이 돌아서 고기가 산다", "price": 320000, "size": 30},
+	{"name": "활어 아이스박스", "desc": "30마리. 물이 돌아서 고기가 산다", "price": 320000, "size": 30},
 ]
 
 ## effect의 {0}에 단계 값. icon은 assets/art/kit/<id>.png (그림 요청 중, 없으면 빈 칸)

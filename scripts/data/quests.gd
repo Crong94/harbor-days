@@ -13,10 +13,10 @@ extends RefCounted
 
 ## 메인 〈마을에 인사하기〉에서 만날 사람: [met 플래그, 부르는 이름, 장소, 이 날부터, 어디서 만나는지]
 const GREET := [
-	["met_mansu", "방파제 노인", "breakwater", 2, "아침에 북쪽 방파제"],
+	["met_mansu", "방파제 노인", "breakwater", 2, "낮에 북쪽 방파제"],
 	["met_yongpal", "시장 경매사", "market", 2, "물빛 수산시장"],
 	["met_kyungja", "경자상회 할머니", "store", 3, "경자상회"],
-	["met_bokja", "밥집 사장님", "diner", 4, "복자네 밥집"],
+	["met_bokja", "밥집 사장님", "diner", 2, "복자네 밥집"],
 ]
 
 
@@ -146,6 +146,8 @@ static func sub_quests(gs: Object) -> Array:
 			out.append(_q("sub_app_" + id, "sub", ap.title, Friends.person(ap.who).get("call", ap.who), ap.why,
 				"오늘은 했어요. 내일 이어서" if today_done else "앱 만들어 주기 · %s" % Locations.get_loc(ap.place).name,
 				"%d/%d" % [AppWork.stage(gs, id), ap.stages.size()], "" if today_done else ap.place))
+	# 마을 사람 부탁 (Errands, 11-26): 말을 걸어 받은 것
+	out.append_array(Errands.quest_rows(gs))
 	# 세라와 연구 (Menu): 아직 모르는 요리 가운데 지금 재료가 있는 것 하나
 	if gs.flags.get("sera_joined", false):
 		for id in Menu.unknown(gs.flags):

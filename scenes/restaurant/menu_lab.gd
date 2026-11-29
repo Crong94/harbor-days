@@ -50,6 +50,7 @@ func _ready() -> void:
 	_say.add_theme_font_size_override("font_size", 18)
 	v.add_child(_say)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8

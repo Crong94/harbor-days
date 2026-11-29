@@ -53,6 +53,7 @@ func setup(id: String, speaker: String) -> void:
 	sheet.offset_bottom = -24
 	add_child(sheet)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8
 	sheet.add_child(scroll)
@@ -129,6 +130,45 @@ func para(t: String, color := UiKit.NOTE_INK_SOFT, px := 22) -> Label:
 	l.add_theme_font_size_override("font_size", px)
 	_body.add_child(l)
 	return l
+
+
+# ─── 11-26 UX 도움 (글 문단 대신 칩, 안내 상자, 진행 막대) ─────────
+
+## 정보 칩 줄: [[기호, 글, tone]...]
+func chips(items: Array) -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 6)
+	for it in items:
+		f.add_child(UiKit.info_chip(it[0], GameState.line(it[1]), it[2] if it.size() > 2 else "ink"))
+	_body.add_child(f)
+	return f
+
+
+## 상태 안내 상자 (끝남, 닫힘, 모자람 같은 것)
+func note(t: String, tone := "info", icon := "") -> void:
+	_body.add_child(UiKit.callout(GameState.line(t), tone, icon))
+
+
+## 진행 막대와 글 (예: 표본 3/8)
+func progress(cur: int, total: int, label: String) -> void:
+	var h := UiKit.hbox(10)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	var bar := Panel.new()
+	bar.custom_minimum_size = Vector2(0, 18)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.NOTE_DARK, 0.6), 9, Color.TRANSPARENT, 0, 0))
+	var fill := Panel.new()
+	fill.add_theme_stylebox_override("panel", UiKit.box(UiKit.SEA, 9, Color.TRANSPARENT, 0, 0))
+	bar.add_child(fill)
+	var k := clampf(float(cur) / maxf(1.0, float(total)), 0.0, 1.0)
+	bar.resized.connect(func(): fill.size = Vector2(maxf(18.0 if k > 0.0 else 0.0, bar.size.x * k), bar.size.y))
+	h.add_child(bar)
+	var l := UiKit.text(label, "number", UiKit.NOTE_INK)
+	l.add_theme_font_size_override("font_size", 20)
+	h.add_child(l)
+	_body.add_child(h)
 
 
 func big_button(t: String, kind: String, on_press: Callable, enabled := true) -> Button:

@@ -59,6 +59,7 @@ func _ready() -> void:
 	head.add_child(close_btn)
 	v.add_child(_make_tabs())
 	_scroll = ScrollContainer.new()
+	DragScroll.attach(_scroll)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_scroll)
@@ -223,7 +224,7 @@ func _build_dex() -> void:
 	for id in FishDB.FISH:
 		if GameState.dex.get(id, 0.0) > 0.0:
 			found += 1
-	var head := UiKit.text("북쪽 방파제  ·  발견 %d / %d  ·  잡은 고기를 누르면 자세히" % [found, FishDB.FISH.size()], "body", UiKit.NOTE_INK_SOFT)
+	var head := UiKit.text("물빛 바다  ·  발견 %d / %d  ·  잡은 고기를 누르면 자세히" % [found, FishDB.FISH.size()], "body", UiKit.NOTE_INK_SOFT)
 	head.add_theme_font_size_override("font_size", 16)
 	_list.add_child(head)
 	var grid := GridContainer.new()
@@ -286,7 +287,8 @@ func _rarity_text(id: String) -> Label:
 	return l
 
 
-## 도감 자세히: 설명과 낚는 요령 (사는 곳, 시간, 날씨, 미끼, 버릇)
+## 도감 자세히 (11-26 다시 짬. 사용자: 글만 많다). 글줄 표 대신
+## 머리(그림, 이름, 기록 칩) / 한 줄 설명 / 요령 타일 네 칸 / 제철 12달 띠 / 손맛(힘 막대, 입질, 버릇 안내 상자)
 func _build_dex_detail(id: String) -> void:
 	var f := FishDB.get_fish(id)
 	var back := UiKit.game_button("‹ 도감", UiKit.GRAY_DARK)
@@ -295,29 +297,112 @@ func _build_dex_detail(id: String) -> void:
 		_dex_pick = ""
 		_refresh())
 	_list.add_child(back)
-	var top := UiKit.hbox(UiKit.SPACE_MD)
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	var art := UiKit.icon_rect("fish_" + id, 110)
+	# 머리
+	var hero := PanelContainer.new()
+	hero.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.NOTE_DARK, 0.3), 20, Color.TRANSPARENT, 0, 16))
+	var hv := UiKit.vbox(6)
+	hero.add_child(hv)
+	var art := UiKit.icon_rect("fish_" + id, 120)
 	if art:
-		art.custom_minimum_size = Vector2(200, 110)
-		top.add_child(art)
-	var tv := UiKit.vbox(0)
-	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var nr := UiKit.hbox(8)
-	nr.alignment = BoxContainer.ALIGNMENT_CENTER
-	nr.add_child(UiKit.text(f.name, "h2", UiKit.NOTE_INK))
+		art.custom_minimum_size = Vector2(0, 120)
+		hv.add_child(art)
+	var nr := UiKit.hbox(10, BoxContainer.ALIGNMENT_CENTER)
+	nr.add_child(UiKit.text(f.name, "h1", UiKit.NOTE_INK))
 	nr.add_child(_rarity_text(id))
-	tv.add_child(nr)
+	hv.add_child(nr)
+	var chips := HFlowContainer.new()
+	chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 6)
 	var best: float = GameState.dex.get(id, 0.0)
-	tv.add_child(UiKit.text("최대 기록 %.1fcm  ·  %d~%dcm" % [best, int(f.min_cm), int(f.max_cm)], "body", UiKit.NOTE_INK_SOFT))
-	top.add_child(tv)
-	_list.add_child(top)
-	var desc := UiKit.paragraph(f.desc, "body", UiKit.NOTE_INK)
-	desc.add_theme_font_size_override("font_size", 19)
+	chips.add_child(UiKit.info_chip("★", "최대 %.1fcm" % best, "warn"))
+	chips.add_child(UiKit.info_chip("", "%d~%dcm" % [int(f.min_cm), int(f.max_cm)], "mute"))
+	if f.has("legal_cm"):
+		chips.add_child(UiKit.info_chip("!", "%dcm 이하 놓아주기" % int(f.legal_cm), "bad"))
+	var mid := lerpf(f.min_cm, f.max_cm, 0.5)
+	chips.add_child(UiKit.info_chip("", "시세 %s" % GameState.format_won(Market.price(id, mid, GameState.day)), "good"))
+	hv.add_child(chips)
+	_list.add_child(hero)
+	var desc := UiKit.paragraph(f.desc, "body", UiKit.NOTE_INK_SOFT, 0.0, HORIZONTAL_ALIGNMENT_CENTER)
+	desc.add_theme_font_size_override("font_size", 17)
 	_list.add_child(desc)
-	_list.add_child(UiKit.gap(4))
-	for row in DexInfo.facts(id):
-		_list.add_child(_fact_row(row[0], row[1]))
+	# 요령 타일
+	_list.add_child(UiKit.section("낚는 요령"))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", UiKit.SPACE_SM)
+	grid.add_theme_constant_override("v_separation", UiKit.SPACE_SM)
+	for t in DexInfo.tiles(id):
+		grid.add_child(_dex_tile(t[0], t[1], t[2]))
+	_list.add_child(grid)
+	# 제철 띠
+	_list.add_child(UiKit.section("제철", DexInfo.season_text(FishDB.season_months(id))))
+	_list.add_child(_month_strip(id))
+	# 손맛
+	_list.add_child(UiKit.section("손맛"))
+	var pw := UiKit.hbox(8)
+	pw.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var pl := UiKit.text("힘", "label", UiKit.NOTE_INK_SOFT)
+	pl.custom_minimum_size.x = 40
+	pw.add_child(pl)
+	var power := clampi(int(round(float(f.strength) * 5.0)), 1, 5)
+	for i in 5:
+		var seg := Panel.new()
+		seg.custom_minimum_size = Vector2(46, 16)
+		seg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		seg.add_theme_stylebox_override("panel", UiKit.box(UiKit.CORAL if i < power else Color(UiKit.NOTE_DARK, 0.6), 8, Color.TRANSPARENT, 0, 0))
+		pw.add_child(seg)
+	_list.add_child(pw)
+	var bite := FishDB.bite_text(id)
+	if not bite.is_empty():
+		_list.add_child(UiKit.callout("입질 · " + bite, "tip", "◎"))
+	var habit := FishDB.habit_text(id)
+	if not habit.is_empty():
+		_list.add_child(UiKit.callout("힘겨루기 · " + habit, "info", "↔"))
+
+
+## 요령 타일 한 칸: 기호, 작은 이름, 짧은 값
+func _dex_tile(icon: String, key: String, value: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.NOTE_DARK, 0.28), 16, Color.TRANSPARENT, 0, 12))
+	var h := UiKit.hbox(10)
+	p.add_child(h)
+	var ic := UiKit.text(icon, "label", UiKit.TEAL_BTN)
+	ic.add_theme_font_override("font", UiKit.font("bold"))
+	ic.add_theme_font_size_override("font_size", 24)
+	ic.custom_minimum_size.x = 30
+	h.add_child(ic)
+	var v := UiKit.vbox(-2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var k := UiKit.text(key, "caption", UiKit.NOTE_INK_SOFT)
+	k.add_theme_font_size_override("font_size", 14)
+	v.add_child(k)
+	var val := UiKit.paragraph(value, "title", UiKit.NOTE_INK)
+	val.add_theme_font_size_override("font_size", 19)
+	v.add_child(val)
+	return p
+
+
+## 1~12월 띠: 제철 달은 색칸, 지금 달은 테두리
+func _month_strip(id: String) -> HBoxContainer:
+	var months := FishDB.season_months(id)
+	var now := int(Calendar.date(GameState.day).month)
+	var h := UiKit.hbox(4)
+	for m in range(1, 13):
+		var cell := PanelContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.custom_minimum_size.y = 40
+		var on: bool = m in months
+		var st := UiKit.box(UiKit.SEA if on else Color(UiKit.NOTE_DARK, 0.35), 8, UiKit.CORAL_DEEP if m == now else Color.TRANSPARENT, 3 if m == now else 0, 0)
+		cell.add_theme_stylebox_override("panel", st)
+		var l := UiKit.text(str(m), "label", Color.WHITE if on else UiKit.NOTE_INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+		l.add_theme_font_size_override("font_size", 16)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cell.add_child(l)
+		h.add_child(cell)
+	return h
 
 
 func _fact_row(key: String, value: String) -> Control:
@@ -343,17 +428,51 @@ func _build_log() -> void:
 		return
 	var pages: Array = GameState.journal.duplicate()
 	pages.reverse()
+	# 11-26 다시 짬 (사용자: 일지가 글만 많다). 한 장: 날짜와 날씨 칩 / 잡은 고기 그림과 마리 수 / 남은 돈 칩 / 한 줄 일기
 	for pg in pages.slice(0, 30):
-		var v := UiKit.vbox(2)
+		var v := UiKit.vbox(8)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var head := UiKit.text("%s  ·  %s  ·  %s" % [Calendar.text(int(pg.day)), pg.weather, pg.tide], "title", UiKit.NOTE_INK)
-		head.add_theme_font_size_override("font_size", 21)
+		var head := UiKit.hbox(8)
+		head.alignment = BoxContainer.ALIGNMENT_CENTER
+		var ht := UiKit.text(Calendar.text(int(pg.day)), "title", UiKit.NOTE_INK)
+		ht.add_theme_font_size_override("font_size", 22)
+		head.add_child(ht)
+		head.add_child(UiKit.spacer())
+		head.add_child(UiKit.info_chip("", str(pg.weather), "mute"))
+		head.add_child(UiKit.info_chip("", str(pg.tide), "mute"))
 		v.add_child(head)
-		v.add_child(_log_line("잡은 고기", Journal.caught_text(pg.caught)))
-		v.add_child(_log_line("매출 / 지출", "%s / %s" % [GameState.format_won(int(pg.sales)), GameState.format_won(int(pg.spent))]))
-		var one := UiKit.paragraph(pg.line, "body", UiKit.NOTE_INK)
+		var caught: Dictionary = pg.caught
+		if caught.is_empty():
+			v.add_child(UiKit.text("잡은 고기 없음", "caption", UiKit.NOTE_INK_SOFT))
+		else:
+			var fishes := HFlowContainer.new()
+			fishes.add_theme_constant_override("h_separation", 10)
+			fishes.add_theme_constant_override("v_separation", 6)
+			for fid in FishDB.FISH:
+				if not caught.has(fid):
+					continue
+				var fh := UiKit.hbox(2)
+				var ic := UiKit.icon_rect("fish_" + fid, 30)
+				if ic:
+					ic.custom_minimum_size = Vector2(52, 30)
+					fh.add_child(ic)
+				var n := UiKit.text("×%d" % int(caught[fid]), "number", UiKit.NOTE_INK)
+				n.add_theme_font_size_override("font_size", 18)
+				fh.add_child(n)
+				fishes.add_child(fh)
+			v.add_child(fishes)
+		var net := int(pg.sales) - int(pg.spent)
+		var money := UiKit.hbox(6)
+		money.add_child(UiKit.info_chip("+", GameState.format_won(int(pg.sales)), "good"))
+		money.add_child(UiKit.info_chip("−", GameState.format_won(int(pg.spent)), "bad"))
+		money.add_child(UiKit.spacer())
+		var nl := UiKit.text(("남음 " if net >= 0 else "모자람 ") + GameState.format_won(absi(net)), "number", UiKit.TEAL_BTN if net >= 0 else UiKit.CORAL_DEEP)
+		nl.add_theme_font_size_override("font_size", 19)
+		money.add_child(nl)
+		v.add_child(money)
+		var one := UiKit.paragraph("\"%s\"" % pg.line, "body", UiKit.NOTE_INK)
 		one.add_theme_font_override("font", UiKit.font("serif_bold")) # 손으로 쓴 일기 느낌
-		one.add_theme_font_size_override("font_size", 19)
+		one.add_theme_font_size_override("font_size", 18)
 		v.add_child(one)
 		var row := UiKit.note_row()
 		(row.get_child(0) as HBoxContainer).add_child(v)

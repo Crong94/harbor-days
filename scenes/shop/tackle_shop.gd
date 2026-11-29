@@ -41,6 +41,7 @@ func _ready() -> void:
 	_refresh()
 	Sound.play_bgm("market")
 	UiKit.fade_in(self)
+	GuideCard.show_once.call_deferred(self, "tackle") # 처음 오면 한 번 안내 (11-26)
 
 
 ## 맨 위 공통 헤더 + 그 아래 가게 이름과 나가기
@@ -105,6 +106,7 @@ func _build_sheet() -> void:
 	sheet.add_child(v)
 	v.add_child(_make_tabs())
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
@@ -326,7 +328,7 @@ func _cooler_card() -> PanelContainer:
 	var cur := KitDB.cooler(GameState.cooler)
 	var has_next: bool = GameState.cooler + 1 < KitDB.COOLERS.size()
 	var nx: Dictionary = KitDB.cooler(GameState.cooler + 1) if has_next else {}
-	return _tool_card("kit/cooler", "쿨러 · %s" % cur.name, cur.desc, "아이스박스 %d칸" % GameState.icebox_size,
+	return _tool_card("kit/cooler", "아이스박스 · %s" % cur.name, cur.desc, "아이스박스 %d칸" % GameState.icebox_size,
 		("%s · %d칸" % [nx.name, nx.size]) if has_next else "", int(nx.price) if has_next else -1,
 		func():
 			var err := GameState.buy_cooler()

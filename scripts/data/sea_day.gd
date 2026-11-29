@@ -51,16 +51,19 @@ static func school(day: int) -> String:
 	if rng.randf() >= SCHOOL_CHANCE:
 		return ""
 	var month := int(Calendar.date(day).month)
-	var pool := FishDB.FISH.keys().filter(func(id): return FishDB.FISH[id].rarity != "legend" and not FishDB.is_bycatch(id) and FishDB.season_mult(id, month) >= 0.5)
+	var pool := FishDB.FISH.keys().filter(func(id): return FishDB.FISH[id].rarity != "legend" and not FishDB.is_bycatch(id) and FishDB.season_mult(id, month) >= 0.5 and Spots.fish_mult("breakwater", id) >= 0.5 and not FishDB.is_closed(id, month))
 	return pool[rng.randi() % pool.size()] if not pool.is_empty() else ""
 
 
 ## 이 날씨, 이 밝기에 잘 무는 어종 (가중치 큰 순서로 n개)
-static func best_fish(info: Dictionary, brightness: float, n := 2) -> Array:
+static func best_fish(info: Dictionary, brightness: float, n := 2, spot := "breakwater") -> Array:
+	var month := int(Calendar.date(int(info.get("day", 1))).month)
 	var scored: Array = []
 	for id in FishDB.FISH:
+		if FishDB.is_closed(id, month) or FishDB.FISH[id].rarity == "legend":
+			continue
 		var base: float = FishDB.FISH[id].weight
-		var w := FishDB.weight_of(id, {"brightness": brightness, "depth": 0.5, "weather": info.weather, "school": info.get("school", ""), "month": int(Calendar.date(int(info.get("day", 1))).month)}) / base
+		var w := FishDB.weight_of(id, {"brightness": brightness, "depth": 0.5, "spot": spot, "weather": info.weather, "school": info.get("school", ""), "month": month}) / base
 		scored.append([w, id])
 	scored.sort_custom(func(a, b): return a[0] > b[0])
 	var out: Array = []

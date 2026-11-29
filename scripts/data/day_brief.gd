@@ -15,6 +15,14 @@ extends RefCounted
 ## tone: "gold" 챙길 것, "good" 잘 됨, "bad" 나쁨, "info" 그냥 정보. target: 지도 장소 id (없으면 "")
 
 
+## 서랍 탭마다 들어가는 구역 (DayDrawer, 11-26)
+const TAB_SECTIONS := {
+	"todo": ["지금 할 일", "이번 주 도전"],
+	"story": ["메인 이야기", "마을 사람 이야기", "오늘 부탁"],
+	"sea": ["오늘의 바다", "아침 소식"],
+}
+
+
 static func build(gs: Object) -> Dictionary:
 	var day: int = gs.day
 	var m: int = gs.time_minutes
@@ -53,7 +61,7 @@ static func _todo(gs: Object, day: int, m: int) -> Array:
 	var rows: Array = []
 	var slot := DayFlow.fishing_slot(m)
 	if not slot.is_empty() and slot.id == "day" and not gs.day_fished:
-		rows.append({"text": "낮 낚시 한 번 (세 시간) · 방파제", "state": "~%s" % _hm(slot.end), "tone": "gold", "target": "breakwater"})
+		rows.append({"text": "낮 낚시 한 번 · %s쯤이 좋아요" % _hm(Tide.best_start(day)) if gs.flags.get("first_guest_done", false) and Tide.best_start(day) >= m else "낮 낚시 한 번 (세 시간) · 방파제", "state": "~%s" % _hm(slot.end), "tone": "gold", "target": "breakwater"})
 	elif m < DayFlow.FISHING_SLOTS[DayFlow.DAY][2]:
 		rows.append({"text": "낮 낚시 · 방파제", "state": "6:00~", "tone": "info", "target": "breakwater"})
 	var spoil: int = gs.spoiling_tonight().size()
