@@ -28,6 +28,9 @@ var _sheet: PanelContainer
 var _sheet_title: Label
 var _sheet_desc: Label
 var _sheet_time: PanelContainer
+var _sheet_thumb: HBoxContainer # 지도에서 잘라 낸 건물 썸네일 자리
+var _sheet_chips: HFlowContainer # 이동, 도착, 이야기, 부탁 칩
+var _sheet_note: VBoxContainer # 안내 상자 (낚시 시간, 물때, 문 닫음 같은 것)
 var _go_btn: Button
 var _toast: PanelContainer
 var _toast_label: Label
@@ -105,6 +108,7 @@ func _ready() -> void:
 	_layout_world.call_deferred()
 	Sound.play_bgm("town")
 	UiKit.fade_in(self)
+	_guide_later()
 	_autosave.call_deferred()
 	if not GameState.flags.get("map_drag_hint", false):
 		GameState.flags["map_drag_hint"] = true
@@ -115,6 +119,18 @@ func _ready() -> void:
 
 
 ## 지도에 올 때마다 진행을 저장한다. 화면 찍기용 장면(_shot) 안에 끼워 넣은 지도는 저장하지 않는다
+## 처음 지도 안내 (11-26): 이야기 대사가 없을 때 한 번만
+func _guide_later() -> void:
+	if not GameState.has_flag("first_guest_done"):
+		return
+	GuideCard.attach_help(self, "map")
+	if GameState.flags.get("guide_map", false):
+		return
+	await get_tree().create_timer(1.2).timeout
+	if is_inside_tree() and not (_dialogue and _dialogue.visible):
+		GuideCard.show_once(self, "map")
+
+
 func _autosave() -> void:
 	if get_tree().current_scene == self:
 		GameState.save_game()
@@ -257,7 +273,7 @@ func _update_walkers(delta: float) -> void:
 		var m: MapWalker = _walkers[id]
 		var w := Walkers.get_walker(id)
 		var p := Walkers.pose(w.path, _walk_t, i * 0.37)
-		var f := Walkers.frame(p.dir, _walk_t)
+		var f := Walkers.frame(p.dir, _walk_t, Walkers.step_fps(Walkers.SPEED * ms.x, h))
 		m.size = Vector2(h * 0.8, h)
 		m.position = (p.pos as Vector2) * ms - Vector2(m.size.x / 2.0, m.size.y)
 		if m.cell != f[0] or m.flip != f[1]:
@@ -272,6 +288,15 @@ func _on_walker_tapped(id: String) -> void:
 	if _moved or (_dialogue and _dialogue.visible):
 		return
 	var w := Walkers.get_walker(id)
+	# 부탁 (Errands): 전할 게 있으면 전하고, 새 부탁이 있으면 듣는다. 없으면 잡담 한마디
+	var who: String = Errands.WALKER_PEOPLE.get(id, "")
+	if not who.is_empty():
+		if not Errands.finishable_for(GameState, who).is_empty():
+			_finish_errand(who)
+			return
+		if not Errands.offer_for(GameState, who).is_empty():
+			_start_errand(who)
+			return
 	var n: int = _talk_i.get(id, 0)
 	_talk_i[id] = n + 1
 	var lines: Array = w.lines
@@ -399,32 +424,80 @@ func _build_sheet() -> void:
 	_sheet.offset_bottom = -16
 	_sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_sheet)
+	# 11-26 다시 짬 (사용자: 건물을 누르면 뜨는 창이 성의 없어 보인다).
+	# 손잡이 / [지도에서 잘라 낸 건물 썸네일] 이름, 한 줄 설명, 정보 칩(이동, 도착, 이야기) / 안내 상자 / 있는 사람 카드 / 할 일 목록 / 단추
 	var v := UiKit.vbox(UiKit.SPACE_MD)
 	_sheet.add_child(v)
-	var head := UiKit.hbox(UiKit.SPACE_MD)
-	_sheet_title = UiKit.text("", "h2", UiKit.INK)
-	head.add_child(_sheet_title)
-	head.add_child(UiKit.spacer())
-	_sheet_time = UiKit.chip("이동", "", "", false)
-	head.add_child(_sheet_time)
+	var handle := Panel.new()
+	handle.custom_minimum_size = Vector2(64, 6)
+	handle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	handle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	handle.add_theme_stylebox_override("panel", UiKit.box(UiKit.PAPER_LINE, 3, Color.TRANSPARENT, 0, 0))
+	v.add_child(handle)
+	var head := UiKit.hbox(UiKit.SPACE_LG)
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(head)
+	_sheet_thumb = UiKit.hbox(0)
+	head.add_child(_sheet_thumb)
+	var hv := UiKit.vbox(6)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(hv)
+	_sheet_title = UiKit.text("", "h2", UiKit.INK)
+	hv.add_child(_sheet_title)
 	_sheet_desc = UiKit.paragraph("", "body", UiKit.INK_SOFT)
-	v.add_child(_sheet_desc)
-	v.add_child(UiKit.gap(4))
+	_sheet_desc.add_theme_font_size_override("font_size", 18)
+	hv.add_child(_sheet_desc)
+	_sheet_chips = HFlowContainer.new()
+	_sheet_chips.add_theme_constant_override("h_separation", 6)
+	_sheet_chips.add_theme_constant_override("v_separation", 6)
+	_sheet_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hv.add_child(_sheet_chips)
+	_sheet_note = UiKit.vbox(UiKit.SPACE_SM)
+	v.add_child(_sheet_note)
 	_extras = UiKit.vbox(UiKit.SPACE_SM)
 	v.add_child(_extras)
 	var row := UiKit.hbox(UiKit.SPACE_MD)
 	var cancel := UiKit.action("닫기", "secondary")
-	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel.custom_minimum_size.x = 150
 	cancel.pressed.connect(_close_sheet)
 	row.add_child(cancel)
 	_go_btn = UiKit.action("가기")
 	_go_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_go_btn.size_flags_stretch_ratio = 1.6
 	_go_btn.pressed.connect(_travel)
 	row.add_child(_go_btn)
 	v.add_child(row)
 	_sheet.hide()
+
+
+## 시트 머리: 썸네일, 칩, 안내 상자. _select 끝에 부른다 (desc 둘째 줄부터는 안내 상자로 옮긴다)
+func _fill_sheet_head(id: String, here: bool, travel: int, arrive: int) -> void:
+	for c in _sheet_thumb.get_children():
+		c.queue_free()
+	_sheet_thumb.add_child(UiKit.map_thumb(Locations.get_loc(id).pos, 112))
+	for c in _sheet_chips.get_children():
+		c.queue_free()
+	if here:
+		_sheet_chips.add_child(UiKit.info_chip("●", "지금 여기", "good"))
+	else:
+		_sheet_chips.add_child(UiKit.info_chip("→", "%d분" % travel))
+		_sheet_chips.add_child(UiKit.info_chip("", "도착 %s" % Bus.clock(arrive), "mute"))
+	if not Story.pending(id, GameState.day, arrive, GameState.flags).is_empty():
+		_sheet_chips.add_child(UiKit.info_chip("!", "이야기", "warn"))
+	var who := Friends.who_at(id, arrive, GameState.flags)
+	if not who.is_empty() and not Errands.finishable_for(GameState, who).is_empty():
+		_sheet_chips.add_child(UiKit.info_chip("✓", "부탁 전하기", "good"))
+	elif not who.is_empty() and not Errands.offer_for(GameState, who).is_empty():
+		_sheet_chips.add_child(UiKit.info_chip("?", "부탁", "warn"))
+	for c in _sheet_note.get_children():
+		c.queue_free()
+	var parts := _sheet_desc.text.split("\n", false, 1)
+	if parts.size() > 1:
+		_sheet_desc.text = parts[0]
+		_sheet_note.add_child(UiKit.callout(parts[1].strip_edges(), "warn" if _go_btn.disabled else "info"))
+	elif _go_btn.disabled and not _go_btn.text.is_empty():
+		_sheet_note.add_child(UiKit.callout(_go_btn.text, "warn"))
+	_sheet_note.visible = _sheet_note.get_child_count() > 0
 
 
 func _select(id: String) -> void:
@@ -436,7 +509,6 @@ func _select(id: String) -> void:
 	_sheet_desc.text = GameState.line(loc.desc)
 	var here := id == GameState.current_location
 	var travel := 0 if here else Locations.travel_minutes(GameState.current_location, id)
-	UiKit.set_chip(_sheet_time, "지금 여기" if here else "%d분" % travel)
 	_action = "go"
 	_go_btn.text = "들어가기" if here else "가기"
 	var arrive := GameState.time_minutes + travel
@@ -506,6 +578,7 @@ func _select(id: String) -> void:
 				_go_btn.text = "집에 가서 자기"
 	_go_btn.disabled = _action.is_empty()
 	_fill_extras(id, arrive)
+	_fill_sheet_head(id, here, travel, arrive)
 	var was_open := _sheet.visible
 	_sheet.modulate.a = 1.0 if was_open else 0.0
 	_sheet.show()
@@ -638,6 +711,34 @@ func _ask_choice(ev: Dictionary, id: String) -> void:
 	UiKit.fade_in(layer, UiKit.MOTION_BASE)
 
 
+## 부탁 듣기 (Errands): 대사를 듣고 받는다. 수첩 이야기 목록에 들어간다
+func _start_errand(who: String) -> void:
+	var e := Errands.offer_for(GameState, who)
+	if e.is_empty():
+		return
+	Errands.take(GameState, e.id)
+	Sound.play_sfx("tap")
+	_play_story(Errands.ask_lines(e.id), func():
+		_show_toast("부탁을 받았어요 · %s" % Errands.need_text(e.id))
+		if _drawer:
+			_drawer.refresh_dot())
+
+
+## 부탁 전하기: 물건을 건네고 돈과 친밀도를 받는다
+func _finish_errand(who: String) -> void:
+	var id := Errands.finishable_for(GameState, who)
+	if id.is_empty():
+		return
+	var got := Errands.finish(GameState, id)
+	if got <= 0:
+		return
+	Sound.play_sfx("coin")
+	_refresh_hud()
+	_play_story(Errands.done_lines(id, got), func():
+		if _drawer:
+			_drawer.refresh_dot())
+
+
 ## 지도 위 대사창 (이야기 사건, 잡담). 끝나면 then을 부른다
 func _play_story(lines: Array, then: Callable) -> void:
 	if _dialogue == null:
@@ -699,23 +800,18 @@ func _fill_extras(id: String, arrive: int) -> void:
 		c.queue_free()
 	var who := Friends.who_at(id, arrive, GameState.flags)
 	if not who.is_empty():
-		var h := Friends.hearts(Friends.points(GameState, who))
-		var call: String = Friends.person(who).call
-		var gb := UiKit.action("%s 선물하기  %s" % [Friends.to(who), Friends.heart_text(h)] if Friends.can_give(GameState, who) else "%s  %s · 오늘은 선물했어요" % [call, Friends.heart_text(h)], "mint", true)
-		gb.disabled = not Friends.can_give(GameState, who) or Friends.giftables(GameState).is_empty()
-		gb.pressed.connect(_extra_go.bind(id, "gift", who))
-		_extras.add_child(gb)
+		_extras.add_child(_person_card(id, who))
 	var app := AppWork.available_at(GameState, id)
 	if not app.is_empty() and arrive + AppWork.WORK_MINUTES <= DayFlow.SLEEP_AT:
-		var ab := UiKit.action("앱 만들어 주기 〈%s〉 %d/%d" % [AppWork.app(app).title, AppWork.stage(GameState, app) + 1, AppWork.app(app).stages.size()], "sun", true)
+		var ab := UiKit.list_button("★", "앱 만들어 주기", "〈%s〉 %d/%d단계" % [AppWork.app(app).title, AppWork.stage(GameState, app) + 1, AppWork.app(app).stages.size()], UiKit.SUN)
 		ab.pressed.connect(_extra_go.bind(id, "app", app))
 		_extras.add_child(ab)
 	if id == "shop" and GameState.tank_level > 0:
-		var vb := UiKit.action("활어 수조  %d/%d" % [GameState.tank.size(), Tank.slots(GameState.tank_level)], "secondary", true)
+		var vb := UiKit.list_button("≋", "활어 수조", "%d/%d마리 살아 있어요" % [GameState.tank.size(), Tank.slots(GameState.tank_level)], UiKit.SKY)
 		vb.pressed.connect(_extra_go.bind(id, "tank", ""))
 		_extras.add_child(vb)
 	if id == "home" and GameState.debt > 0 and GameState.has_flag("first_guest_done"):
-		var eb := UiKit.action("대출 더 갚기 %s (남은 대출 %s)" % [GameState.format_won(mini(Loan.EXTRA, GameState.debt)), GameState.format_won(GameState.debt)], "mint", true)
+		var eb := UiKit.list_button("₩", "대출 더 갚기 %s" % GameState.format_won(mini(Loan.EXTRA, GameState.debt)), "남은 대출 %s" % GameState.format_won(GameState.debt), UiKit.SEA)
 		eb.disabled = Loan.extra_amount(GameState.money, GameState.debt) <= 0
 		eb.pressed.connect(func():
 			var n := GameState.pay_extra()
@@ -727,13 +823,48 @@ func _fill_extras(id: String, arrive: int) -> void:
 		_extras.add_child(eb)
 	if id == "shop" and arrive + Menu.LAB_MINUTES <= DayFlow.SHOP_OPEN and GameState.has_flag("sera_joined"):
 		var n := Menu.unknown(GameState.flags).filter(func(r): return Menu.can_research(GameState, r)).size()
-		var lb := UiKit.action("세라와 요리 연구" + (" · 지금 되는 요리 %d" % n if n > 0 else ""), "sun", true)
+		var lb := UiKit.list_button("+", "세라와 요리 연구", "지금 되는 요리 %d가지" % n if n > 0 else "새 요리를 같이 만들어 봐요", UiKit.CORAL)
 		lb.pressed.connect(_extra_go.bind(id, "lab", ""))
 		_extras.add_child(lb)
 	if (id == "home" or id == GameState.current_location) and WaitTime.allowed(GameState, arrive):
 		var wb := UiKit.action("시간 보내기", "mint", true)
 		wb.pressed.connect(_extra_go.bind(id, "wait", ""))
 		_extras.add_child(wb)
+
+
+## 그곳에 있는 사람 카드: 얼굴, 이름, 친밀도(하트 하나와 막대), 부탁, 선물 단추
+func _person_card(id: String, who: String) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.inset_box(UiKit.SPACE_MD, UiKit.RADIUS_MD))
+	var h := UiKit.hbox(UiKit.SPACE_MD)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(h)
+	h.add_child(UiKit.avatar(who, 64))
+	var tv := UiKit.vbox(2)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(tv)
+	tv.add_child(UiKit.text(Friends.person(who).call, "title", UiKit.INK))
+	var pts := Friends.points(GameState, who)
+	var hearts := Friends.hearts(pts)
+	tv.add_child(UiKit.heart_meter(hearts, float(pts % Friends.HEART) / Friends.HEART, Friends.MAX_HEARTS, 90.0))
+	var bv := UiKit.vbox(6)
+	bv.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(bv)
+	var ask := Errands.offer_for(GameState, who)
+	if not Errands.finishable_for(GameState, who).is_empty():
+		var fb := UiKit.game_button("부탁 전하기", UiKit.SUN.darkened(0.25), Vector2(150, 50), 19)
+		fb.pressed.connect(_extra_go.bind(id, "errand_done", who))
+		bv.add_child(fb)
+	elif not ask.is_empty():
+		var qb := UiKit.game_button("? 말 걸기", UiKit.SUN.darkened(0.25), Vector2(150, 50), 19)
+		qb.pressed.connect(_extra_go.bind(id, "errand", who))
+		bv.add_child(qb)
+	var can := Friends.can_give(GameState, who)
+	var gb := UiKit.game_button("선물하기" if can else "오늘 선물함", UiKit.TEAL_BTN if can else UiKit.GRAY_DARK, Vector2(150, 50), 19)
+	gb.disabled = not can or Friends.giftables(GameState).is_empty()
+	gb.pressed.connect(_extra_go.bind(id, "gift", who))
+	bv.add_child(gb)
+	return card
 
 
 func _extra_go(id: String, kind: String, data: String) -> void:
@@ -753,6 +884,10 @@ func _extra_go(id: String, kind: String, data: String) -> void:
 			_open_tank()
 		"wait":
 			_open_wait()
+		"errand":
+			_start_errand(data)
+		"errand_done":
+			_finish_errand(data)
 
 
 # ─── 시간 보내기 (11-25) ────────────────────────────
@@ -824,6 +959,7 @@ func _build_tank_sheet() -> void:
 	v.add_child(_tank_title)
 	v.add_child(UiKit.paragraph("수조 고기는 살아 있어서 상하지 않아요. 꺼내면 오늘 잡은 것처럼 싱싱해요", "caption", UiKit.INK_SOFT))
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 560)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8
@@ -897,6 +1033,7 @@ func _build_gift_sheet() -> void:
 	v.add_child(_gift_title)
 	v.add_child(UiKit.paragraph("하루에 한 번 줄 수 있어요. 좋아하는 걸 주면 더 친해져요", "caption", UiKit.INK_SOFT))
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 520)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)

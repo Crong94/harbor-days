@@ -72,6 +72,14 @@ const RUN_FREE_TENSION := 0.45 # run: 손을 떼 줄을 내줄 때 머무는 장
 const JUMP_TENSION := 0.12 # jump: 공중에서 느슨해진 장력
 const RELEASE_GRACE := 0.5 # 동작이 끝난 뒤 이만큼은 느슨함을 세지 않는다
 const JUMP_TIME := 0.7
+## 11-26 어종 습성 (사용자: 힘겨루기가 완전 랜덤. 고기마다 습성에 맞는 입질과 힘겨루기를):
+## - 입질: 고기는 찌가 내려앉을 때 정해지고(_start_waiting) 어종마다 예신(톡톡) 횟수, 본신 길이, 챌 때가 다르다 (FishDB bite)
+## - 힘겨루기 방향: 바위 고기(dive, hole)는 바위 쪽(rock_dir)으로, 머리를 흔드는 고기(shake, tap)는 좌우 번갈아,
+##   long은 가던 쪽으로 길게, side는 몸 눕힌 쪽으로. 쉬는 박자도 어종마다 고르게
+## - 예고: 차고 나가기 WARN_TIME초 전에 next_dir로 미리 알린다 (화면 코치 글자). 실력으로 대응할 수 있게
+const WARN_TIME := 0.55
+const ROCK_KEEP := 0.75 # 바위 고기가 바위 쪽으로 가는 확률
+const LONG_KEEP := 0.65 # 감성돔이 가던 쪽으로 다시 가는 확률
 
 ## 캐스팅 포인트 판정 (던진 거리와 포인트 거리 차이)
 const CAST_NICE := 0.05
@@ -130,6 +138,15 @@ var jump_t := 0.0
 var run_count := 0
 var hole_dived := false # hole: 발밑 처박기를 했는지
 var run_dir_last := 0 # side: 앞서 차고 나간 쪽
+var rock_dir := 1 # 바위가 있는 쪽 (걸릴 때마다 정한다. 바위 고기가 그쪽으로 파고든다)
+var next_dir := 0 # 다음에 차고 나갈 쪽 (쉬는 동안 미리 정해 둔다)
+var next_move := "" # 다음 동작 (쉬는 동안 미리 정해 둔다. 예고에 쓴다)
+## 첫 볼락 튜토리얼 힘겨루기 (11-26 사용자: 처음 볼락을 잡을 때 모든 힘겨루기를 튜토리얼로).
+## 첫 고기(force_first_fish)일 때 다섯 동작을 정해진 차례로 한 번씩 보여 준다.
+## 차례가 남은 동안은 지치지 않는다. 화면은 처음 보는 동작마다 멈추고 안내한다 (fishing.gd)
+const TUTOR_SCRIPT := ["side", "run", "dive", "shake", "jump"]
+var tutor_fight := false # 화면이 첫날 튜토리얼에서 켠다
+var tutor_script: Array = []
 var beat_ticks := 0 # 당김 박자가 한 바퀴 돌 때마다 하나씩 (화면에서 진동)
 
 ## 캐스팅 포인트
@@ -267,7 +284,7 @@ func update(dt: float, held: bool, mend := false) -> void:
 				nibble = sin(clampf(1.0 - _nibble_timer / NIBBLE_TIME, 0.0, 1.0) * PI)
 			else:
 				nibble = 0.0
-				if _timer > 0.8 and rng.randf() < NIBBLE_CHANCE * (MEND_NIBBLE if mending else 1.0) * dt:
+				if _timer > 0.8 and rng.randf() < NIBBLE_CHANCE * bite_profile().nibbles * (MEND_NIBBLE if mending else 1.0) * dt:
 					_nibble_timer = NIBBLE_TIME
 			if _timer <= 0.0:
 				nibble = 0.0
@@ -288,13 +305,17 @@ func update(dt: float, held: bool, mend := false) -> void:
 
 
 func bite_window() -> float:
-	return (BITE_WINDOW_FORGIVING if forgiving else BITE_WINDOW) + hook_bonus
+	var w := BITE_WINDOW_FORGIVING if forgiving else BITE_WINDOW
+	if not forgiving:
+		w *= bite_profile().window # 농어는 순식간에, 감성돔은 천천히 잠긴다
+	return w + hook_bonus
 
 
 ## PERFECT 구간 (BITE 진행도 0~1). 챔질 여유가 좋은 낚싯대와 튜토리얼은 넓다
 func perfect_zone() -> Vector2:
 	var widen := hook_bonus * 0.35 + (0.08 if forgiving else 0.0)
-	return Vector2(PERFECT_FROM - widen, PERFECT_TO + widen)
+	var shift: float = 0.0 if forgiving else float(bite_profile().zone) - 0.5 # 감성돔은 늦게, 농어·우럭은 일찍 채야 한다
+	return Vector2(clampf(PERFECT_FROM - widen + shift, 0.05, 0.9), clampf(PERFECT_TO + widen + shift, 0.15, 0.97))
 
 
 func _start_waiting() -> void:
@@ -309,6 +330,29 @@ func _start_waiting() -> void:
 	_timer = rng.randf_range(WAIT_MIN, WAIT_MAX) * slow * BaitDB.bait(bait).wait / maxf(bite_mult, 0.3)
 	if forgiving:
 		_timer = minf(_timer, FORGIVING_WAIT)
+	# 찌 밑으로 다가온 고기를 지금 정한다. 입질 모양이 어종마다 다르다
+	_pick_fish()
+
+
+func _pick_fish() -> void:
+	if catch_count == 0 and not force_first_fish.is_empty():
+		fish_id = force_first_fish
+		return
+	var boost := 1.0
+	if landed_grade == "nice":
+		boost *= 1.5
+	if is_hot():
+		boost *= 2.0
+	fish_id = FishDB.pick_ctx(rng, {
+		"brightness": brightness, "depth": cast_power, "bait": bait,
+		"weather": weather, "rare_boost": boost, "spot": spot, "month": month, "school": school, "tana": tana,
+	})
+
+
+## 찌 밑 고기의 입질 모양 (FishDB bite): nibbles 예신 배율, window 본신 길이 배율, zone 챌 때 가운데(0~1)
+func bite_profile() -> Dictionary:
+	var b: Dictionary = FishDB.get_fish(fish_id).get("bite", {})
+	return {"nibbles": float(b.get("nibbles", 1.0)), "window": float(b.get("window", 1.0)), "zone": float(b.get("zone", 0.5))}
 
 
 ## 포인트와의 거리 (던진 거리 차이 + 흘러간 정도)
@@ -338,18 +382,8 @@ func _hook() -> void:
 	else:
 		perfect_streak = 0
 	_size_bonus = {"nice": 0.6, "good": 0.25}.get(cast_grade, 0.0) + (0.2 if hook_grade == "perfect" else 0.0)
-	if catch_count == 0 and not force_first_fish.is_empty():
-		fish_id = force_first_fish
-	else:
-		var boost := 1.0
-		if cast_grade == "nice":
-			boost *= 1.5
-		if is_hot():
-			boost *= 2.0
-		fish_id = FishDB.pick_ctx(rng, {
-			"brightness": brightness, "depth": cast_power, "bait": bait,
-			"weather": weather, "rare_boost": boost, "spot": spot, "month": month, "school": school, "tana": tana,
-		})
+	if fish_id.is_empty() or (catch_count == 0 and not force_first_fish.is_empty()):
+		_pick_fish()
 	fish_size = FishDB.roll_size(rng, fish_id, _size_bonus + float(Spots.get_spot(spot).size_bonus))
 	tension = 0.3
 	distance = 1.0
@@ -375,8 +409,14 @@ func _hook() -> void:
 	_beat = 0.0
 	beat_ticks = 0
 	_rest_time = rng.randf_range(0.9, 1.7)
-	if habit() == "dive":
-		_rest_time = 0.15 # 우럭: 물자마자 바위로 파고든다
+	rock_dir = -1 if rng.randf() < 0.5 else 1
+	tutor_script = TUTOR_SCRIPT.duplicate() if tutor_fight and catch_count == 0 else []
+	if not tutor_script.is_empty():
+		moves_left = tutor_script.size()
+		_rest_time = maxf(_rest_time, 1.6)
+	_plan_next()
+	if habit() == "dive" and tutor_script.is_empty() and next_move == "dive":
+		_rest_time = WARN_TIME + 0.1 # 우럭: 물자마자 바위로 파고든다 (예고는 보여 준다)
 	_over_time = 0.0
 	_slack_time = 0.0
 	drag_slip = false
@@ -405,6 +445,54 @@ func break_progress() -> float:
 ## 걸린 물고기의 버릇 (FishDB habit). 없으면 빈 문자열
 func habit() -> String:
 	return FishDB.get_fish(fish_id).get("habit", "")
+
+
+## 다음에 차고 나갈 쪽을 버릇대로 고른다
+func _choose_dir() -> int:
+	var rand := -1 if rng.randf() < 0.5 else 1
+	match habit():
+		"dive", "hole":
+			return rock_dir if rng.randf() < ROCK_KEEP else -rock_dir
+		"shake", "tap":
+			return -run_dir_last if run_dir_last != 0 else rand # 머리를 좌우로 흔든다
+		"long":
+			return run_dir_last if run_dir_last != 0 and rng.randf() < LONG_KEEP else rand
+		"side":
+			return run_dir_last if run_dir_last != 0 and rng.randf() < SIDE_KEEP else rand # 망상어: 몸을 눕혀 늘 가던 쪽으로
+	return rand
+
+
+## 다음 동작을 미리 정한다 (튜토리얼이면 차례대로, 아니면 버릇대로). 옆으로 달리기면 쪽도 정한다
+func _plan_next() -> void:
+	next_move = ""
+	next_dir = 0
+	if moves_left <= 0:
+		return
+	next_move = tutor_script.pop_front() if not tutor_script.is_empty() else _pick_move()
+	if next_move == "side":
+		next_dir = _choose_dir()
+
+
+## 튜토리얼 힘겨루기 중인지 (남은 동작이 있거나 동작 중)
+func tutoring() -> bool:
+	return tutor_fight and catch_count == 0 and state == State.REELING and (moves_left > 0 or move != "")
+
+
+## 곧 할 동작 (예고). 아니면 빈 문자열
+func move_incoming() -> String:
+	if state != State.REELING or exhausted or move != "" or moves_left <= 0 or _rest_time > WARN_TIME:
+		return ""
+	return next_move
+
+
+## 곧 옆으로 차고 나갈 쪽 (예고). 아니면 0
+func incoming() -> int:
+	return next_dir if move_incoming() == "side" else 0
+
+
+## 곧 바늘털이를 하는지 (예고)
+func jump_incoming() -> bool:
+	return move_incoming() == "jump"
 
 
 ## 물고기의 힘 (어종 힘 + 크기). 0~1.2
@@ -488,9 +576,7 @@ func _start_move(m: String, easy: float) -> void:
 	_run_power = (0.5 + s * 0.6) * easy
 	match m:
 		"side":
-			run_dir = -1 if rng.randf() < 0.5 else 1
-			if hb == "side" and run_dir_last != 0 and rng.randf() < SIDE_KEEP:
-				run_dir = run_dir_last # 망상어: 몸을 눕혀 늘 가던 쪽으로 간다
+			run_dir = next_dir if next_dir != 0 else (-1 if rng.randf() < 0.5 else 1) # 쪽은 _choose_dir가 버릇대로 정해 둔다
 			run_dir_last = run_dir
 		"jump":
 			jumps += 1
@@ -559,15 +645,26 @@ func _update_reel(dt: float, held: bool) -> void:
 	if not exhausted:
 		if move == "":
 			_rest_time -= dt
-			if _rest_time <= 0.0 and moves_left > 0:
+			if next_move == "" and moves_left > 0:
+				_plan_next()
+			if _rest_time <= 0.0 and moves_left > 0 and next_move != "":
 				moves_left -= 1
-				_start_move(_pick_move(), easy)
+				_start_move(next_move, easy)
 		else:
 			_run_time -= dt
 			jump_t = maxf(0.0, jump_t - dt)
 			if _run_time <= 0.0:
 				_end_move()
-				_rest_time = rng.randf_range(0.9, 2.0) * (1.3 - s * 0.5) / easy * REST_MULT
+				# 쉬는 박자: 어종마다 고르게 (11-26 사용자: 완전 랜덤이 아니게)
+				_rest_time = rng.randf_range(1.2, 1.6) * (1.3 - s * 0.5) / easy * REST_MULT
+				if hb == "shake":
+					_rest_time *= 0.45 # 노래미: 짧게 자주 처박는다
+				elif hb == "tap":
+					_rest_time *= 0.55
+				elif hb == "long":
+					_rest_time *= 1.15 # 감성돔: 묵직하게 쉬었다가 길게
+				_rest_time = maxf(_rest_time, WARN_TIME + 0.15)
+				_plan_next()
 
 	var busy := surging()
 	countering = busy and _counter_ok(held)
@@ -643,6 +740,8 @@ func _update_reel(dt: float, held: bool) -> void:
 	# 끈질긴 고기(감성돔)는 쉽게 지치지 않는다: 체력 깎이는 속도를 stamina로 나눈다 (2026-11-12 사용자: 감성돔 너무 쉬움)
 	drain /= float(FishDB.get_fish(fish_id).get("stamina", 1.0))
 	fish_hp = clampf(fish_hp - drain * dt, 0.0, 1.0)
+	if tutoring():
+		fish_hp = maxf(fish_hp, 0.3) # 튜토리얼 차례가 남았으면 아직 지치지 않는다
 	if fish_hp <= 0.0 and not exhausted:
 		exhausted = true
 		_end_move()
@@ -660,6 +759,8 @@ func _update_reel(dt: float, held: bool) -> void:
 			k *= SIDE_REEL
 		distance -= REEL_SPEED * k * reel_mult * dt
 	distance = clampf(distance, 0.0, MAX_DISTANCE)
+	if tutoring():
+		distance = maxf(distance, land_at + 0.25) # 튜토리얼 동작이 남았으면 아직 다 끌려오지 않는다
 	dist_rate = lerpf(dist_rate, (distance - dist0) / maxf(dt, 0.0001), 1.0 - exp(-10.0 * dt))
 
 	_over_time = _over_time + dt if tension >= 1.0 else 0.0

@@ -38,6 +38,7 @@ func _ready() -> void:
 	_refresh()
 	Sound.play_bgm("market")
 	UiKit.fade_in(self)
+	GuideCard.show_once.call_deferred(self, "store") # 처음 오면 한 번 안내 (11-26)
 
 
 func _build_title() -> void:
@@ -106,6 +107,7 @@ func _build_sheet() -> void:
 		h.add_child(b)
 	v.add_child(track)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 8

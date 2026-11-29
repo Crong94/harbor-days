@@ -68,6 +68,11 @@ const TRAY := {
 }
 
 var logic := DiningLogic.new()
+## 잔동작 (IdleFidget, 11-26): 주인공, 세라, 서빙 알바, 앉은 손님이 몇 초에 한 번 각자 다른 동작을 한다
+var _fid_player := IdleFidget.new(11, ["breath", "look", "hop", "sway"], Vector2(4.5, 9.0))
+var _fid_sera := IdleFidget.new(22, ["look", "hop", "sway"], Vector2(5.0, 10.0))
+var _fid_helper := IdleFidget.new(33, ["look", "hop", "sway"], Vector2(5.0, 11.0))
+var _fid_guests := {} # 손님 index → IdleFidget
 var _guests := {} # guest index → GuestSD
 var _faces := {} # 손님 이름 → 그림 id
 var _staff := {} # 역할 → StaffDB 정보
@@ -463,6 +468,11 @@ func _process(delta: float) -> void:
 	_t += delta
 	_helper_bow = maxf(0.0, _helper_bow - delta)
 	_update_sera(delta)
+	_fid_player.update(delta)
+	_fid_sera.update(delta)
+	_fid_helper.update(delta)
+	for gi in _fid_guests:
+		_fid_guests[gi].update(delta)
 	if not special_cook.is_empty():
 		special_cook.t = minf(float(special_cook.t) + delta, float(special_cook.total))
 	_fast_btn.visible = _started and not _done
@@ -662,8 +672,11 @@ func _place_guests() -> void:
 			continue
 		var seat_i: int = g.seat
 		var at := _seat_screen(gi)
+		if not _fid_guests.has(gi):
+			_fid_guests[gi] = IdleFidget.new(100 + gi * 7, ["nod", "sway", "nod", "hop"], Vector2(5.0, 12.0))
+		var wiggle: Vector2 = _fid_guests[gi].offset(0.6) if g.state == DiningLogic.GuestState.SEATED else Vector2.ZERO
 		if sd.seated() and sd.seat_k > 0.0:
-			sd.position = at # 원점이 엉덩이 자리
+			sd.position = at + wiggle # 원점이 엉덩이 자리
 		else:
 			sd.position = at - Vector2(sd.size.x / 2.0, sd.size.y + SEAT_LIFT)
 		order.append([float(Shop4.SEAT_KEY[seat_i]), sd])
@@ -840,7 +853,11 @@ func _draw_cook(ci: Control) -> void:
 				if style_sheet != "" and _has_sheet(style_sheet) and not _sera_plating():
 					_draw_grid(ci, style_sheet, int(_t * 2.5) % 4, at, sera_body_h, false)
 					return
-				_draw_grid(ci, cook, _sera_cook_cell(), at, sera_body_h, false)
+				var cell := _sera_cook_cell()
+				if cell == 7: # 쉬는 중: 가끔 둘러보거나 콩 뛴다
+					_draw_grid(ci, cook, cell, at + _fid_sera.offset(), sera_body_h, _fid_sera.flipped())
+					return
+				_draw_grid(ci, cook, cell, at, sera_body_h, false)
 				return
 			var cell := (1 + int(_t * 4.0) % 2) if not logic.cooking.is_empty() else 0
 			_draw_cell(ci, cook, 4, cell, at, char_h * 1.022, false)
@@ -984,11 +1001,14 @@ func _draw_player_walk(ci: Control) -> void:
 	if not _has_sheet(sheet):
 		return
 	if not moving and _has_sheet(STAND_SHEET):
-		# 서기 시트: 0 빈손 대기, 1 빈 쟁반 들기, 2 숨쉬기 (0과 번갈아)
-		var sc := 1 if logic.holding >= 0 or logic.carrying_dirty else (2 if fmod(_t, 2.4) > 1.8 else 0)
-		_draw_cell(ci, STAND_SHEET, 3, sc, pp, player_h, false)
+		# 서기 시트: 0 빈손 대기, 1 빈 쟁반 들기, 2 숨쉬기. 빈손일 때만 몇 초에 한 번 잔동작 (예전엔 2.4초마다 숨쉬기만)
+		var busy := logic.holding >= 0 or logic.carrying_dirty
+		var sc := 1 if busy else (2 if _fid_player.breathing() else 0)
+		var fp := pp if busy else pp + _fid_player.offset()
+		var ff := not busy and _fid_player.flipped()
+		_draw_cell(ci, STAND_SHEET, 3, sc, fp, player_h, ff)
 		if logic.holding >= 0:
-			_dish_on_tray(ci, logic.holding, STAND_SHEET, 3, sc, pp, player_h, false)
+			_dish_on_tray(ci, logic.holding, STAND_SHEET, 3, sc, fp, player_h, false)
 		return
 	var cell := GuestSD.walk_cell(logic.player_dir, _t) if moving else STAND_CELL
 	var flip := cell >= 4 and logic.player_dir.x < 0.0
@@ -1011,7 +1031,10 @@ func _draw_helper(ci: Control) -> void:
 			_dish_on_tray(ci, logic.helper_dish, walk_sheet, 8, cell, at, char_h * SHEET_WALK_SCALE, flip)
 	elif react != "" and _has_sheet(react):
 		# 서 있을 때: 대기(쟁반 옆구리), 막 내려놓았으면 꾸벅 인사
-		_draw_cell(ci, react, 3, 2 if _helper_bow > 0.0 else 0, at, char_h * 1.022, false)
+		if _helper_bow > 0.0:
+			_draw_cell(ci, react, 3, 2, at, char_h * 1.022, false)
+		else:
+			_draw_cell(ci, react, 3, 0, at + _fid_helper.offset(), char_h * 1.022, _fid_helper.flipped())
 
 
 func _caption(ci: Control, font: Font, at: Vector2, t: String) -> void:

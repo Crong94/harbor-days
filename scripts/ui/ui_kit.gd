@@ -807,6 +807,262 @@ static func go_to(from: Node, scene_path: String, duration := 0.5) -> void:
 # ─── 전역 테마 ─────────────────────────────────────
 
 ## 게임 전체 기본 모양 (기본 글꼴, 스크롤바, 툴팁). GameState가 시작할 때 루트에 건다
+# ─── 11-26 UX 부품: 친밀도, 얼굴, 정보 칩, 안내 상자, 구역 머리, 빈 칸 ──────────
+
+## 친밀도 한 줄 (11-26 사용자: 하트 다섯 개가 줄지어 있는 건 별로).
+## 하트 하나 + 단계 숫자 + 다음 단계까지 막대. hearts: 지금 단계, frac: 다음 단계까지 0~1
+static func heart_meter(hearts: int, frac: float, max_h := 5, bar_w := 96.0, on_dark := false) -> HBoxContainer:
+	var h := hbox(6)
+	h.alignment = BoxContainer.ALIGNMENT_BEGIN
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ic := text("♥", "label", CORAL)
+	ic.add_theme_font_override("font", font("bold"))
+	ic.add_theme_font_size_override("font_size", 24)
+	h.add_child(ic)
+	var lv := text("%d" % hearts, "number", FOAM if on_dark else INK)
+	lv.add_theme_font_size_override("font_size", 24)
+	h.add_child(lv)
+	if hearts >= max_h:
+		h.add_child(text("최고", "label", CORAL_DEEP))
+		return h
+	var bar := Panel.new()
+	bar.custom_minimum_size = Vector2(bar_w, 12)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("panel", box(Color(FOAM, 0.2) if on_dark else Color(INK, 0.1), 6, Color.TRANSPARENT, 0, 0))
+	var fill := Panel.new()
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.add_theme_stylebox_override("panel", box(CORAL, 6, Color.TRANSPARENT, 0, 0))
+	bar.add_child(fill)
+	bar.resized.connect(func():
+		fill.position = Vector2.ZERO
+		fill.size = Vector2(maxf(12.0 if frac > 0.0 else 0.0, bar.size.x * clampf(frac, 0.0, 1.0)), bar.size.y))
+	h.add_child(bar)
+	var mx := text("/%d" % max_h, "caption", FOAM_SOFT if on_dark else INK_MUTED)
+	h.add_child(mx)
+	return h
+
+
+## 사람 얼굴 동그라미 (대화 일러스트 윗부분을 잘라 쓴다). 그림이 없으면 이름 첫 글자
+static func avatar(speaker: String, px := 64, face := "normal", ring := CORAL) -> Control:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(px, px)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var st := box(PAPER_DEEP, px / 2, Color.TRANSPARENT, 0, 0)
+	frame.add_theme_stylebox_override("panel", st)
+	var path := Portraits.path(speaker, face)
+	if path.is_empty():
+		var l := text(speaker.substr(0, 1), "h2", INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		frame.add_child(l)
+	else:
+		var tex: Texture2D = load(path)
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		var w := float(tex.get_width())
+		var side := w * 0.7
+		at.region = Rect2(w * 0.15, tex.get_height() * 0.02, side, side)
+		var tr := TextureRect.new()
+		tr.texture = at
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(tr)
+	# 테두리 고리는 잘리지 않게 겉에 따로 얹는다
+	var wrap := Control.new()
+	wrap.custom_minimum_size = Vector2(px, px)
+	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var r := Panel.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_theme_stylebox_override("panel", box(Color.TRANSPARENT, px / 2, OUTLINE, 3, 0))
+	wrap.add_child(r)
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var r2 := Panel.new()
+	r2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r2.add_theme_stylebox_override("panel", box(Color.TRANSPARENT, px / 2 - 3, ring, 2, 0))
+	wrap.add_child(r2)
+	r2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r2.offset_left = 3
+	r2.offset_top = 3
+	r2.offset_right = -3
+	r2.offset_bottom = -3
+	return wrap
+
+
+## 정보 칩 (기호 + 짧은 글). tone: ink 보통, good 민트, warn 햇살, bad 산호, mute 회색
+static func info_chip(icon: String, t: String, tone := "ink") -> PanelContainer:
+	var bg: Color = {"ink": PAPER_DEEP, "good": Color(SEA, 0.22), "warn": GOLD_SOFT, "bad": Color(CORAL, 0.2), "mute": Color(INK_MUTED, 0.18)}.get(tone, PAPER_DEEP)
+	var fg: Color = {"ink": INK, "good": Color("2d7f76"), "warn": GOLD_DARK, "bad": CORAL_DEEP, "mute": INK_SOFT}.get(tone, INK)
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := box(bg, RADIUS_PILL, Color(fg, 0.35), 2, 0)
+	s.content_margin_left = 12
+	s.content_margin_right = 14
+	s.content_margin_top = 5
+	s.content_margin_bottom = 6
+	p.add_theme_stylebox_override("panel", s)
+	var h := hbox(6)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	if not icon.is_empty():
+		var i := text(icon, "label", fg)
+		i.add_theme_font_override("font", font("bold"))
+		i.add_theme_font_size_override("font_size", 17)
+		h.add_child(i)
+	var l := text(t, "label", fg)
+	l.add_theme_font_size_override("font_size", 18)
+	h.add_child(l)
+	return p
+
+
+## 안내 상자 (왼쪽 굵은 색 띠 + 기호 + 한두 줄). 문단 대신 짧게 (11-26 UX 원칙)
+static func callout(t: String, tone := "info", icon := "") -> PanelContainer:
+	var col: Color = {"info": SEA, "warn": SUN, "bad": CORAL, "tip": SKY}.get(tone, SEA)
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := box(Color(col, 0.14), RADIUS_SM, Color.TRANSPARENT, 0, 0)
+	s.border_width_left = 6
+	s.border_color = col
+	s.content_margin_left = 16
+	s.content_margin_right = 14
+	s.content_margin_top = 10
+	s.content_margin_bottom = 11
+	p.add_theme_stylebox_override("panel", s)
+	var h := hbox(10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var ic := text(icon if not icon.is_empty() else {"info": "i", "warn": "!", "bad": "!", "tip": "✓"}.get(tone, "i"), "label", col.darkened(0.35))
+	ic.add_theme_font_override("font", font("bold"))
+	ic.add_theme_font_size_override("font_size", 20)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(ic)
+	var l := paragraph(t, "body", INK)
+	l.add_theme_font_size_override("font_size", 18)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	return p
+
+
+## 구역 머리 (작은 주아 글 + 옅은 줄). 긴 목록을 나눌 때
+static func section(t: String, right := "") -> HBoxContainer:
+	var h := hbox(10)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := text(t, "label", INK_SOFT)
+	l.add_theme_font_size_override("font_size", 19)
+	h.add_child(l)
+	var line := ColorRect.new()
+	line.color = PAPER_LINE
+	line.custom_minimum_size = Vector2(0, 2)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(line)
+	if not right.is_empty():
+		h.add_child(text(right, "caption", INK_MUTED))
+	return h
+
+
+## 지도 그림에서 그 장소 둘레를 잘라 낸 썸네일 (건물 그림 그대로). 둥근 모서리
+static func map_thumb(pos: Vector2, px := 104, zoom := 0.1) -> Control:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(px, px)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	frame.add_theme_stylebox_override("panel", box(PAPER_DEEP, RADIUS_MD, Color.TRANSPARENT, 0, 0))
+	if ArtSlot.has_art("map_village"):
+		var tex: Texture2D = load(ArtSlot.art_path("map_village"))
+		var sz := tex.get_size()
+		var side := sz.x * zoom
+		var c := pos * sz + Vector2(0, side * 0.3) # 핀은 지붕 위에 서 있어서 건물은 그 아래에 있다
+		var r := Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side))
+		r.position = r.position.clamp(Vector2.ZERO, sz - r.size)
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = r
+		var tr := TextureRect.new()
+		tr.texture = at
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(tr)
+	var wrap := Control.new()
+	wrap.custom_minimum_size = Vector2(px, px)
+	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var ring := Panel.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_theme_stylebox_override("panel", box(Color.TRANSPARENT, RADIUS_MD, OUTLINE, 3, 0))
+	wrap.add_child(ring)
+	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return wrap
+
+
+## 목록 한 줄 단추 (왼쪽 기호 동그라미 + 제목 + 작은 설명 + 오른쪽 ›). 글만 있는 큰 단추 대신
+static func list_button(icon: String, title: String, sub := "", tint := SEA) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 74 if not sub.is_empty() else 62)
+	var n := chunky(PAPER, RADIUS_MD, 0, 4)
+	n.border_color = Color(OUTLINE, 0.85)
+	var hv := n.duplicate()
+	hv.bg_color = PAPER_DEEP
+	var pr := n.duplicate()
+	pr.bg_color = PAPER_DEEP
+	pr.border_width_bottom = 2
+	var ds := n.duplicate()
+	ds.bg_color = Color(PAPER_DEEP, 0.6)
+	ds.border_color = Color(OUTLINE, 0.3)
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", hv)
+	b.add_theme_stylebox_override("pressed", pr)
+	b.add_theme_stylebox_override("disabled", ds)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var h := hbox(12)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 14
+	h.offset_right = -16
+	b.add_child(h)
+	var dot := PanelContainer.new()
+	dot.custom_minimum_size = Vector2(44, 44)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.add_theme_stylebox_override("panel", box(Color(tint, 0.25), 22, tint, 2, 0))
+	var il := text(icon, "label", tint.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER)
+	il.add_theme_font_override("font", font("bold"))
+	il.add_theme_font_size_override("font_size", 20)
+	il.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dot.add_child(il)
+	h.add_child(dot)
+	var tv := vbox(0)
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(tv)
+	var tl := text(title, "title", INK)
+	tl.add_theme_font_size_override("font_size", 22)
+	tv.add_child(tl)
+	if not sub.is_empty():
+		var sl := text(sub, "caption", INK_SOFT)
+		sl.add_theme_font_size_override("font_size", 16)
+		sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tv.add_child(sl)
+	var ar := text("›", "h2", INK_MUTED)
+	ar.add_theme_font_override("font", font("bold"))
+	h.add_child(ar)
+	_add_press_motion(b)
+	return b
+
+
 static func build_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font("regular")

@@ -10,24 +10,27 @@ func _ready() -> void:
 	else:
 		say(["어머 {shop} 사장님! 커피 한잔 하고 가.", "우리 덕배 씨는 지붕 위에 있어. 부르지 마 안 내려와.", "방 하나 더 치웠어. 창고가 자꾸 방이 되네."][GameState.day % 3], "smile")
 	_fill()
+	GuideCard.show_once.call_deferred(self, "guesthouse")
 
 
 func _fill() -> void:
 	clear_body()
 	heading("내일 조식 생선")
 	if not GameState.has_flag("inn_open"):
-		para("아직 부탁받은 일이 없어요")
+		note("아직 부탁받은 일이 없어요", "info")
 		return
 	if Places.done_today(GameState, "guesthouse"):
-		para("오늘 몫은 냈어요. 내일 저녁에 민박 손님이 한 명 더 와요", UiKit.CORAL_DEEP)
+		note("오늘 몫은 냈어요. 내일 저녁에 민박 손님이 한 명 더 와요", "tip", "✓")
 		return
 	var need := Places.inn_count(GameState.day)
 	var list := Places.inn_fish(GameState)
-	para("구울 생선 %d마리. 사례금을 받고 내일 저녁에 민박 손님이 한 명 더 와요" % need)
+	chips([["", "생선 %d마리" % need, "ink"], ["+", "사례금 %s" % GameState.format_won(Places.inn_pay(list)), "good"], ["★", "내일 손님 +1", "warn"]])
+	if not list.is_empty():
+		_body.add_child(UiKit.section("낼 생선 (싼 것부터)"))
 	for e in list:
 		_body.add_child(FishLine.make(e, GameState.day, "값 " + GameState.format_won(FishDB.value_of(e.id, e.size)), "", Control.new()))
 	if list.size() < need:
-		para("낼 생선이 %d마리 모자라요. 비싼 생선은 안 받아요" % (need - list.size()), UiKit.CORAL_DEEP)
+		note("생선이 %d마리 모자라요. 비싼 생선은 안 받아요" % (need - list.size()), "warn")
 	var ok := list.size() >= need and Places.is_open(GameState, "guesthouse", GameState.time_minutes)
 	big_button("%d마리 내기 · %s" % [need, GameState.format_won(Places.inn_pay(list))] if list.size() >= need else "생선이 모자라요", "primary", _deliver, ok)
 

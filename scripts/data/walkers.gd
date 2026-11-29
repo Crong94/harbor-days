@@ -33,6 +33,13 @@ const LIST := [
 ]
 
 
+## 걸음과 이동이 맞는 그림 넘기기 빠르기 (11-26: 예전엔 다리가 이동보다 세 배쯤 빨라 미끄러지듯 보였다).
+## 옆걸음 4칸이 두 걸음, 한 걸음 폭은 키의 STRIDE배. speed_px: 1초에 가는 화면 px, body_h: 키 px
+const STRIDE := 0.32
+static func step_fps(speed_px: float, body_h: float) -> float:
+	return clampf(4.0 * speed_px / maxf(2.0 * STRIDE * body_h, 1.0), 2.0, 8.0)
+
+
 ## 지금 시각에 나와 있는 주민들
 static func active(minutes: int, flags := {}) -> Array:
 	return LIST.filter(func(w): return minutes >= int(w.hours[0]) and minutes < int(w.hours[1]) 		and (w.get("needs", []) as Array).all(func(f): return flags.get(f, false)))
@@ -84,8 +91,9 @@ static func pose(path: Array, t: float, offset := 0.0) -> Dictionary:
 
 
 ## 방향과 시간 → 걷기 시트 칸 (0부터)과 좌우 뒤집기. 서 있으면 앞모습 첫 칸
-static func frame(dir: Vector2, t: float) -> Array:
-	var step := int(t * STEP_FPS)
+## fps: 걸음 그림 넘기는 빠르기. 0이면 STEP_FPS. 지도는 걷는 빠르기와 키로 맞춰 넣는다 (step_fps)
+static func frame(dir: Vector2, t: float, fps := 0.0) -> Array:
+	var step := int(t * (fps if fps > 0.0 else STEP_FPS))
 	if dir == Vector2.ZERO:
 		return [0, false]
 	if absf(dir.x) >= absf(dir.y):

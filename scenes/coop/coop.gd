@@ -30,6 +30,7 @@ func _ready() -> void:
 	_refresh()
 	Sound.play_bgm("market")
 	UiKit.fade_in(self)
+	GuideCard.show_once.call_deferred(self, "coop") # 처음 오면 한 번 안내 (11-26)
 
 
 ## 위쪽: 지도에서 닭장 자리를 잘라 꽉 채운다

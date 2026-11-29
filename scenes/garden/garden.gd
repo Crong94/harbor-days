@@ -36,6 +36,7 @@ func _ready() -> void:
 	_refresh()
 	Sound.play_bgm("market")
 	UiKit.fade_in(self)
+	GuideCard.show_once.call_deferred(self, "garden") # 처음 오면 한 번 안내 (11-26)
 
 
 ## 위쪽 텃밭 그림. 전용 그림이 없으면 지도에서 텃밭 자리를 잘라 보여 주고, 심은 작물 조각을 이랑마다 덮는다
@@ -142,6 +143,7 @@ func _build_sheet() -> void:
 	_hint = UiKit.paragraph("", "body", UiKit.INK_SOFT)
 	v.add_child(_hint)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
@@ -284,6 +286,7 @@ func _build_picker() -> void:
 	head.add_child(close)
 	v.add_child(head)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)

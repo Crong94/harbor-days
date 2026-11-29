@@ -15,6 +15,14 @@ extends RefCounted
 ## tone: "gold" 챙길 것, "good" 잘 됨, "bad" 나쁨, "info" 그냥 정보. target: 지도 장소 id (없으면 "")
 
 
+## 서랍 탭마다 들어가는 구역 (DayDrawer, 11-26)
+const TAB_SECTIONS := {
+	"todo": ["지금 할 일", "이번 주 도전"],
+	"story": ["메인 이야기", "마을 사람 이야기", "오늘 부탁"],
+	"sea": ["오늘의 바다", "아침 소식"],
+}
+
+
 static func build(gs: Object) -> Dictionary:
 	var day: int = gs.day
 	var m: int = gs.time_minutes
