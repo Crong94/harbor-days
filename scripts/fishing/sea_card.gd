@@ -31,7 +31,7 @@ static func data(sea: Dictionary, spot: String, brightness: float, order: Dictio
 	var chips: Array = [[str(sea.weather_icon), str(sea.weather_name), "ink"], ["◐", str(sea.tide), "good" if sea.tide_good else "ink"]]
 	if sea.tide_good:
 		chips.append(["↑", "물때 좋음", "good"])
-	chips.append(["≋", "바람 %dm/s" % int(sea.get("wind", 0)), "warn" if int(sea.get("wind", 0)) >= 8 else "ink"])
+	chips.append(["≋", "%s %dm/s" % [SeaDay.wind_name(int(sea.get("wind", 0))), int(sea.get("wind", 0))], "warn" if sea.get("windy", false) else "ink"])
 	var school := str(sea.get("school", ""))
 	if not school.is_empty():
 		chips.append(["≋", "%s 떼" % FishDB.get_fish(school).name, "warn"])
@@ -48,7 +48,7 @@ static func data(sea: Dictionary, spot: String, brightness: float, order: Dictio
 			var names := PackedStringArray(kept.map(func(e): return "%s %.0fcm" % [FishDB.get_fish(e.id).name, e.size]))
 			notes.append(["◇", "통발 · " + ", ".join(names)])
 	return {
-		"weather": str(sea.weather),
+		"weather": Spots.sky_art(str(sea.weather), bool(sea.get("windy", false))), # 카드 머리 띠 색: 맑고 바람 센 날은 바람색
 		"weather_icon": str(sea.weather_icon),
 		"weather_name": str(sea.weather_name),
 		"tide": str(sea.tide),
@@ -141,7 +141,7 @@ func _build(d: Dictionary) -> void:
 	var good: bool = d.get("tide_good", false)
 	tide.add_child(_pill("물때 좋음" if good else "오늘 물때", UiKit.SUN if good else Color(1, 1, 1, 0.88), UiKit.INK))
 	var wind: int = int(d.get("wind", 0))
-	tide.add_child(_pill("바람 %dm/s" % wind, Color("ffe3d6") if wind >= 8 else Color(1, 1, 1, 0.88), UiKit.INK))
+	tide.add_child(_pill("바람 %dm/s" % wind, Color("ffe3d6") if wind >= SeaDay.WINDY_AT else Color(1, 1, 1, 0.88), UiKit.INK))
 
 	# ── 몸통 ──
 	var body := MarginContainer.new()

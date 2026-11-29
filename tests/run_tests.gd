@@ -3216,10 +3216,23 @@ func _test_1126() -> void:
 	_eq(wr[0][1], "bg_fishing_night_v", "날씨 그림이 없으면 원래 그림")
 	_eq(Spots.sun_visible("rain") or Spots.sun_visible("cloudy"), false, "흐림과 비엔 해가 안 보임")
 	_eq(Spots.wave_strength(12.0) > Spots.wave_strength(2.0), true, "바람이 셀수록 물결이 크다")
-	for dd in range(2, 40):
+	# 하늘과 바람은 따로: 비인데 바람 약한 날도, 맑은데 강풍인 날도 있다
+	var rain_calm := false
+	var rain_storm := false
+	var sun_windy := false
+	for dd in range(2, 400):
 		var sd := SeaDay.of(dd)
-		var rg: Array = SeaDay.WIND_RANGE[sd.weather]
-		_eq(sd.wind >= rg[0] and sd.wind <= rg[1], true, "바람 세기는 날씨 범위 안 %d" % dd)
+		_eq(sd.weather in ["sunny", "cloudy", "rain"], true, "하늘은 셋 중 하나 %d" % dd) if dd < 30 else null
+		rain_calm = rain_calm or (sd.weather == "rain" and sd.wind <= 3)
+		rain_storm = rain_storm or (sd.weather == "rain" and sd.wind >= SeaDay.STORM_AT)
+		sun_windy = sun_windy or (sd.weather == "sunny" and sd.windy)
+	_eq(rain_calm and rain_storm and sun_windy, true, "비와 바람이 따로 정해짐")
+	_eq(Spots.sky_art("rain", true), "rain", "비 오고 바람 센 날은 비 그림")
+	_eq(Spots.sky_art("sunny", true), "windy", "맑고 바람 센 날은 바람 그림")
+	var wctx := {"weather": "rain", "month": 6, "spot": "breakwater"}
+	var nw_calm := FishDB.weight_of("nongeo", wctx)
+	wctx["windy"] = true
+	_eq(FishDB.weight_of("nongeo", wctx) > nw_calm, true, "비 오는 날도 바람 세면 농어 바람 습성이 붙음")
 	_eq(SeaDay.of(9).wind, SeaDay.of(9).wind, "같은 날은 같은 바람")
 	# 오늘의 바다 카드: 날씨, 물때, 잘 무는 고기, 주문, 통발
 	var sday := SeaDay.of(8)

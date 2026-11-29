@@ -80,6 +80,12 @@ static func water_mask(spot: String, sched: Array) -> String:
 	return id
 
 
+## 날씨 배경 그림 종류: 하늘 그림을 쓰고, 맑은데 바람이 센 날만 바람 그림(맑은 하늘에 흰 물결, 물보라).
+## 흐리거나 비 오는 날의 센 바람은 그 하늘 그림에 물결 셰이더 세기로 보여 준다
+static func sky_art(sky: String, windy: bool) -> String:
+	return "windy" if sky == "sunny" and windy else sky
+
+
 ## 해가 보이는 날씨인지 (흐림, 비는 구름에 가려 해를 그리지 않는다)
 static func sun_visible(weather: String) -> bool:
 	return not weather in ["cloudy", "rain"]

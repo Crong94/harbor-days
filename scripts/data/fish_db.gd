@@ -234,6 +234,8 @@ static func weight_of(id: String, ctx: Dictionary) -> float:
 		w *= BaitDB.like_mult(bait, id)
 	# 날씨
 	w *= f.weather.get(ctx.get("weather", ""), 1.0)
+	if ctx.get("windy", false):
+		w *= f.weather.get("windy", 1.0) # 하늘과 바람은 따로: 비 오고 바람도 센 날은 둘 다
 	# 철 (1~12월. 0이면 따지지 않는다)
 	w *= season_mult(id, int(ctx.get("month", 0)))
 	# 낚시터 (갯바위는 바위 고기와 감성돔이 잘 나온다. Spots)

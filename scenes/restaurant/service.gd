@@ -214,7 +214,7 @@ func _special_arrives() -> void:
 	var wanted: bool = special_fish.id == special.fish
 	var ask := SpecialGuest.ask(special.name, want_name, GameState.order_done, wanted)
 	# 알아맞히기 대접 (SpecialGuest): 손님이 힌트 세 가지를 흘린다
-	_want = SpecialGuest.want(GameState.day, special.name, special.fish, SeaDay.of(GameState.day).weather, SpecialGuest.styles_ok(GameState.flags, special.fish))
+	_want = SpecialGuest.want(GameState.day, special.name, special.fish, ("windy" if SeaDay.of(GameState.day).windy else SeaDay.of(GameState.day).weather), SpecialGuest.styles_ok(GameState.flags, special.fish))
 	var talk := [
 		{"speaker": "", "text": "문에 단 종이 딸랑 울렸다. %s다." % Orders.call_name(special.name)},
 		{"speaker": special.name, "text": ask},

@@ -232,6 +232,7 @@ func _ready() -> void:
 	sea = SeaDay.of(GameState.day)
 	order = {} if tutorial else GameState.today_order()
 	logic.weather = sea.weather
+	logic.windy = sea.get("windy", false)
 	logic.school = "" if tutorial else str(sea.school)
 	logic.month = int(Calendar.date(GameState.day).month)
 	logic.bite_mult = sea.bite
@@ -252,7 +253,7 @@ func _ready() -> void:
 	_bg.art_schedule = Spots.schedule(spot, SeaBackdrop.FISHING_SCHEDULE) # 밤, 새벽, 아침, 저녁 그림을 시각에 따라 이어 붙인다 (낚시터마다)
 	var sun := Spots.sun_of(spot, SeaBackdrop.FISHING_SCHEDULE, _bg.art_schedule)
 	# 날씨 그림 (구름, 가시거리). 바위와 산은 그대로인 같은 구도의 그림이라 시각 그림과 똑같이 이어 붙는다
-	_bg.art_schedule = Spots.weather_schedule(_bg.art_schedule, sea.weather)
+	_bg.art_schedule = Spots.weather_schedule(_bg.art_schedule, Spots.sky_art(sea.weather, sea.get("windy", false)))
 	if not Spots.sun_visible(sea.weather):
 		_bg.sun_art = ""
 	_bg.sun_low = sun[0]

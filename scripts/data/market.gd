@@ -34,8 +34,8 @@ static func daily(fish_id: String, day: int) -> float:
 	var m := 1.0 + n * DAILY_SWING
 	if SeaDay.school(day) == fish_id:
 		m *= SCHOOL_DROP
-	var w: String = SeaDay.of(day).weather
-	if w == "rain" or w == "windy":
+	var sd := SeaDay.of(day)
+	if sd.weather == "rain" or sd.get("windy", false):
 		m *= ROUGH_RISE
 	return clampf(m, 0.7, 1.3)
 

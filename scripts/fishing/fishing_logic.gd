@@ -174,6 +174,7 @@ var bait := "krill"
 var tana := 1 # 채비 수심: 0 상층, 1 중층, 2 바닥
 var spot := "breakwater" # 낚시터 (Spots). 나오는 고기와 크기가 달라진다
 var weather := "sunny"
+var windy := false # 바람 부는 날 (SeaDay windy). 하늘(weather)과 따로
 var school := "" # 오늘 떼로 들어온 어종 (SeaDay)
 var month := 0 # 게임 달 (1~12). 0이면 철을 따지지 않는다 (테스트)
 var bite_mult := 1.0 # 물때, 날씨에 따른 입질 속도 (클수록 빨리)
@@ -345,7 +346,7 @@ func _pick_fish() -> void:
 		boost *= 2.0
 	fish_id = FishDB.pick_ctx(rng, {
 		"brightness": brightness, "depth": cast_power, "bait": bait,
-		"weather": weather, "rare_boost": boost, "spot": spot, "month": month, "school": school, "tana": tana,
+		"weather": weather, "windy": windy, "rare_boost": boost, "spot": spot, "month": month, "school": school, "tana": tana,
 	})
 
 
