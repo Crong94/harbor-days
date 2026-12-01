@@ -32,6 +32,8 @@ const DECOR_KIND_NAMES := {"table": "바 (가게 한가운데 U자 바)", "chair
 	"stove": "화구", "hood": "후드", "tool": "조리대 도구", "shelf": "뒷벽 선반", "lamp": "천장 등", "sign": "간판", "light": "줄전구",
 	"bar": "바 위 소품", "wall": "벽 장식", "plant": "화분"}
 var rep_change := 0
+var stars := 0 # 오늘 목표 별 (ServiceGoals)
+var goal_bonus := 0 # 목표 셋 다 이룬 보너스
 
 var _header: GameHeader
 var _dialogue: DialogueBox
@@ -69,7 +71,8 @@ func _ready() -> void:
 		add_child(bg)
 	add_child(UiKit.shade([[0.0, 0.45], [0.12, 0.0], [0.86, 0.0], [1.0, 0.4]], Color("1a1410")))
 
-	GameState.staff.erase("kitchen") # 예전 저장의 주방 알바 자리 (요리는 이제 세라가 늘 맡는다)
+	if str(GameState.staff.get("kitchen", "")) == "sera":
+		GameState.staff.erase("kitchen") # 예전 저장의 주방 알바 자리 (세라는 이제 요리사. 주방 보조 자리는 은비)
 	GameState.time_minutes = maxi(GameState.time_minutes, DayFlow.SHOP_OPEN)
 	GameState.opened_today = true
 	GameState.current_location = "shop"
@@ -174,6 +177,16 @@ func _on_floor_finished(r: Dictionary) -> void:
 		GameState.spend(wage_paid)
 	GameState.earn(int(r.sales))
 	_pay_dish_cost(r.served.size())
+	# 알바는 일한 날이 쌓이면 솜씨가 오른다 (StaffDB.level)
+	for id in GameState.staff.values():
+		if StaffDB.LIST.has(id):
+			GameState.staff_days[id] = int(GameState.staff_days.get(id, 0)) + 1
+	# 오늘 목표 별 (ServiceGoals): 별마다 평판, 셋 다면 보너스
+	stars = int(r.get("stars", 0))
+	rep_change += stars * ServiceGoals.REP
+	if stars >= 3 and r.get("goals", []).size() >= 3:
+		goal_bonus = ServiceGoals.ALL_BONUS
+		GameState.earn(goal_bonus)
 	# 이번 주 도전 (WeekGoals)
 	WeekGoals.add(GameState, "hearts", int(r.get("hearts", 0)))
 	WeekGoals.best(GameState, "combo", int(r.get("best_combo", 0)))
@@ -403,13 +416,28 @@ func _show_ledger() -> void:
 		var note := "세라가 만든 %s" % ServicePlan.dish_name(_pick_dish)
 		_ledger_rows.add_child(_row(special.name, note, "+" + GameState.format_won(special_price), UiKit.SEA))
 		_ledger_rows.add_child(_row("%s 팁" % Orders.call_name(special.name), "", "+" + GameState.format_won(special_tip), UiKit.LEAF))
+	var goals: Array = result.get("goals", [])
+	if not goals.is_empty():
+		var marks := "".join(PackedStringArray(goals.map(func(g): return "★" if g.done else "☆")))
+		_ledger_rows.add_child(_row("오늘 목표", marks, ("+" + GameState.format_won(goal_bonus)) if goal_bonus > 0 else "", UiKit.GOLD_DARK))
+		# 목표 내용은 장부 폭 전체를 쓰는 아랫줄에 (설명 칸에 넣으면 좁아서 목표 이름이 쪼개졌다)
+		var got := goals.filter(func(g): return g.done).map(func(g): return g.text)
+		var miss := goals.filter(func(g): return not g.done).map(func(g): return g.text)
+		var parts := []
+		if not got.is_empty():
+			parts.append("이룬 목표: " + ", ".join(PackedStringArray(got)))
+		if not miss.is_empty():
+			parts.append("못 이룬 목표: " + ", ".join(PackedStringArray(miss)))
+		var gp := UiKit.paragraph(" · ".join(PackedStringArray(parts)), "caption", UiKit.INK_SOFT)
+		gp.add_theme_font_size_override("font_size", LEDGER_NOTE_PX)
+		_ledger_rows.add_child(gp)
 	var bc := int(result.get("best_combo", 0))
 	if bc >= 2:
 		_ledger_rows.add_child(_row("하트 잇기", "가장 길게 %d번 (팁에 포함)" % bc, "", UiKit.CORAL))
 	if int(result.get("missed", 0)) > 0:
 		_ledger_rows.add_child(_row("돌아간 손님", "%d명" % result.missed, "", UiKit.INK_MUTED))
 	if int(result.get("sold_out", 0)) > 0:
-		_ledger_rows.add_child(_row("재료가 떨어짐", "일찍 닫아서 못 받은 손님 %d명" % result.sold_out, "", UiKit.INK_MUTED))
+		_ledger_rows.add_child(_row("재료 소진", "일찍 닫아서 받지 못한 손님 %d명" % result.sold_out, "", UiKit.INK_MUTED))
 	if wage_paid > 0:
 		var names := []
 		for id in GameState.staff.values():
@@ -548,7 +576,8 @@ func _build_ledger() -> void:
 	_build_decor_panel()
 
 
-## 알바 관리 창: 알바마다 맡는 일, 일당, 뽑기·그만두게 하기. 한 번 뽑으면 다음 영업부터 매일 나온다
+## 알바 관리 창 (12-01 다시 짬): 위에 자리 수, 아래 알바 카드 목록(끌어서 넘김).
+## 카드: 얼굴, 이름과 역할, 지금 솜씨로 하는 일 한 줄, 일당과 다음 솜씨까지 남은 날, 뽑기/그만두게 하기(못 뽑으면 까닭)
 func _build_staff_panel() -> void:
 	_staff_panel = Control.new()
 	_staff_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -558,54 +587,101 @@ func _build_staff_panel() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_staff_panel.add_child(center)
 	var panel := UiKit.paper_panel(28)
-	panel.custom_minimum_size = Vector2(640, 0)
+	panel.custom_minimum_size = Vector2(660, 0)
 	center.add_child(panel)
 	var v := UiKit.vbox(UiKit.SPACE_MD)
 	panel.add_child(v)
 	v.add_child(UiKit.text("알바 관리", "h1", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(UiKit.text("한 번 뽑으면 그만두게 할 때까지 영업하는 날마다 나와요", "caption", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER))
-	_staff_list = UiKit.vbox(UiKit.SPACE_MD)
-	v.add_child(_staff_list)
+	_staff_slots = UiKit.text("", "label", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(_staff_slots)
+	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
+	scroll.custom_minimum_size = Vector2(0, 760)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	_staff_list = UiKit.vbox(UiKit.SPACE_SM)
+	_staff_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_staff_list)
 	var close := UiKit.action("닫기", "secondary")
 	close.pressed.connect(func(): _staff_panel.hide())
 	v.add_child(close)
 	_staff_panel.hide()
 
 
+var _staff_slots: Label
+
+
 func _open_staff() -> void:
 	for c in _staff_list.get_children():
 		c.queue_free()
+	var slots := StaffDB.slots(GameState.reputation)
+	var used := StaffDB.count(GameState.staff)
+	var nx := StaffDB.next_slot_rep(GameState.reputation)
+	_staff_slots.text = "알바 자리 %d/%d" % [used, slots] + (" · 평판 %d이 되면 자리가 하나 늘어요" % nx if nx > 0 else "")
 	for id in StaffDB.LIST:
-		var st: Dictionary = StaffDB.LIST[id]
-		var row := UiKit.hbox(UiKit.SPACE_MD)
-		var face := TextureRect.new()
-		face.custom_minimum_size = Vector2(96, 96)
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if ArtSlot.has_art(st.art):
-			face.texture = load(ArtSlot.art_path(st.art))
-		row.add_child(face)
-		var info := UiKit.vbox(2)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_child(UiKit.text("%s · %s · 일당 %s" % [st.name, StaffDB.ROLES[st.role], GameState.format_won(st.wage)], "label", UiKit.INK))
-		info.add_child(UiKit.paragraph(st.desc, "caption", UiKit.INK_SOFT))
-		row.add_child(info)
-		var hired := StaffDB.is_hired(GameState.staff, id)
-		var b := UiKit.action("그만두게 하기" if hired else "뽑기", "secondary" if hired else "primary", true)
+		_staff_list.add_child(_staff_card(id, slots, used))
+	if not _staff_panel.visible:
+		_staff_panel.show()
+		UiKit.fade_in(_staff_panel, 0.2)
+
+
+func _staff_card(id: String, slots: int, used: int) -> PanelContainer:
+	var st: Dictionary = StaffDB.LIST[id]
+	var hired := StaffDB.is_hired(GameState.staff, id)
+	var days := int(GameState.staff_days.get(id, 0))
+	var lv := StaffDB.level(days)
+	var lock := StaffDB.lock_reason(GameState, id)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.chunky(UiKit.GOLD_SOFT if hired else UiKit.PAPER_DEEP, 20, UiKit.SPACE_MD, 4))
+	var row := UiKit.hbox(UiKit.SPACE_MD)
+	card.add_child(row)
+	row.add_child(ArtSlot.make(st.portrait if ArtSlot.has_art(st.portrait) else st.art, st.name, Vector2(96, 96)))
+	var info := UiKit.vbox(2)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head := UiKit.hbox(UiKit.SPACE_SM)
+	head.add_child(UiKit.text(st.name, "title", UiKit.INK))
+	head.add_child(UiKit.badge(StaffDB.ROLES[st.role], UiKit.SEA, UiKit.INK))
+	info.add_child(head)
+	var stars_t := "★".repeat(lv) + "☆".repeat(3 - lv)
+	var eff := UiKit.text("%s  %s" % [stars_t, StaffDB.effect_text(id, lv)], "label", UiKit.INK)
+	eff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(eff)
+	var more := StaffDB.days_to_next(days)
+	var sub := "일당 %s" % GameState.format_won(int(st.wage))
+	if hired:
+		sub += " · " + ("%d일 더 일하면 솜씨가 올라요" % more if more > 0 else "솜씨를 모두 익혔어요")
+	var subl := UiKit.text(sub, "caption", UiKit.INK_SOFT)
+	subl.add_theme_font_size_override("font_size", LEDGER_NOTE_PX)
+	info.add_child(subl)
+	row.add_child(info)
+	var b: Button
+	if hired:
+		b = UiKit.action("그만두게\n하기", "secondary", true)
 		b.pressed.connect(_toggle_staff.bind(id))
-		row.add_child(b)
-		_staff_list.add_child(row)
-	_staff_panel.show()
-	UiKit.fade_in(_staff_panel, 0.2)
+	elif not lock.is_empty():
+		b = UiKit.action(lock, "secondary", true)
+		b.disabled = true
+	elif used >= slots:
+		b = UiKit.action("자리가\n찼어요", "secondary", true)
+		b.disabled = true
+	else:
+		b = UiKit.action("고용하기", "primary", true)
+		b.pressed.connect(_toggle_staff.bind(id))
+	b.custom_minimum_size = Vector2(150, 64)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(b)
+	return card
 
 
 func _toggle_staff(id: String) -> void:
 	if StaffDB.is_hired(GameState.staff, id):
 		StaffDB.fire(GameState.staff, id)
 	else:
-		StaffDB.hire(GameState.staff, id)
+		StaffDB.hire(GameState.staff, id, StaffDB.slots(GameState.reputation))
 	Sound.play_sfx("tap")
 	_open_staff()
+	if _floor:
+		_floor.prepare() # 뒤에 보이는 가게에도 바로 선다
 
 
 ## 가게 꾸미기 창: 종류마다 물건을 사고, 고른 물건으로 그 종류 자리를 한 번에 바꾼다 (ShopDecor)
@@ -760,7 +836,7 @@ func _fill_plan() -> void:
 	chips.add_child(UiKit.info_chip("", "손님 %d~%d명" % [fc.guests[0], fc.guests[1]]))
 	chips.add_child(UiKit.info_chip("", "생선 %d마리" % fc.fish, "good" if int(fc.fish) >= int(fc.guests[0]) else "bad"))
 	if GameState.inventory.any(func(e): return DayFlow.too_pricey(e.id, e.size)):
-		chips.add_child(UiKit.info_chip("", "회 손님 %d명쯤" % DayFlow.raw_guests(GameState.day), "warn"))
+		chips.add_child(UiKit.info_chip("", "회 손님 약 %d명" % DayFlow.raw_guests(GameState.day), "warn"))
 	_plan_body.add_child(chips)
 	if not str(fc.note).is_empty():
 		var nl := UiKit.paragraph(fc.note, "caption", UiKit.INK_SOFT, 0.0, HORIZONTAL_ALIGNMENT_CENTER)
@@ -768,7 +844,7 @@ func _fill_plan() -> void:
 		_plan_body.add_child(nl)
 	# 특별 손님 몫은 따로 빼 두었다. 문을 열면 그 손님이 먼저 온다
 	if not special.is_empty() and not special_fish.is_empty():
-		var sp := UiKit.callout("첫 손님 %s · %s %.0fcm 따로 빼 뒀어요" % [Orders.call_name(special.name), FishDB.get_fish(special_fish.id).name, special_fish.size], "warn", "★")
+		var sp := UiKit.callout("첫 손님 %s 몫으로 %s %.0fcm를 따로 두었어요" % [Orders.call_name(special.name), FishDB.get_fish(special_fish.id).name, special_fish.size], "warn", "★")
 		_plan_body.add_child(sp)
 	var regs := ServicePlan.regulars(GameState)
 	if not regs.is_empty():
@@ -808,7 +884,7 @@ func _fill_plan() -> void:
 	if not _plan_pick.is_empty() and seen.has(_plan_pick):
 		_fill_dish_picker(rows, plan)
 	scroll.custom_minimum_size = Vector2(0, clampf((seen.size() + (ServicePlan.dish_options(_plan_pick, GameState.flags).size() if not _plan_pick.is_empty() else 0)) * 118.0, 118.0, 560.0))
-	_plan_body.add_child(UiKit.callout("노릇할 때 빨리 갖다주면 팁. 비싼 생선은 오늘 잡은 걸 회로 내야 제값", "tip", "✓"))
+	_plan_body.add_child(UiKit.callout("노릇할 때 바로 내면 팁을 받아요. 비싼 생선은 오늘 잡은 것을 회로 내야 제값을 받아요", "tip", "✓"))
 	var go := UiKit.action("문 열기", "primary")
 	go.pressed.connect(func():
 		_plan_panel.hide()
@@ -841,7 +917,7 @@ func _plan_row(plan: Dictionary, fid: String) -> Control:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(UiKit.text("%s %d마리" % [FishDB.get_fish(fid).name, list.size()], "title", UiKit.INK))
-	var sub := "%s · %s" % [ServicePlan.dish_name(d), _dish_note(d, list)] if chosen else "? 칸을 눌러 요리를 골라요 · 그냥 두면 %s" % ServicePlan.dish_name(d)
+	var sub := "%s · %s" % [ServicePlan.dish_name(d), _dish_note(d, list)] if chosen else "눌러서 요리를 골라요 · 고르지 않으면 %s" % ServicePlan.dish_name(d)
 	var sl := UiKit.paragraph(sub, "caption", UiKit.INK_SOFT if chosen else UiKit.CORAL_DEEP)
 	sl.add_theme_font_size_override("font_size", 16)
 	v.add_child(sl)

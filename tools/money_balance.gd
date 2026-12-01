@@ -109,11 +109,10 @@ func _run(pname: String, slots: Array, staff: Dictionary, v: Dictionary) -> void
 		dd.setup(day, [], DayFlow.GUESTS)
 		tot["sched"] = int(tot.get("sched", 0)) + dd.schedule.size()
 		var d := DiningLogic.new()
-		d.helper_serve = true
-		d.helper_kitchen = true
 		d.setup(day, sub, DayFlow.GUESTS)
 		var t := 0.0
 		while not d.is_over() and t < 400.0:
+			d.autoplay(0.1, 0.35, false, 1.5) # 보통 사람 (12-01: 주문 받기가 들어와서 사람 손이 있어야 영업이 된다)
 			d.update(0.1)
 			t += 0.1
 		inv = rest + d.inventory

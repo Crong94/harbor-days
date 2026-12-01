@@ -3,7 +3,9 @@ extends Control
 ## 저녁 영업 판 (규칙은 DiningLogic). 2026-11-16 다시 짬.
 ## 사용자: "한 사람은 주방에서 계속 요리하고 다른 한 사람은 서빙만", "주인공은 낚시, 서빙. 요리는 다른 인물이 전담".
 ##   주방: 요리사 세라가 조리대 뒤에서 굽는다. 요리사 양옆 동그라미가 화구 두 개의 익은 정도다.
-##   홀: 완성 접시가 조리대 끝에 놓이면 눌러서 주인공이 갖다준다. 서빙 알바 여울이 있으면 여울도 맨 앞 접시부터 나른다.
+##   홀: 앉은 손님의 "주문" 말풍선을 눌러 주문을 받고(받는 순서가 굽는 순서), 완성 접시를 눌러 그 손님에게 갖다준다.
+##   알바(StaffDB)는 역할마다 알아서 돕는다: 서빙 여울, 안내 지우(문 앞), 주문 태민, 주방 보조 은비(세라 옆), 정리 봉희.
+##   2026-12-01 재미 개편: 빨리감기를 없애고 몰림, 주문 받기, 오늘 목표 별 셋, 하트 잇기 칩을 넣었다.
 ##   조이스틱 없이 누르기만 하고, 사람은 정해진 길로만 걷는다.
 ## 그림: 식당 4안 (2026-11-18, Shop4). 빈 바탕 shop4/bg_night 위에 주방 장비, 카운터, 스툴, 테이블, 소품을 낱장으로 얹는다. 손님 SD sd_guest/<id>_*.png
 ##   (앉은 그림 seat_back, seat_side, seat_front), 주인공 sd/walk·serve_walk, 알바 staff/*, 요리 dish/<recipe>.png, 생선 fish_<id>.png
@@ -34,7 +36,12 @@ const STAND_CELL := 1
 ## 앉은 시트 px → 배경 px (그림 세션 확인 그림의 K. 바른 자세 시트를 이 배율로 놓으면 의자 크기와 맞는다)
 const SEAT_K := 0.46
 ## 시트 칸 아래 빈 여백 (칸 높이 비율). 발끝이 자리에 닿게 이만큼 내려 그린다
-const FOOT := {"sd/walk": 0.146, "sd/stand": 0.146, "sd/serve_walk": 0.146, "staff/yeoul_sd_walk": 0.098, "staff/yeoul_sd_react": 0.012, "staff/sera_sd_react": 0.031}
+const FOOT := {"sd/walk": 0.146, "sd/stand": 0.146, "sd/serve_walk": 0.146, "staff/yeoul_sd_walk": 0.098, "staff/yeoul_sd_react": 0.012, "staff/sera_sd_react": 0.031,
+	# 새 알바 넷 (12-01 그림 세션, 시트에서 잰 발밑 빈 여백)
+	"staff/taemin_sd_walk": 0.097, "staff/taemin_sd_react": 0.013, "staff/taemin_sd_work": 0.033,
+	"staff/eunbi_sd_walk": 0.095, "staff/eunbi_sd_react": 0.013, "staff/eunbi_sd_work": 0.033,
+	"staff/bonghui_sd_walk": 0.097, "staff/bonghui_sd_react": 0.013, "staff/bonghui_sd_work": 0.035,
+	"staff/jiwoo_sd_walk": 0.097, "staff/jiwoo_sd_react": 0.013, "staff/jiwoo_sd_work": 0.033}
 const SEAT_LIFT := 30.0 # 앉은 그림이 없어 서 있는 그림으로 대신할 때 발을 자리보다 이만큼 위에
 const DISH := 44.0
 const NIGHT_DIM := Color(0.85, 0.85, 0.85)
@@ -71,7 +78,6 @@ var logic := DiningLogic.new()
 ## 잔동작 (IdleFidget, 11-26): 주인공, 세라, 서빙 알바, 앉은 손님이 몇 초에 한 번 각자 다른 동작을 한다
 var _fid_player := IdleFidget.new(11, ["breath", "look", "hop", "sway"], Vector2(4.5, 9.0))
 var _fid_sera := IdleFidget.new(22, ["look", "hop", "sway"], Vector2(5.0, 10.0))
-var _fid_helper := IdleFidget.new(33, ["look", "hop", "sway"], Vector2(5.0, 11.0))
 var _fid_guests := {} # 손님 index → IdleFidget
 var _guests := {} # guest index → GuestSD
 var _faces := {} # 손님 이름 → 그림 id
@@ -88,7 +94,7 @@ var _props: Array = [] # 4안 물건과 덮개 (Shop4Prop)
 var night := true # 저녁 영업. 밤 바탕과 밤 색
 var _draw_layer: Control # 사람, 화구, 접시, 말풍선 (손님 앞)
 var _decor := [] # [{pos, tex, kind}]
-var _taught_plate := false # 처음 노릇할 때 "지금 눌러요" 안내
+var _taught_order := false # 처음 주문 말풍선이 뜨면 "눌러서 주문 받기" 안내
 var _taught_take := false
 var _taught_clear := false
 var _seat_dish := {} # 자리 → 먹고 간 요리 그림 (빈 그릇 표시)
@@ -107,7 +113,6 @@ func _plate_tex(seat: int) -> Texture2D:
 	if not _plates.has(id):
 		_plates[id] = _load_art(id)
 	return _plates[id]
-var _helper_bow := 0.0 # 서빙 알바가 접시를 내려놓고 인사하는 시간
 ## 요리사 세라: 접시를 담으면 주방 바 쪽(SERA_PASS)으로 몇 걸음 가서 내놓고 돌아온다 (보이기만 하는 움직임, 규칙은 그대로).
 ## 노릇노릇이면 엄지 척, 타면 곤란한 얼굴 (반응 시트)
 const SERA_PASS := Vector2(445 / 982.0, 515 / 1602.0)
@@ -125,8 +130,7 @@ var _started := false # start 전(prepare)에는 시간이 흐르지 않는다
 
 ## 문 열기 전 (대사가 나오는 동안): 바, 의자, 요리사만 보인다
 func prepare() -> void:
-	logic.helper_serve = StaffDB.in_role(GameState.staff, "serve") != ""
-	logic.helper_kitchen = true
+	logic.apply_staff(StaffDB.crew(GameState.staff, GameState.staff_days))
 	logic.place_staff()
 	_staff.clear()
 	for role in GameState.staff:
@@ -136,8 +140,6 @@ func prepare() -> void:
 
 
 func start(day: int, inventory: Array) -> void:
-	logic.helper_serve = StaffDB.in_role(GameState.staff, "serve") != ""
-	logic.helper_kitchen = true # 요리는 세라가 늘 맡는다
 	logic.fry = GameState.flags.has("recipe_fish_fry")
 	logic.menu = Menu.menu_list(GameState.flags)
 	logic.seafood = GameState.seafood # 새 메뉴 재료는 GameState에서 바로 빠진다
@@ -157,6 +159,8 @@ func start(day: int, inventory: Array) -> void:
 	logic.pantry = GameState.produce # 요리 재료는 GameState에서 바로 빠진다
 	logic.reserve = Pantry.reserve_for(GameState)
 	KitchenDB.apply(logic, GameState.kitchen)
+	logic.apply_staff(StaffDB.crew(GameState.staff, GameState.staff_days)) # 장비 뒤에 (참을성, 굽는 시간에 곱한다)
+	logic.place_staff()
 	_load_decor()
 	_started = true
 	var names := {}
@@ -190,7 +194,6 @@ func _ready() -> void:
 	_draw_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_draw_layer.draw.connect(_draw_floor)
 	add_child(_draw_layer)
-	_build_fast_button()
 	hide()
 
 
@@ -343,22 +346,7 @@ func _draw_decor_items(ci: Control, front: bool) -> void:
 # ─── 누르기 ─────────────────────────────────────────
 
 func _gui_input_pos(p: Vector2) -> bool:
-	# 화구: 주인공이 굽는 판(helper_kitchen false)에서만 누른다
-	for b in (DiningLogic.STOVES if not logic.helper_kitchen else 0):
-		var br := _burner_rect(b)
-		if br.has_area() and br.grow(8.0).has_point(p):
-			var r := logic.plate(b)
-			match r:
-				"perfect", "good":
-					_taught_plate = true
-				"early":
-					_pop(br.get_center() + Vector2(0, -BUBBLE_ROW_H), "아직 덜 익었어요", UiKit.FOAM, false)
-				"full":
-					_pop(br.get_center() + Vector2(0, -BUBBLE_ROW_H), "내놓을 자리가 없어요", UiKit.PINK, false)
-				"away":
-					_pop(br.get_center() + Vector2(0, -BUBBLE_ROW_H), "주방에 아무도 없어요", UiKit.PINK, false)
-			return true
-	# 내놓는 자리 접시: 가장 가까운 것을 고른다 (다시 누르면 내려놓는다)
+	# 픽업대 접시: 가장 가까운 것을 고른다 (다시 누르면 내려놓는다)
 	var best := -1
 	for i in logic.pass_dishes.size():
 		var d := p.distance_to(_pass_pos(i))
@@ -366,10 +354,20 @@ func _gui_input_pos(p: Vector2) -> bool:
 			best = i
 	if best >= 0:
 		if not logic.select(best):
-			_pop(_pass_pos(best) + Vector2(0, -DISH), "벌써 나가는 접시예요", UiKit.FOAM, false)
+			_pop(_pass_pos(best) + Vector2(0, -DISH), "이미 나가는 접시예요", UiKit.FOAM, false)
 		return true
-	# 손님: 고른 접시가 있으면 갖다주고, 빈 그릇 자리면 치운다
 	var gi := _guest_at(p)
+	# 주문을 기다리는 손님: 접시를 들고 있어도 먼저 주문을 받으러 간다
+	if gi >= 0 and logic.wants_order(gi):
+		match logic.order_at(gi):
+			"ok":
+				_taught_order = true
+			"going":
+				_pop(_bubble_pos(gi) + Vector2(0, -30), "주문을 받으러 가는 중이에요", UiKit.FOAM, false)
+			"full":
+				_pop(_bubble_pos(gi) + Vector2(0, -30), "지금 맡은 일이 많아요", UiKit.PINK, false)
+		return true
+	# 고른 접시가 있으면 갖다준다
 	if gi >= 0 and logic.selected >= 0:
 		match logic.deliver_to(gi):
 			"ok":
@@ -377,17 +375,17 @@ func _gui_input_pos(p: Vector2) -> bool:
 			"wrong":
 				_pop(_bubble_pos(gi) + Vector2(0, -30), "다른 요리를 시켰어요", UiKit.PINK, false)
 			"full":
-				_pop(_bubble_pos(gi) + Vector2(0, -30), "할 일이 꽉 찼어요", UiKit.PINK, false)
+				_pop(_bubble_pos(gi) + Vector2(0, -30), "지금 맡은 일이 많아요", UiKit.PINK, false)
 		return true
 	var seat := _dirty_at(p)
 	if seat >= 0:
 		if logic.clear_seat(seat):
 			_taught_clear = true
 		elif not logic._seat_reserved(seat):
-			_pop(_seat_bubble(seat) + Vector2(0, -30), "할 일이 꽉 찼어요", UiKit.PINK, false)
+			_pop(_seat_bubble(seat) + Vector2(0, -30), "지금 맡은 일이 많아요", UiKit.PINK, false)
 		return true
 	if gi >= 0:
-		_pop(_bubble_pos(gi) + Vector2(0, -30), "먼저 완성 접시를 골라요", UiKit.FOAM, false)
+		_pop(_bubble_pos(gi) + Vector2(0, -30), "픽업대 접시를 먼저 골라요", UiKit.FOAM, false)
 		return true
 	return false
 
@@ -429,66 +427,37 @@ func _pass_pos(i: int) -> Vector2:
 	return to_screen(DiningLogic.PASS_SPOTS[i])
 
 
-# ─── 빨리감기 (11-24 사용자: 저절로, 끄는 단추) ─────────
-
-const FAST_WAIT := 0.5 # 할 일이 없은 지 이만큼 지나면 빨라진다 (깜빡거리지 않게)
-const CALM := 2.0 # 손님이 화나서 가면 이만큼은 보통 속도
-var fast_now := false
-var _idle_t := 0.0
-var _calm := 0.0
-var _fast_btn: Button
-
-
-func _build_fast_button() -> void:
-	_fast_btn = UiKit.game_button("", UiKit.TEAL_BTN, Vector2(172, 46), 18)
-	_fast_btn.focus_mode = Control.FOCUS_NONE
-	_fast_btn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_fast_btn.offset_left = 12
-	_fast_btn.offset_right = 184
-	_fast_btn.offset_top = -56
-	_fast_btn.offset_bottom = -10
-	_fast_btn.pressed.connect(func():
-		GameState.set_fast_forward(not GameState.fast_forward)
-		Sound.play_sfx("tap")
-		_paint_fast_button())
-	add_child(_fast_btn)
-	_paint_fast_button()
-
-
-func _paint_fast_button() -> void:
-	_fast_btn.text = "빨리감기 " + ("켬" if GameState.fast_forward else "끔")
-	_fast_btn.modulate = Color.WHITE if GameState.fast_forward else Color(0.75, 0.75, 0.75)
-
-
 # ─── 진행 ───────────────────────────────────────────
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
-	_helper_bow = maxf(0.0, _helper_bow - delta)
+	for w in logic.walkers:
+		w["bow"] = maxf(0.0, float(w.get("bow", 0.0)) - delta)
+	_combo_pulse = maxf(0.0, _combo_pulse - delta)
 	_update_sera(delta)
 	_fid_player.update(delta)
 	_fid_sera.update(delta)
-	_fid_helper.update(delta)
+	for k in _fids:
+		_fids[k].update(delta)
+	_host_greet = maxf(0.0, _host_greet - delta)
 	for gi in _fid_guests:
 		_fid_guests[gi].update(delta)
 	if not special_cook.is_empty():
 		special_cook.t = minf(float(special_cook.t) + delta, float(special_cook.total))
-	_fast_btn.visible = _started and not _done
 	if _started and not _done:
-		var still := logic.idle()
-		_idle_t = _idle_t + delta if still else 0.0
-		fast_now = GameState.fast_forward and _idle_t >= FAST_WAIT and _calm <= 0.0
-		_calm = maxf(0.0, _calm - delta)
-		_t += logic.advance(delta, fast_now) - delta # 세라 움직임도 같이 빨라진다
+		logic.update(delta)
+		if autoplay_react >= 0.0:
+			logic.autoplay(delta, 0.35, true, autoplay_react)
 		_handle_events()
 		if logic.is_over():
 			_done = true
 			finished.emit({"served": logic.served, "missed": logic.missed + logic.angry, "sales": logic.sales,
 				"best_combo": logic.best_combo, "tips": logic.tips,
 				"angry": logic.angry, "sold_out": logic.turned_away, "hearts": logic.served.filter(func(e): return e.heart).size(),
-				"burnt": logic.burnt, "perfect": logic.perfect, "angry_list": logic.angry_list})
+				"burnt": logic.burnt, "perfect": logic.perfect, "angry_list": logic.angry_list,
+				"goals": ServiceGoals.summary(logic.goals, logic), "stars": ServiceGoals.stars(logic.goals, logic)})
 	for p in _pops:
 		p.t += delta
 	_pops = _pops.filter(func(p): return p.t < 1.4)
@@ -506,6 +475,7 @@ func _handle_events() -> void:
 		match e.type:
 			"arrive":
 				Sound.play_sfx("door", 0.05, -6.0)
+				_host_greet = 1.2
 				var gi: int = e.guest
 				var g: Dictionary = logic.guests[gi]
 				var sd := GuestSD.new()
@@ -522,7 +492,7 @@ func _handle_events() -> void:
 				_dish_tex[gi] = _load_art(Catalog.dish_art(DiningLogic.dish_art_id(g.fish, g.get("dish", "grill"))))
 				if not _fish_tex.has(g.fish):
 					_fish_tex[g.fish] = _load_art("fish_" + g.fish)
-			"order":
+			"seated":
 				var gi: int = e.guest
 				if _guests.has(gi):
 					var sd: GuestSD = _guests[gi]
@@ -539,22 +509,35 @@ func _handle_events() -> void:
 				Sound.play_sfx("tick", 0.05)
 			"plated":
 				var at := _bubble_anchor() + Vector2(-BUBBLE_W / 2.0 - 18.0, -BUBBLE_ROW_H * 1.6)
-				if logic.helper_kitchen:
-					sera_plated(e.quality)
+				sera_plated(e.quality)
 				match e.quality:
 					"perfect":
 						Sound.play_sfx("good", 0.05, -4.0)
 						Haptics.play("catch")
-						_pop(at, "노릇노릇!", UiKit.SUN, false)
+						_pop(at, "노릇노릇", UiKit.SUN, false)
 					"good":
 						Sound.play_sfx("okay", 0.05, -6.0)
-						_pop(at, "좋아요", UiKit.FOAM, false)
+						_pop(at, "잘 익었어요", UiKit.FOAM, false)
 					"burnt":
 						Sound.play_sfx("bad", 0.0, -6.0)
 						Haptics.play("lost")
-						_pop(at, "탔어요", UiKit.PINK, false)
-			"early":
-				Sound.play_sfx("tap", 0.05, -10.0)
+						_pop(at, "조금 탔어요", UiKit.PINK, false)
+			"ordered":
+				# 주문을 받았다: 말풍선이 요리 그림으로 바뀐다. 알바가 받았으면 그 이름
+				Sound.play_sfx("tick", 0.05, -6.0)
+				var who := ""
+				if e.get("by", "player") != "player":
+					who = StaffDB.get_staff(StaffDB.in_role(GameState.staff, e.by)).get("name", "")
+				_pop(_bubble_pos(e.guest) + Vector2(0, -34), "주문을 받았어요" if who.is_empty() else "%s 주문을 받았어요" % Josa.attach(who, "이/가"), UiKit.FOAM, false)
+			"wave":
+				# 몰림: 몇 명이 몰려오는지 화면 가운데 크게
+				Sound.play_sfx("door", 0.0, -2.0)
+				Haptics.play("tap")
+				_banner = {"t": 0.0, "text": "손님이 몰려와요" if int(e.wave) > 0 else "영업을 시작해요", "sub": "손님 %d명" % int(e.count)}
+			"dirty_table":
+				_pop(_bubble_pos(e.guest) + Vector2(0, -34), "그릇이 그대로네요", UiKit.PINK, false)
+			"combo_break":
+				_pop(_bubble_pos(e.guest) + Vector2(0, 40), "하트 잇기가 끊겼어요", UiKit.INK_MUTED, false)
 			"take", "helper_take", "priority":
 				Sound.play_sfx("tap", 0.05, -4.0)
 				Haptics.play("tap")
@@ -562,8 +545,6 @@ func _handle_events() -> void:
 				var gi: int = e.guest
 				Sound.play_sfx("coin", 0.08)
 				Haptics.play("catch" if e.heart else "tap")
-				if e.helper:
-					_helper_bow = 0.6
 				if _guests.has(gi):
 					var sd2: GuestSD = _guests[gi]
 					sd2.set_pose("happy" if e.heart else "eat")
@@ -575,16 +556,18 @@ func _handle_events() -> void:
 				if int(e.tip) > 0:
 					_pop(_bubble_pos(gi) + Vector2(0, 4), "팁 +" + GameState.format_won(e.tip), UiKit.LEAF, false)
 				if int(e.combo) >= 2:
-					_pop(_bubble_pos(gi) + Vector2(0, 38), "하트 %d번 잇기!" % e.combo, UiKit.CORAL, false)
+					_combo_pulse = 0.5
+				# 하트를 이어 가면 세라가 한마디 (3, 5, 8번째)
+				if SERA_CHEER.has(int(e.combo)):
+					_sera_say(SERA_CHEER[int(e.combo)])
 			"angry":
 				var gi: int = e.guest
-				_calm = CALM
 				Sound.play_sfx("bad", 0.0, -6.0)
 				Haptics.play("lost")
 				if _guests.has(gi):
 					_guests[gi].set_pose("sad")
 				# 왜 화났는지 보여 준다: 접시가 나와 있었는데 안 날랐는지, 아직 굽는 중이었는지
-				var why := "접시가 나와 있었는데..." if e.get("reason", "") == "pass" else "너무 오래 걸려요"
+				var why: String = {"pass": "음식이 나와 있었는데요", "order": "주문을 받지 않네요"}.get(e.get("reason", ""), "너무 오래 걸려요")
 				_pop(_bubble_pos(gi) + Vector2(0, -30), why, UiKit.PINK, false)
 				_leave(gi, 0.9)
 			"left":
@@ -594,11 +577,11 @@ func _handle_events() -> void:
 				Sound.play_sfx("tap", 0.05, -6.0)
 			"wrong":
 				Sound.play_sfx("bad", 0.0, -12.0)
-			"select", "queued", "queued_clear":
+			"select", "queued", "queued_clear", "queued_order":
 				Sound.play_sfx("tap", 0.05, -8.0)
 			"sold_out":
 				Sound.play_sfx("okay", 0.0, -6.0)
-				_pop(Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "재료 소진! 오늘은 여기까지", UiKit.SUN, false)
+				_pop(Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "재료가 떨어져 오늘 영업을 마쳐요", UiKit.SUN, false)
 	logic.events.clear()
 
 
@@ -720,15 +703,18 @@ func _draw_floor() -> void:
 	_draw_burner_ui(ci, font)
 	# 처음 한 번씩 화면 아래에 짧게 알려 준다
 	var hint_at := Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.975)).y)
-	_bottom_hint = _started and not _done and ((not logic.pass_dishes.is_empty() or logic.selected >= 0) and not _taught_take or not logic.dirty.is_empty() and not _taught_clear)
+	var any_order := logic.guests.any(func(g): return g.state == DiningLogic.GuestState.SEATED and not g.get("ordered", true))
+	_bottom_hint = _started and not _done and (any_order and not _taught_order or (not logic.pass_dishes.is_empty() or logic.selected >= 0) and not _taught_take or not logic.dirty.is_empty() and not _taught_clear)
 	if _done or not _started:
 		pass
+	elif any_order and not _taught_order:
+		_caption(ci, font, hint_at, "\"주문\" 말풍선을 누르면 주문을 받으러 가요")
 	elif not logic.pass_dishes.is_empty() and not _taught_take and logic.selected < 0:
 		_caption(ci, font, hint_at, "픽업대에 나온 접시를 눌러요")
 	elif logic.selected >= 0 and not _taught_take:
-		_caption(ci, font, hint_at, "반짝이는 손님을 누르면 갖다줘요")
+		_caption(ci, font, hint_at, "빛나는 손님을 누르면 그 자리로 가져가요")
 	elif not logic.dirty.is_empty() and not _taught_clear:
-		_caption(ci, font, hint_at, "빈 그릇을 눌러서 치워요. 치워야 손님이 앉아요")
+		_caption(ci, font, hint_at, "빈 그릇을 눌러 치워요. 치워야 다음 손님이 앉아요")
 	# 빈 그릇 (다 먹고 간 자리)
 	# 그림: decor/plate_dirty*.png (그림 세션 11-16). 자리마다 셋 중 하나, 아래 가운데를 바 위에. 치우러 가는 중이면 흐리게
 	for seat in logic.dirty:
@@ -759,7 +745,20 @@ func _draw_floor() -> void:
 			_caption_small(ci, font, p + Vector2(0, -44.0), tag, UiKit.SUN if g.get("kind", "") == "regular" else UiKit.FOAM)
 		var col := UiKit.LEAF if left > 0.5 else (UiKit.SUN if left > 0.2 else UiKit.DANGER)
 		var r := 26.0
-		var carried := gi == logic.holding or gi == logic.helper_dish or logic._dish_reserved(gi)
+		if logic.wants_order(gi):
+			# 주문 기다림: 손을 든 듯 통통 튀는 "주문" 말풍선. 받으러 가는 중이면 가라앉는다
+			var going := logic.order_reserved(gi)
+			var hop := 0.0 if going else absf(sin(_t * 6.0 + gi)) * -6.0
+			var q := p + Vector2(0, hop)
+			if not going:
+				ci.draw_circle(q, r + 10.0 + sin(_t * 9.0) * 2.0, Color(UiKit.CORAL, 0.45))
+			ci.draw_circle(q, r + 3.0, UiKit.OUTLINE)
+			ci.draw_circle(q, r, UiKit.GOLD_SOFT if going else UiKit.PAPER)
+			ci.draw_arc(q, r + 5.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(left, 0.0, 1.0), 36, col, 5.0, true)
+			var ow := font.get_string_size("주문", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			ci.draw_string(font, q + Vector2(-ow / 2.0, 7.0), "주문", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UiKit.INK_SOFT if going else UiKit.CORAL_DEEP)
+			continue
+		var carried := gi == logic.holding or logic._dish_reserved(gi)
 		var can_take: bool = logic.selected >= 0 and not carried and logic.same_order(gi, logic.selected) and logic._waiting_dish(gi)
 		if can_take:
 			ci.draw_circle(p, r + 11.0 + sin(_t * 9.0) * 3.0, Color(UiKit.SUN, 0.6))
@@ -791,10 +790,84 @@ func _draw_floor() -> void:
 		if p.heart:
 			_heart(ci, Vector2(x - 22.0, at.y - 10.0), 12.0, Color(UiKit.CORAL, a))
 	if logic.time_left() <= 0.0 and not _done:
-		_caption(ci, font, Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "마감! 남은 손님만 받아요")
+		_caption(ci, font, Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "마감 시간이에요. 남은 손님만 받아요")
 	elif _started and not _done and not _bottom_hint:
 		# 지금 할 일 한 줄 (처음 배우는 아래 안내가 떠 있을 때는 겹치지 않게 숨긴다) (흐름이 헷갈리지 않게)
-		_caption(ci, font, Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.0)).y + 150.0), ServicePlan.hint(logic) + ("  (빨리 보는 중)" if fast_now else ""))
+		_caption(ci, font, Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.0)).y + HINT_Y), ServicePlan.hint(logic))
+	if _started:
+		_draw_hud(ci, font)
+	_draw_banner(ci, font)
+
+
+# ─── 위 칸: 오늘 목표 별 셋, 하트 잇기, 몰림 배너 (12-01) ─────────
+
+const HUD_Y := 92.0 # 판 위 끝에서 목표 줄까지 (머리 칸 아래)
+const HINT_Y := 186.0 # 판 위 끝에서 할 일 한 줄까지
+const HUD_PX := 18
+## 하트를 이으면 세라가 한마디 (이어진 수 → 말)
+const SERA_CHEER := {3: "이대로만 가요", 5: "손님들 표정이 밝아요", 8: "오늘 손발이 잘 맞네요"}
+var _combo_pulse := 0.0
+var _banner := {} # {t, text, sub}
+var _host_greet := 0.0
+## 제자리 알바 자리 (발끝): 안내는 문 오른쪽 안, 주방 보조는 세라 왼쪽 조리대 뒤
+const STAND_SPOTS := {"host": Vector2(572 / 982.0, 1234 / 1602.0), "kitchen": Vector2(660 / 982.0, 505 / 1602.0)}
+## 자동 플레이 (화면 찍기와 시연용). 0 이상이면 그 초만큼 늦게 알아채며 저절로 논다
+var autoplay_react := -1.0
+
+
+## 목표 셋을 작은 칩으로 한 줄에. 이루면 금빛 별, 어기면 흐리게. 오른쪽 끝에 하트 잇기
+func _draw_hud(ci: Control, font: Font) -> void:
+	var top := to_screen(Vector2(0.5, 0.0)).y + HUD_Y
+	var x := 14.0
+	var h := 40.0
+	for g in logic.goals:
+		var pr := ServiceGoals.progress(g, logic)
+		var star := "★" if pr.done else "☆"
+		var t := "%s %s %s" % [star, g.get("short", g.text), pr.label]
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_PX).x + 22.0
+		var bg := UiKit.GOLD_SOFT if pr.done else (Color(UiKit.PAPER, 0.55) if pr.failed else UiKit.PAPER)
+		var r := Rect2(x, top, w, h)
+		ci.draw_style_box(UiKit.chunky(bg, 16, 0, 3), r)
+		var fc := UiKit.INK_MUTED if pr.failed else UiKit.INK
+		ci.draw_string(font, Vector2(x + 11.0, top + 27.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_PX, fc)
+		if pr.done:
+			ci.draw_string(font, Vector2(x + 11.0, top + 27.0), star, HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_PX, UiKit.GOLD_DARK)
+		x += w + 8.0
+	# 하트 잇기: 둘 이상 이으면 오른쪽 위에 칩. 이어질 때 톡 커진다
+	if logic.combo >= 2 and not _done:
+		var t := "하트 %d번 잇기" % logic.combo
+		var k := 1.0 + _combo_pulse * 0.5
+		var w := (font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 54.0)
+		var r := Rect2(size.x - w * k - 14.0, top + h + 10.0, w * k, 44.0 * k)
+		ci.draw_style_box(UiKit.chunky(UiKit.CORAL, 20, 0, 3), r)
+		_heart(ci, r.position + Vector2(24.0 * k, 20.0 * k), 10.0 * k, UiKit.PAPER)
+		ci.draw_string(font, r.position + Vector2(42.0 * k, 30.0 * k), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * k), UiKit.PAPER)
+
+
+## 몰림 배너: 화면 가운데 큰 글자가 1.6초 떴다 사라진다
+func _draw_banner(ci: Control, font: Font) -> void:
+	if _banner.is_empty():
+		return
+	_banner.t = float(_banner.t) + get_process_delta_time()
+	var t: float = _banner.t
+	if t > 1.6:
+		_banner = {}
+		return
+	var a := clampf(minf(t / 0.15, (1.6 - t) / 0.3), 0.0, 1.0)
+	var k := 1.0 + maxf(0.0, 0.15 - t) * 2.0
+	var at := Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.42)).y)
+	var px := int(44 * k)
+	var w := font.get_string_size(_banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var r := Rect2(at.x - w / 2.0 - 30.0, at.y - 62.0, w + 60.0, 112.0)
+	ci.draw_style_box(UiKit.chunky(Color(UiKit.SUN, a), 28, 0, 4, Color(UiKit.OUTLINE, a)), r)
+	ci.draw_string(font, Vector2(at.x - w / 2.0, at.y), _banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(UiKit.INK, a))
+	var sw := font.get_string_size(_banner.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	ci.draw_string(font, Vector2(at.x - sw / 2.0, at.y + 36.0), _banner.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(UiKit.INK_SOFT, a))
+
+
+## 세라 머리 위에 한마디 (튀어 오르는 글자)
+func _sera_say(text: String) -> void:
+	_pop(to_screen(_sera_pos) + Vector2(-60.0, -sera_body_h - 10.0), "세라: " + text, UiKit.SUN, false)
 
 
 ## 세라가 접시를 담았다: 바 쪽으로 갔다 돌아오고, 돌아오면 결과에 따라 반응
@@ -828,10 +901,10 @@ func sera_moving() -> bool:
 	return not _sera_path.is_empty() and _sera_react <= 0.0
 
 
-## 요리사: 주방 알바가 있으면 세라, 없으면 주인공 (조리대 뒤에 서서 손님 쪽을 본다)
+## 요리사 세라 (조리대 뒤에 서서 손님 쪽을 본다). 12-01 사용자: 주인공은 요리하지 않는다
 func _draw_cook(ci: Control) -> void:
 	var at := to_screen(DiningLogic.COOK_SPOT)
-	if logic.helper_kitchen:
+	if true:
 		var cook: String = StaffDB.COOK.sd_cook
 		var walk: String = StaffDB.COOK.get("sd_walk", "")
 		var react: String = StaffDB.COOK.get("sd_react", "")
@@ -862,13 +935,6 @@ func _draw_cook(ci: Control) -> void:
 			var cell := (1 + int(_t * 4.0) % 2) if not logic.cooking.is_empty() else 0
 			_draw_cell(ci, cook, 4, cell, at, char_h * 1.022, false)
 		return
-	if logic.at_stove() or logic.player.distance_to(DiningLogic.COOK_SPOT) < 0.01:
-		# 주인공이 조리대 뒤에 서 있다. 굽는 중이면 살짝 들썩인다
-		var bob := absf(sin(_t * 6.0)) * 2.0 if not logic.cooking.is_empty() else 0.0
-		if _has_sheet(STAND_SHEET):
-			_draw_cell(ci, STAND_SHEET, 3, 0, at + Vector2(0, -bob), player_h, false)
-		elif _has_sheet("sd/walk"):
-			_draw_cell(ci, "sd/walk", 8, STAND_CELL, at + Vector2(0, -bob), player_h, false)
 
 
 ## 화구 고리: 굽는 중(하늘색 차오름) → 노릇노릇(금빛, 지금 누르기) → 지나감(주황) → 타기 직전(빨강)
@@ -880,7 +946,7 @@ func _draw_burner_ui(ci: Control, font: Font) -> void:
 	var r0 := _row_rect(0, rows.size())
 	var mid := (r0.position.y + _row_rect(rows.size() - 1, rows.size()).end.y) / 2.0
 	# 말풍선 꼬리 (오른쪽 요리사 쪽). 요리사가 접시를 내러 자리를 비우면 꼬리는 숨긴다
-	var cook_here := _sera_pos.distance_to(DiningLogic.COOK_SPOT) < 0.02 if logic.helper_kitchen else logic.at_stove()
+	var cook_here := _sera_pos.distance_to(DiningLogic.COOK_SPOT) < 0.02
 	if cook_here:
 		var tail := PackedVector2Array([Vector2(r0.end.x - 4.0, mid - 10.0), Vector2(r0.end.x - 4.0, mid + 10.0), Vector2(tip.x, tip.y)])
 		ci.draw_colored_polygon(tail, UiKit.PAPER)
@@ -914,8 +980,6 @@ func _draw_burner_ui(ci: Control, font: Font) -> void:
 		ci.draw_style_box(UiKit.box(Color(UiKit.INK, 0.15), 6), bar)
 		if frac > 0.0:
 			ci.draw_style_box(UiKit.box(col, 6), Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 12.0), bar.size.y)))
-		if over >= 0.0 and over <= DiningLogic.GOLD and logic.at_stove() and not _taught_plate:
-			_caption(ci, font, Vector2(r.get_center().x, _row_rect(rows.size() - 1, rows.size()).end.y + 30.0), "지금 눌러요!")
 
 
 ## 굽는 중인 것만 화구 순서대로. 특별 손님 한 접시(special_cook)도 끼운다
@@ -956,7 +1020,7 @@ func _fish_art(id: String) -> Texture2D:
 ## 말풍선 꼬리 끝: 요리사 가슴 왼쪽
 func _bubble_anchor() -> Vector2:
 	var at := to_screen(DiningLogic.COOK_SPOT)
-	var body := sera_body_h if logic.helper_kitchen else player_h * 0.67
+	var body := sera_body_h
 	return Vector2(at.x - body * 0.28, at.y - body * 0.6)
 
 
@@ -978,20 +1042,24 @@ func _burner_rect(b: int) -> Rect2:
 			return _row_rect(k, rows.size())
 	return Rect2()
 
-## 홀: 서빙 알바와 (홀에 나와 있으면) 주인공. y 순서로 그린다
+## 홀: 주인공, 걷는 알바, 제자리 알바(문 앞 안내, 세라 옆 주방 보조). y 순서로 그린다
 func _draw_hall(ci: Control) -> void:
-	var people := []
-	if logic.helper_serve and _staff.has("serve"):
-		people.append({"who": "helper", "y": logic.helper.y})
-	var player_in_kitchen := not logic.helper_kitchen and logic.player.distance_to(DiningLogic.COOK_SPOT) < 0.01
-	if not player_in_kitchen:
-		people.append({"who": "player", "y": logic.player.y})
+	var people := [{"who": "player", "y": logic.player.y}]
+	for w in logic.walkers:
+		people.append({"who": "walker", "w": w, "y": float(w.pos.y)})
+	for role in STAND_SPOTS:
+		var id := StaffDB.in_role(GameState.staff, role)
+		if id != "":
+			people.append({"who": "stand", "role": role, "id": id, "y": STAND_SPOTS[role].y})
 	people.sort_custom(func(a, b): return a.y < b.y)
 	for p in people:
-		if p.who == "helper":
-			_draw_helper(ci)
-		else:
-			_draw_player_walk(ci)
+		match p.who:
+			"walker":
+				_draw_walker(ci, p.w)
+			"stand":
+				_draw_stand_staff(ci, p.role, p.id)
+			_:
+				_draw_player_walk(ci)
 
 
 func _draw_player_walk(ci: Control) -> void:
@@ -1017,24 +1085,63 @@ func _draw_player_walk(ci: Control) -> void:
 		_dish_on_tray(ci, logic.holding, sheet, 8, cell, pp, player_h, flip)
 
 
-func _draw_helper(ci: Control) -> void:
-	var st: Dictionary = _staff.serve
-	var at := to_screen(logic.helper)
+## 걷는 알바 (서빙, 주문, 정리). 그림이 오기 전에는 이름표로 대신한다
+func _draw_walker(ci: Control, w: Dictionary) -> void:
+	var st := StaffDB.get_staff(w.id)
+	var at := to_screen(w.pos)
 	var walk_sheet: String = st.get("sd_walk", "")
 	var react: String = st.get("sd_react", "")
-	var moving := not logic.helper_path.is_empty()
+	var moving: bool = not w.path.is_empty()
+	var fid: IdleFidget = _fid_staff(w.role)
 	if moving and walk_sheet != "" and _has_sheet(walk_sheet):
-		var cell := GuestSD.walk_cell(logic.helper_dir, _t)
-		var flip := cell >= 4 and logic.helper_dir.x < 0.0
+		var cell := GuestSD.walk_cell(w.dir, _t)
+		var flip: bool = cell >= 4 and w.dir.x < 0.0
 		_draw_cell(ci, walk_sheet, 8, cell, at, char_h * SHEET_WALK_SCALE, flip)
-		if logic.helper_dish >= 0:
-			_dish_on_tray(ci, logic.helper_dish, walk_sheet, 8, cell, at, char_h * SHEET_WALK_SCALE, flip)
+		if int(w.dish) >= 0:
+			_dish_on_tray(ci, int(w.dish), walk_sheet, 8, cell, at, char_h * SHEET_WALK_SCALE, flip)
 	elif react != "" and _has_sheet(react):
-		# 서 있을 때: 대기(쟁반 옆구리), 막 내려놓았으면 꾸벅 인사
-		if _helper_bow > 0.0:
+		# 서 있을 때: 대기, 막 일을 마쳤으면 꾸벅 인사
+		if float(w.get("bow", 0.0)) > 0.0:
 			_draw_cell(ci, react, 3, 2, at, char_h * 1.022, false)
 		else:
-			_draw_cell(ci, react, 3, 0, at + _fid_helper.offset(), char_h * 1.022, _fid_helper.flipped())
+			_draw_cell(ci, react, 3, 0, at + fid.offset(), char_h * 1.022, fid.flipped())
+	else:
+		_name_tag(ci, at, str(st.get("name", "")), moving)
+
+
+## 제자리 알바: 안내(문 앞), 주방 보조(세라 옆). 일하는 4칸 시트가 있으면 그걸, 없으면 반응 시트, 그것도 없으면 이름표
+func _draw_stand_staff(ci: Control, role: String, id: String) -> void:
+	var st := StaffDB.get_staff(id)
+	var at := to_screen(STAND_SPOTS[role])
+	var work: String = st.get("sd_work", "")
+	var react: String = st.get("sd_react", "")
+	var fid: IdleFidget = _fid_staff(role)
+	var busy := (role == "kitchen" and not logic.cooking.is_empty()) or (role == "host" and _host_greet > 0.0)
+	if work != "" and _has_sheet(work) and busy:
+		_draw_cell(ci, work, 4, int(_t * 2.5) % 4, at, char_h * 1.022, role == "kitchen")
+	elif react != "" and _has_sheet(react):
+		_draw_cell(ci, react, 3, 0, at + fid.offset(), char_h * 1.022, fid.flipped())
+	else:
+		_name_tag(ci, at, str(st.get("name", "")), busy)
+
+
+## 그림이 아직 없는 알바 자리: 발밑 그림자와 이름표 (그림 세션이 SD를 받으면 저절로 그림으로 바뀐다)
+func _name_tag(ci: Control, feet: Vector2, name: String, busy: bool) -> void:
+	_ellipse(ci, feet, 22.0, Color(UiKit.NIGHT_DEEP, 0.45), 6.0)
+	var font := UiKit.font("cute")
+	var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 20.0
+	var r := Rect2(feet.x - w / 2.0, feet.y - 44.0 + (sin(_t * 8.0) * 2.0 if busy else 0.0), w, 30.0)
+	ci.draw_style_box(UiKit.chunky(UiKit.SEA if busy else UiKit.PAPER, 14, 0, 3), r)
+	ci.draw_string(font, Vector2(r.position.x + 10.0, r.position.y + 21.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiKit.INK)
+
+
+var _fids := {}
+
+
+func _fid_staff(role: String) -> IdleFidget:
+	if not _fids.has(role):
+		_fids[role] = IdleFidget.new(40 + _fids.size() * 11, ["look", "hop", "sway"], Vector2(5.0, 11.0))
+	return _fids[role]
 
 
 func _caption(ci: Control, font: Font, at: Vector2, t: String) -> void:

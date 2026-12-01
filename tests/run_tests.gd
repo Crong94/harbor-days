@@ -58,7 +58,7 @@ func _init() -> void:
 	_test_special_guest()
 	_test_shop4()
 	_test_spots()
-	_test_fast_forward()
+	_test_dining_fun()
 	_test_special_more()
 	_test_ch3()
 	_test_places()
@@ -1843,24 +1843,12 @@ func _fish_box(n: int) -> Array:
 	return box
 
 
-## 영업 한 판을 돌린다. good이면 완성 접시가 나오는 대로 그 손님에게 갖다주고, 한가하면 빈 그릇을 치운다.
-## 주인공이 굽는 판(helper_kitchen false)이면 노릇할 때 담는다
+## 영업 한 판을 돌린다. good이면 사람처럼 잘하는 자동 플레이(주문 받기, 나르기, 치우기), 아니면 아무것도 누르지 않는다
 func _run_dining(d: DiningLogic, good: bool) -> void:
 	var t := 0.0
 	while not d.is_over() and t < 400.0:
 		if good:
-			if not d.helper_kitchen:
-				for c in d.cooking:
-					if float(c.t) - float(c.total) >= 0.3:
-						d.plate(int(c.burner))
-			for i in d.pass_dishes.size():
-				if not d._dish_reserved(d.pass_dishes[i]) and d._task_count() < DiningLogic.MAX_TASKS:
-					d.take(i)
-					break
-			if d._task_count() == 0:
-				for seat in d.dirty:
-					d.clear_seat(seat)
-					break
+			d.autoplay(1.0 / 30.0, 0.2, true)
 		d.update(1.0 / 30.0)
 		t += 1.0 / 30.0
 
@@ -1911,6 +1899,7 @@ func _test_dining() -> void:
 	for k in 300:
 		wk.update(1.0 / 30.0)
 	_eq(wk.guests[0].state, DiningLogic.GuestState.SEATED, "10초 안에 자리에 앉음")
+	_eq([wk.wants_order(0), wk.queue.has(0)], [true, false], "앉으면 주문을 기다림 (받기 전엔 굽지 않음)")
 	_eq(wk.guests[0].pos, DiningLogic.SEATS[wk.guests[0].seat], "앉은 자리에 서 있음")
 	# 빈자리를 고루 쓴다 (한쪽부터 채우지 않는다)
 	var sides := {}
@@ -2036,11 +2025,11 @@ func _test_dining() -> void:
 	# 알바가 서빙을 맡으면 알아서 갖다준다
 	var al := DiningLogic.new()
 	al.setup(4, _fish_box(12), names)
-	al.helper_serve = true
+	al.apply_staff({"serve": {"id": "yeoul", "level": 3}, "order": {"id": "taemin", "level": 3}, "clean": {"id": "bonghui", "level": 3}})
 	al.place_staff()
 	_run_dining(al, false)
-	_eq(al.served.size(), al.served.size() + al.angry - al.angry, "알바 셈")
-	_eq(al.angry, 0, "알바가 나르면 화난 손님 없음")
+	_eq(al.served.size() > 0, true, "주인공이 가만히 있어도 알바 셋이 손님을 받음 (%d)" % al.served.size())
+	_eq(al.angry <= 1, true, "알바 셋이면 화난 손님이 거의 없음 (%d)" % al.angry)
 	# 조이스틱: 가운데는 멈춤, 미는 쪽으로, 원판 끝까지 밀면 세기 1
 	_eq(Joystick.dir_from(Vector2(3, 2), 100.0), Vector2.ZERO, "조이스틱 가운데는 멈춤")
 	_eq(Joystick.dir_from(Vector2(0, -100), 100.0), Vector2.UP, "끝까지 위로 밀면 위로 세기 1")
@@ -2269,46 +2258,40 @@ func _test_walkers() -> void:
 	_eq(GuestSD.find_cuts_n(cols, 8), [0, 107, 207, 307, 407, 507, 607, 707, 800], "여덟 칸 경계")
 
 
-## 주방: 세라가 늘 굽고 노릇할 때 담는다. 주인공이 굽는 판(첫날, 시험)은 노릇할 때 눌러 담는다
+## 주방: 세라가 늘 굽고 노릇할 때 담는다 (12-01 사용자: 주인공은 요리하지 않는다)
 func _test_kitchen() -> void:
 	var g0 := {"name": "x", "seat": 0, "fish": "bolak", "size": 15.0, "entry": {}, "price": 6000, "state": DiningLogic.GuestState.SEATED, "wait": 0.0, "eat": 0.0, "cooked": false, "quality": ""}
 	var e := DiningLogic.new()
-	_eq(e.helper_kitchen, true, "요리는 세라가 기본")
 	e.guests = [g0.duplicate()]
 	e.queue = [0]
 	for i in 120:
 		e.update(1.0 / 10.0)
 	_eq([e.pass_dishes, e.guests[0].quality], [[0], "perfect"], "세라는 노릇할 때 담음")
-	# 주인공이 굽는 판
-	var d := DiningLogic.new()
-	d.helper_kitchen = false
-	d.place_staff()
-	d.guests = [g0.duplicate()]
-	d.queue = [0]
-	d.update(0.1)
-	_eq(d.plate(0), "early", "덜 익으면 못 담음")
-	for i in int(DiningLogic.COOK_TIME * 10.0) + 2:
-		d.update(0.1)
-	_eq(d.at_stove(), true, "주인공은 조리대 뒤")
-	_eq(d.plate(0), "perfect", "다 익자마자 담으면 노릇노릇")
+	_eq(e.has_method("plate"), false, "주인공이 화구를 누르는 규칙은 없음")
+	# 픽업대가 꽉 차 있으면 세라가 못 담아서 탄다
 	var b := DiningLogic.new()
-	b.helper_kitchen = false
-	b.place_staff()
-	b.guests = [g0.duplicate()]
+	b.guests = [g0.duplicate(), g0.duplicate(), g0.duplicate(), g0.duplicate()]
+	b.pass_dishes = [1, 2, 3]
 	b.queue = [0]
 	for i in int((DiningLogic.COOK_TIME + DiningLogic.BURN) * 10.0) + 3:
 		b.update(0.1)
-	_eq([b.pass_dishes, b.guests[0].quality, b.burnt], [[0], "burnt", 1], "너무 두면 타서 저절로 내려옴")
+	_eq([b.cooking.size(), b.burnt], [1, 0], "자리가 없으면 화구 위에서 기다림")
+	b.pass_dishes = []
+	b.update(0.1)
+	_eq([b.pass_dishes, b.guests[0].quality, b.burnt], [[0], "burnt", 1], "너무 두면 타서 내려옴")
 	_eq([ServicePlan.settle("normal", 10000, "burnt", true).price, ServicePlan.settle("normal", 10000, "burnt", true).tip], [6000, 0], "탄 건 싸고 팁 없음")
-	# 서빙 알바는 맨 앞 접시를 알아서 나른다
+	# 서빙 알바는 픽업대에 놓인 지 wait초가 지난 접시만 나른다 (주인공이 놓친 접시)
 	var a := DiningLogic.new()
-	a.helper_serve = true
+	a.add_walker("serve", 2.0, "yeoul")
 	a.place_staff()
 	a.guests = [g0.duplicate()]
 	a.guests[0].cooked = true
-	a.pass_dishes = [0]
+	a._to_pass({"guest": 0, "t": 6.0, "total": 5.0, "burner": 0}, "perfect")
 	a.update(0.1)
-	_eq(a.helper_dish, 0, "서빙 알바가 접시를 집음")
+	_eq(a.walker("serve").dish, -1, "막 나온 접시는 주인공 몫")
+	for i in 25:
+		a.update(0.1)
+	_eq(a.walker("serve").dish, 0, "놓친 접시는 서빙 알바가 집음")
 	for i in 60:
 		a.update(0.1)
 	_eq([a.guests[0].state, a.served.size()], [DiningLogic.GuestState.EATING, 1], "서빙 알바가 갖다줌")
@@ -2316,7 +2299,7 @@ func _test_kitchen() -> void:
 	var s := DiningLogic.new()
 	s.setup(4, _fish_box(12), ["손님"])
 	_run_dining(s, true)
-	_eq(s.angry, 0, "혼자서도 잘 나르면 화난 손님 없음")
+	_eq(s.angry, 0, "혼자서도 잘하면 화난 손님 없음")
 
 
 ## 알바 (StaffDB): 한 번 뽑으면 계속, 역할마다 한 명, 일당
@@ -2325,7 +2308,7 @@ func _test_staff() -> void:
 	_eq(StaffDB.wages(staff), 0, "알바 없으면 일당 0")
 	_eq(StaffDB.hire(staff, "yeoul"), true, "여울 뽑기")
 	_eq(StaffDB.in_role(staff, "serve"), "yeoul", "여울은 서빙")
-	_eq(StaffDB.wages(staff), 20000, "여울 일당 2만")
+	_eq(StaffDB.wages(staff), int(StaffDB.LIST.yeoul.wage), "여울 일당")
 	_eq(StaffDB.hire(staff, "sera"), false, "세라는 알바가 아니라 요리사 (뽑지 않음)")
 	_eq(StaffDB.wages({"kitchen": "sera"}), 0, "예전 저장의 주방 알바는 일당 없음")
 	_eq(ArtSlot.has_art(StaffDB.COOK.sd_cook), true, "요리사 세라 조리 그림")
@@ -2335,10 +2318,59 @@ func _test_staff() -> void:
 	_eq([StaffDB.is_hired(staff, "yeoul"), StaffDB.wages(staff)], [false, 0], "그만두면 일당도 빠짐")
 	_eq(Story.SERA_FIRST_SHIFT.size() > 3, true, "세라와 첫 저녁 장사 이야기")
 	_eq(StaffDB.hire(staff, "없는사람"), false, "없는 알바는 못 뽑음")
+	_eq(ArtSlot.has_art(StaffDB.LIST.yeoul.art), true, "여울 그림")
+	# 12-01 알바 다섯 명: 역할마다 한 명, 역할이 모두 다르고, 효과는 세 단계
+	_eq(StaffDB.LIST.size(), 5, "알바 다섯 명")
+	var roles := {}
 	for id in StaffDB.LIST:
-		_eq(ArtSlot.has_art(StaffDB.LIST[id].art), true, "%s 그림" % id)
+		var st: Dictionary = StaffDB.LIST[id]
+		roles[st.role] = true
+		_eq(StaffDB.ROLES.has(st.role), true, "%s 역할 이름" % id)
+		_eq(st.effect.size(), 3, "%s 효과 세 단계" % id)
+		_eq(StaffDB.effect_text(id, 1).is_empty(), false, "%s 하는 일 한 줄" % id)
+		for k in ["sd_walk", "sd_react", "portrait"]:
+			_eq(str(st.get(k, "")).is_empty(), false, "%s %s 그림 자리" % [id, k])
+	_eq(roles.size(), 5, "역할이 겹치지 않음")
+	# 알바 자리: 평판에 따라 1~3
+	_eq([StaffDB.slots(0), StaffDB.slots(StaffDB.SLOT_REP[1]), StaffDB.slots(9999)], [1, 2, 2], "알바 자리 1~2 (최대 두 명)")
+	_eq(StaffDB.next_slot_rep(9999), -1, "자리가 다 열리면 다음 없음")
+	_eq(StaffDB.next_slot_rep(0), StaffDB.SLOT_REP[1], "다음 자리가 열리는 평판")
+	var sl := {}
+	_eq(StaffDB.hire(sl, "yeoul", 1), true, "자리 하나면 한 명")
+	_eq(StaffDB.hire(sl, "bonghui", 1), false, "자리가 꽉 차면 못 뽑음")
+	_eq(StaffDB.hire(sl, "bonghui", 2), true, "자리가 늘면 뽑음")
+	_eq(StaffDB.count({"kitchen": "sera", "serve": "yeoul"}), 1, "예전 저장의 세라는 자리를 차지하지 않음")
+	_eq(StaffDB.in_role({"kitchen": "sera"}, "kitchen"), "", "예전 저장의 세라는 주방 보조가 아님")
+	# 솜씨: 일한 날이 쌓이면 오르고 효과가 좋아진다
+	_eq([StaffDB.level(0), StaffDB.level(StaffDB.LEVEL_DAYS[1]), StaffDB.level(StaffDB.LEVEL_DAYS[2])], [1, 2, 3], "솜씨 세 단계")
+	_eq(StaffDB.effect("yeoul", 3) < StaffDB.effect("yeoul", 1), true, "솜씨가 오르면 여울이 더 빨리 나섬")
+	_eq(StaffDB.effect("eunbi", 3) < StaffDB.effect("eunbi", 1), true, "솜씨가 오르면 굽기가 더 빨라짐")
+	_eq(StaffDB.effect("jiwoo", 3) > StaffDB.effect("jiwoo", 1), true, "솜씨가 오르면 손님이 더 오래 기다림")
+	_eq(StaffDB.days_to_next(0), StaffDB.LEVEL_DAYS[1], "다음 솜씨까지 남은 날")
+	_eq(StaffDB.crew({"serve": "yeoul", "kitchen": "sera"}, {"yeoul": 20}), {"serve": {"id": "yeoul", "level": 3}}, "오늘 나온 알바와 솜씨")
+	# 뽑을 수 있는 조건
+	var lg = load("res://scripts/autoload/game_state.gd").new()
+	lg.day = 1
+	lg.reputation = 0
+	lg.flags = {}
+	lg.friendship = {}
+	_eq(StaffDB.unlocked(lg, "yeoul"), true, "여울은 처음부터")
+	_eq(StaffDB.lock_reason(lg, "bonghui").is_empty(), false, "봉희 이모는 며칠 뒤부터")
+	_eq(StaffDB.unlocked(lg, "taemin"), false, "태민은 평판이 오르면")
+	lg.reputation = 200
+	lg.day = 10
+	_eq([StaffDB.unlocked(lg, "taemin"), StaffDB.unlocked(lg, "eunbi"), StaffDB.unlocked(lg, "bonghui")], [true, true, true], "평판과 날이 차면 뽑음")
+	_eq(StaffDB.unlocked(lg, "jiwoo"), false, "지우는 만나서 친해져야")
+	lg.free()
+	# 알바 효과가 판에 들어간다
+	var ad := DiningLogic.new()
+	ad.apply_staff({"host": {"id": "jiwoo", "level": 1}, "kitchen": {"id": "eunbi", "level": 1}, "serve": {"id": "yeoul", "level": 1}})
+	_eq(is_equal_approx(ad.patience_mult, StaffDB.effect("jiwoo", 1)), true, "안내 알바면 손님이 더 오래 참음")
+	_eq(is_equal_approx(ad.cook_mult, StaffDB.effect("eunbi", 1)), true, "주방 보조면 굽기가 빨라짐")
+	_eq(ad.walkers.map(func(w): return w.role), ["serve"], "걷는 알바는 서빙만")
 	var gs = load("res://scripts/autoload/game_state.gd").new()
 	_eq(SaveGame.fields(gs).has("staff"), true, "알바는 저장됨")
+	_eq(SaveGame.fields(gs).has("staff_days"), true, "알바 일한 날도 저장됨")
 	gs.free()
 
 
@@ -2789,8 +2821,9 @@ func _test_service_plan() -> void:
 	_eq(float(g.patience) < l.patience_of(g.seat) * 1.4, true, "참는 시간이 정해짐")
 	# 화난 이유
 	l.guests[0].state = DiningLogic.GuestState.SEATED
+	l.guests[0].ordered = true
 	l._leave_angry(0)
-	_eq(l.angry_list[0].reason, "kitchen", "굽는 중에 가면 주방 탓")
+	_eq(l.angry_list[0].reason, "kitchen", "주문을 받았는데 굽는 중에 가면 주방 탓")
 	var lines := ServicePlan.ledger_lines({"served": [{"heart": true, "dish": "fry", "kind": "normal", "guest": "손님"}], "angry_list": l.angry_list})
 	_eq(lines[0].contains("하트 1"), true, "정산: 하트")
 	_eq(lines.any(func(x): return x.contains("튀김")), true, "정산: 인기 요리")
@@ -2840,53 +2873,131 @@ func _test_special_guest() -> void:
 	_eq(SpecialGuest.style_of("jiri"), "soup", "맑은탕은 국물")
 
 
-## 영업 빨리감기 (11-25): 할 일이 없을 때만 빨라지고 결과는 같다
-func _test_fast_forward() -> void:
+## 저녁 영업 재미 개편 (12-01, docs/식당_영업_재미_개편_2026-12-01.md)
+func _test_dining_fun() -> void:
+	var fg = load("res://scripts/autoload/game_state.gd").new()
+	_eq(fg.get("fast_forward"), null, "빨리감기는 없앰")
+	fg.free()
+	# 몰림: 손님이 세 번 몰려오고, 몰림 사이에 숨 돌릴 틈이 있다
 	var d := DiningLogic.new()
-	d.setup(4, _fish_box(12), ["손님"])
-	_eq(d.idle(), true, "문 열고 손님 오기 전은 한가함")
-	_eq(is_equal_approx(d.advance(0.1, true), 0.3), true, "한가하면 세 배")
-	_eq(is_equal_approx(d.advance(0.1, false), 0.1), true, "끄면 보통 속도")
-	d.pass_dishes = [0]
-	_eq(d.idle(), false, "접시가 나오면 보통 속도")
-	d.pass_dishes = []
-	d.cooking = [{"guest": 0, "t": 8.0, "total": 8.0, "burner": 0, "auto": 1.0}]
-	_eq(d.idle(), false, "다 익으면 보통 속도")
-	d.cooking = []
-	d.dirty = {2: true}
-	_eq(d.idle(), false, "치울 그릇이 있으면 보통 속도")
-	d.dirty = {}
-	d.selected = 0
-	_eq(d.idle(), false, "접시를 골랐으면 보통 속도")
-	d.selected = -1
-	d.guests = [{"state": DiningLogic.GuestState.SEATED, "wait": 25.0, "patience": 32.0}]
-	_eq(d.idle(), false, "곧 화날 손님이 있으면 보통 속도")
-	d.guests[0].wait = 5.0
-	_eq(d.idle(), true, "아직 느긋한 손님은 괜찮음")
-	d.helper_task = {"type": "serve", "dish": 0}
-	_eq(d.idle(), false, "여울이 나르는 중이면 보통 속도")
-	# 사람처럼 하며 한 판: 빨리감기를 켜도 화난 손님 없이 같은 접시가 나가고 실제 시간은 짧다
-	var real := {}
-	for fast in [false, true]:
-		var a := DiningLogic.new()
-		a.setup(4, _fish_box(12), ["손님"])
-		var t := 0.0
-		while not a.is_over() and t < 400.0:
-			for i in a.pass_dishes.size():
-				if not a._dish_reserved(a.pass_dishes[i]) and a._task_count() < DiningLogic.MAX_TASKS:
-					a.take(i)
-					break
-			if a._task_count() == 0:
-				for seat in a.dirty:
-					a.clear_seat(seat)
-					break
-			a.advance(1.0 / 30.0, fast and a.idle())
-			t += 1.0 / 30.0
-		real[fast] = [t, a.served.size(), a.angry]
-	_eq(real[true][1], real[false][1], "빨리감기를 켜도 낸 접시 수가 같음")
-	_eq(real[true][2], 0, "빨리감기로 화난 손님 없음")
-	_eq(real[true][0] < real[false][0] * 0.85, true, "실제 걸린 시간이 짧아짐 %.0f초 → %.0f초" % [real[false][0], real[true][0]])
-	print("빨리감기: %.0f초 → %.0f초" % [real[false][0], real[true][0]])
+	d.setup(5, _fish_box(14), ["손님"])
+	var waves := {}
+	for x in d.schedule:
+		waves[int(x.wave)] = true
+	_eq(waves.size(), DiningLogic.WAVES.size(), "손님이 세 번 몰려옴")
+	var gap := 0.0
+	for i in range(1, d.schedule.size()):
+		if int(d.schedule[i].wave) != int(d.schedule[i - 1].wave):
+			gap = maxf(gap, d.schedule[i].t - d.schedule[i - 1].t)
+	_eq(gap >= 8.0, true, "몰림 사이 숨 돌릴 틈 (%.1f초)" % gap)
+	# 무리는 한 자리 묶음에 붙어 앉는다
+	_run_dining(d, true)
+	var split := 0
+	var by_group := {}
+	for g in d.guests:
+		if not by_group.has(g.group):
+			by_group[g.group] = []
+		by_group[g.group].append(g.seat)
+	for grp in by_group:
+		var cl := {}
+		for seat in by_group[grp]:
+			for ci in DiningLogic.CLUSTERS.size():
+				if DiningLogic.CLUSTERS[ci].has(seat):
+					cl[ci] = true
+		if cl.size() > 1:
+			split += 1
+	_eq(split <= 1, true, "무리는 거의 붙어 앉음 (갈라진 무리 %d)" % split)
+	var wave_ev := d.events.filter(func(e): return e.type == "wave")
+	_eq(wave_ev.size(), DiningLogic.WAVES.size(), "몰릴 때마다 알림")
+	# 주문 받기: 받는 순서가 곧 굽는 순서, 무리는 한 번에
+	var o := DiningLogic.new()
+	var mk := func(seat: int, grp: int) -> Dictionary:
+		return {"name": "x", "seat": seat, "group": grp, "ordered": false, "fish": "bolak", "size": 18.0, "entry": {"id": "bolak", "size": 18.0},
+			"price": 6000, "state": DiningLogic.GuestState.SEATED, "wait": 3.0, "eat": 0.0, "cooked": false, "quality": "", "patience": 32.0}
+	o.guests = [mk.call(0, 0), mk.call(6, 1), mk.call(7, 1)]
+	_eq(o.order_at(1), "ok", "주문 받으러 감")
+	_eq(o.order_at(2), "going", "같은 무리는 벌써 받으러 가는 중")
+	_eq(o.order_at(0), "ok", "다른 손님도 줄 세움")
+	for i in 200:
+		o.update(1.0 / 30.0)
+	_eq(o.guests.map(func(g): return g.ordered), [true, true, true], "모두 주문 받음")
+	var cooked_first: int = o.cooking[0].guest if not o.cooking.is_empty() else -1
+	_eq(cooked_first in [1, 2], true, "먼저 받은 무리부터 굽기 시작")
+	_eq(o.guests[1].wait < 3.0 + 200.0 / 30.0, true, "주문을 받으면 기다림이 조금 풀림")
+	# 이어 하기: 두 손님 주문을 이어 받으면 홀 자리로 돌아오지 않는다
+	var c := DiningLogic.new()
+	c.guests = [mk.call(10, 0), mk.call(12, 1)]
+	c.order_at(0)
+	c.order_at(1)
+	var home_visits := 0
+	var was_home := true
+	for i in 400:
+		c.update(1.0 / 30.0)
+		var home := c.player.distance_to(DiningLogic.HALL_HOME) < 0.001
+		if home and not was_home:
+			home_visits += 1
+		was_home = home
+	_eq([c.guests[0].ordered, c.guests[1].ordered], [true, true], "둘 다 받음")
+	_eq(home_visits, 1, "다 받고 한 번만 돌아옴")
+	_eq(c.events.any(func(e): return e.type == "chain"), true, "이어 하기 알림")
+	# 주문을 너무 안 받으면 화나서 가고, 생선은 아이스박스로
+	var an := DiningLogic.new()
+	an.guests = [mk.call(0, 0)]
+	for i in 40 * 30:
+		an.update(1.0 / 30.0)
+	_eq([an.angry, an.angry_list[0].reason, an.inventory.size()], [1, "order", 1], "주문을 안 받으면 화나서 감")
+	# 빈 그릇이 남은 테이블에 앉으면 기분이 상한 채로 시작
+	var dt := DiningLogic.new()
+	dt.dirty = {6: 0.0}
+	_eq([dt.cluster_dirty(7), dt.cluster_dirty(0)], [true, false], "빈 그릇이 있는 테이블")
+	# 솜씨가 결과를 바꾼다: 잘하는 사람과 늦게 알아채는 사람 (열 날)
+	var res := {}
+	for react in [0.3, 3.5]:
+		var hearts := 0
+		var idle := 0.0
+		var total := 0.0
+		for day in range(3, 13):
+			var r := DiningLogic.new()
+			r.setup(day, _fish_box(14), ["손님"])
+			var t := 0.0
+			while not r.is_over() and t < 300.0:
+				r.autoplay(1.0 / 30.0, 0.35, react < 1.0, react)
+				if r.idle():
+					idle += 1.0 / 30.0
+				r.update(1.0 / 30.0)
+				t += 1.0 / 30.0
+			total += t
+			hearts += r.served.filter(func(x): return x.heart).size()
+		res[react] = [hearts, idle / total]
+	_eq(res[0.3][0] >= res[3.5][0] * 1.5, true, "잘하면 하트가 훨씬 많음 (%d vs %d)" % [res[0.3][0], res[3.5][0]])
+	_eq(res[0.3][1] < 0.3, true, "할 일 없는 시간이 30%% 아래 (%d%%)" % int(res[0.3][1] * 100.0))
+	print("영업 솜씨: 하트 %d vs %d, 한가함 %d%%" % [res[0.3][0], res[3.5][0], int(res[0.3][1] * 100.0)])
+	# 오늘 목표 별 셋
+	var gl := DiningLogic.new()
+	gl.setup(6, _fish_box(14), ["손님"])
+	_eq(gl.goals.size(), 3, "목표 셋")
+	_eq(gl.goals[0].id, "hearts", "첫째는 하트")
+	_eq(ServiceGoals.pick(6, gl.schedule), gl.goals, "같은 날은 같은 목표")
+	var ids := gl.goals.map(func(g): return g.id)
+	_eq(ids.size(), {ids[0]: 1, ids[1]: 1, ids[2]: 1}.size(), "목표가 겹치지 않음")
+	for g in gl.goals:
+		if g.id in ["hurry", "gourmet", "regular"]:
+			_eq(gl.schedule.any(func(x): return x.kind == g.id), true, "%s 목표는 그 손님이 올 때만" % g.id)
+	_eq(ServiceGoals.stars(gl.goals, gl), 0, "시작할 땐 별 없음")
+	_run_dining(gl, true)
+	var st := ServiceGoals.stars(gl.goals, gl)
+	_eq(st >= 2, true, "잘하면 별 둘 넘게 (%d)" % st)
+	var lazy := DiningLogic.new()
+	lazy.setup(6, _fish_box(14), ["손님"])
+	_run_dining(lazy, false)
+	_eq(ServiceGoals.stars(lazy.goals, lazy), 0, "가만히 있으면 별 없음")
+	_eq(ServiceGoals.progress({"id": "no_angry", "goal": 0}, lazy).failed, true, "화난 손님이 있으면 그 목표는 실패")
+	# 하트 잇기가 끊기면 알림
+	var cb := DiningLogic.new()
+	cb.guests = [mk.call(0, 0)]
+	cb.combo = 3
+	cb._leave_angry(0)
+	_eq(cb.events.any(func(e): return e.type == "combo_break" and e.was == 3), true, "하트 잇기 끊김 알림")
 
 
 ## 특별 손님 여덟 명 (11-25): 말투와 사연
