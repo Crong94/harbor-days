@@ -199,8 +199,11 @@ static func regular_line(name: String, served: bool) -> String:
 
 ## 영업 중 할 일 안내 (화면 위 한 줄). logic은 DiningLogic
 static func hint(logic) -> String:
-	if logic.holding >= 0:
+	if logic.selected >= 0:
 		return "그 요리를 시킨 손님을 눌러요"
+	for gi in logic.guests.size():
+		if logic.wants_order(gi) and not logic.order_reserved(gi):
+			return "\"주문\" 손님을 눌러 주문을 받아요"
 	if not logic.pass_dishes.is_empty():
 		return "나온 접시를 눌러 들어요"
 	if not logic.dirty.is_empty() and not logic.schedule.is_empty():
@@ -208,6 +211,8 @@ static func hint(logic) -> String:
 	for g in logic.guests:
 		if g.state == DiningLogic.GuestState.SEATED:
 			return "세라가 굽는 중이에요. 다 되면 내놓아요"
+	if not logic.schedule.is_empty():
+		return "숨 돌릴 틈이에요. 곧 손님이 몰려와요"
 	return "손님을 기다려요"
 
 
@@ -220,7 +225,8 @@ static func ledger_lines(result: Dictionary) -> Array:
 	var line := "하트 %d" % hearts
 	if not angry.is_empty():
 		var p := angry.filter(func(a): return a.reason == "pass").size()
-		line += " · 화나서 간 손님 %d (접시를 안 날라서 %d, 굽기가 늦어서 %d)" % [angry.size(), p, angry.size() - p]
+		var o := angry.filter(func(a): return a.reason == "order").size()
+		line += " · 화나서 간 손님 %d (주문을 늦게 받아서 %d, 접시를 안 날라서 %d, 굽기가 늦어서 %d)" % [angry.size(), o, p, angry.size() - p - o]
 	out.append(line)
 	var count := {}
 	for x in served:

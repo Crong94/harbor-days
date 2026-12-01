@@ -32,6 +32,8 @@ const DECOR_KIND_NAMES := {"table": "바 (가게 한가운데 U자 바)", "chair
 	"stove": "화구", "hood": "후드", "tool": "조리대 도구", "shelf": "뒷벽 선반", "lamp": "천장 등", "sign": "간판", "light": "줄전구",
 	"bar": "바 위 소품", "wall": "벽 장식", "plant": "화분"}
 var rep_change := 0
+var stars := 0 # 오늘 목표 별 (ServiceGoals)
+var goal_bonus := 0 # 목표 셋 다 이룬 보너스
 
 var _header: GameHeader
 var _dialogue: DialogueBox
@@ -69,7 +71,8 @@ func _ready() -> void:
 		add_child(bg)
 	add_child(UiKit.shade([[0.0, 0.45], [0.12, 0.0], [0.86, 0.0], [1.0, 0.4]], Color("1a1410")))
 
-	GameState.staff.erase("kitchen") # 예전 저장의 주방 알바 자리 (요리는 이제 세라가 늘 맡는다)
+	if str(GameState.staff.get("kitchen", "")) == "sera":
+		GameState.staff.erase("kitchen") # 예전 저장의 주방 알바 자리 (세라는 이제 요리사. 주방 보조 자리는 은비)
 	GameState.time_minutes = maxi(GameState.time_minutes, DayFlow.SHOP_OPEN)
 	GameState.opened_today = true
 	GameState.current_location = "shop"
@@ -174,6 +177,16 @@ func _on_floor_finished(r: Dictionary) -> void:
 		GameState.spend(wage_paid)
 	GameState.earn(int(r.sales))
 	_pay_dish_cost(r.served.size())
+	# 알바는 일한 날이 쌓이면 솜씨가 오른다 (StaffDB.level)
+	for id in GameState.staff.values():
+		if StaffDB.LIST.has(id):
+			GameState.staff_days[id] = int(GameState.staff_days.get(id, 0)) + 1
+	# 오늘 목표 별 (ServiceGoals): 별마다 평판, 셋 다면 보너스
+	stars = int(r.get("stars", 0))
+	rep_change += stars * ServiceGoals.REP
+	if stars >= 3 and r.get("goals", []).size() >= 3:
+		goal_bonus = ServiceGoals.ALL_BONUS
+		GameState.earn(goal_bonus)
 	# 이번 주 도전 (WeekGoals)
 	WeekGoals.add(GameState, "hearts", int(r.get("hearts", 0)))
 	WeekGoals.best(GameState, "combo", int(r.get("best_combo", 0)))
@@ -403,6 +416,11 @@ func _show_ledger() -> void:
 		var note := "세라가 만든 %s" % ServicePlan.dish_name(_pick_dish)
 		_ledger_rows.add_child(_row(special.name, note, "+" + GameState.format_won(special_price), UiKit.SEA))
 		_ledger_rows.add_child(_row("%s 팁" % Orders.call_name(special.name), "", "+" + GameState.format_won(special_tip), UiKit.LEAF))
+	var goals: Array = result.get("goals", [])
+	if not goals.is_empty():
+		var marks := "".join(PackedStringArray(goals.map(func(g): return "★" if g.done else "☆")))
+		var names := ", ".join(PackedStringArray(goals.map(func(g): return ("%s" if g.done else "%s 못함") % g.text)))
+		_ledger_rows.add_child(_row("오늘 목표 " + marks, names, ("+" + GameState.format_won(goal_bonus)) if goal_bonus > 0 else "", UiKit.GOLD_DARK))
 	var bc := int(result.get("best_combo", 0))
 	if bc >= 2:
 		_ledger_rows.add_child(_row("하트 잇기", "가장 길게 %d번 (팁에 포함)" % bc, "", UiKit.CORAL))
@@ -548,7 +566,8 @@ func _build_ledger() -> void:
 	_build_decor_panel()
 
 
-## 알바 관리 창: 알바마다 맡는 일, 일당, 뽑기·그만두게 하기. 한 번 뽑으면 다음 영업부터 매일 나온다
+## 알바 관리 창 (12-01 다시 짬): 위에 자리 수, 아래 알바 카드 목록(끌어서 넘김).
+## 카드: 얼굴, 이름과 역할, 지금 솜씨로 하는 일 한 줄, 일당과 다음 솜씨까지 남은 날, 뽑기/그만두게 하기(못 뽑으면 까닭)
 func _build_staff_panel() -> void:
 	_staff_panel = Control.new()
 	_staff_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -558,54 +577,101 @@ func _build_staff_panel() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_staff_panel.add_child(center)
 	var panel := UiKit.paper_panel(28)
-	panel.custom_minimum_size = Vector2(640, 0)
+	panel.custom_minimum_size = Vector2(660, 0)
 	center.add_child(panel)
 	var v := UiKit.vbox(UiKit.SPACE_MD)
 	panel.add_child(v)
 	v.add_child(UiKit.text("알바 관리", "h1", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(UiKit.text("한 번 뽑으면 그만두게 할 때까지 영업하는 날마다 나와요", "caption", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER))
-	_staff_list = UiKit.vbox(UiKit.SPACE_MD)
-	v.add_child(_staff_list)
+	_staff_slots = UiKit.text("", "label", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(_staff_slots)
+	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
+	scroll.custom_minimum_size = Vector2(0, 760)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	_staff_list = UiKit.vbox(UiKit.SPACE_SM)
+	_staff_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_staff_list)
 	var close := UiKit.action("닫기", "secondary")
 	close.pressed.connect(func(): _staff_panel.hide())
 	v.add_child(close)
 	_staff_panel.hide()
 
 
+var _staff_slots: Label
+
+
 func _open_staff() -> void:
 	for c in _staff_list.get_children():
 		c.queue_free()
+	var slots := StaffDB.slots(GameState.reputation)
+	var used := StaffDB.count(GameState.staff)
+	var nx := StaffDB.next_slot_rep(GameState.reputation)
+	_staff_slots.text = "알바 자리 %d/%d" % [used, slots] + ("  ·  평판 %d이면 한 자리 더" % nx if nx > 0 else "")
 	for id in StaffDB.LIST:
-		var st: Dictionary = StaffDB.LIST[id]
-		var row := UiKit.hbox(UiKit.SPACE_MD)
-		var face := TextureRect.new()
-		face.custom_minimum_size = Vector2(96, 96)
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if ArtSlot.has_art(st.art):
-			face.texture = load(ArtSlot.art_path(st.art))
-		row.add_child(face)
-		var info := UiKit.vbox(2)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_child(UiKit.text("%s · %s · 일당 %s" % [st.name, StaffDB.ROLES[st.role], GameState.format_won(st.wage)], "label", UiKit.INK))
-		info.add_child(UiKit.paragraph(st.desc, "caption", UiKit.INK_SOFT))
-		row.add_child(info)
-		var hired := StaffDB.is_hired(GameState.staff, id)
-		var b := UiKit.action("그만두게 하기" if hired else "뽑기", "secondary" if hired else "primary", true)
+		_staff_list.add_child(_staff_card(id, slots, used))
+	if not _staff_panel.visible:
+		_staff_panel.show()
+		UiKit.fade_in(_staff_panel, 0.2)
+
+
+func _staff_card(id: String, slots: int, used: int) -> PanelContainer:
+	var st: Dictionary = StaffDB.LIST[id]
+	var hired := StaffDB.is_hired(GameState.staff, id)
+	var days := int(GameState.staff_days.get(id, 0))
+	var lv := StaffDB.level(days)
+	var lock := StaffDB.lock_reason(GameState, id)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.chunky(UiKit.GOLD_SOFT if hired else UiKit.PAPER_DEEP, 20, UiKit.SPACE_MD, 4))
+	var row := UiKit.hbox(UiKit.SPACE_MD)
+	card.add_child(row)
+	row.add_child(ArtSlot.make(st.portrait if ArtSlot.has_art(st.portrait) else st.art, st.name, Vector2(96, 96)))
+	var info := UiKit.vbox(2)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head := UiKit.hbox(UiKit.SPACE_SM)
+	head.add_child(UiKit.text(st.name, "title", UiKit.INK))
+	head.add_child(UiKit.badge(StaffDB.ROLES[st.role], UiKit.SEA, UiKit.INK))
+	info.add_child(head)
+	var stars_t := "★".repeat(lv) + "☆".repeat(3 - lv)
+	var eff := UiKit.text("%s  %s" % [stars_t, StaffDB.effect_text(id, lv)], "label", UiKit.INK)
+	eff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(eff)
+	var more := StaffDB.days_to_next(days)
+	var sub := "일당 %s" % GameState.format_won(int(st.wage))
+	if hired:
+		sub += " · " + ("%d일 더 일하면 솜씨가 올라요" % more if more > 0 else "솜씨 최고")
+	var subl := UiKit.text(sub, "caption", UiKit.INK_SOFT)
+	subl.add_theme_font_size_override("font_size", LEDGER_NOTE_PX)
+	info.add_child(subl)
+	row.add_child(info)
+	var b: Button
+	if hired:
+		b = UiKit.action("그만두게\n하기", "secondary", true)
 		b.pressed.connect(_toggle_staff.bind(id))
-		row.add_child(b)
-		_staff_list.add_child(row)
-	_staff_panel.show()
-	UiKit.fade_in(_staff_panel, 0.2)
+	elif not lock.is_empty():
+		b = UiKit.action(lock, "secondary", true)
+		b.disabled = true
+	elif used >= slots:
+		b = UiKit.action("자리 없음", "secondary", true)
+		b.disabled = true
+	else:
+		b = UiKit.action("뽑기", "primary", true)
+		b.pressed.connect(_toggle_staff.bind(id))
+	b.custom_minimum_size = Vector2(150, 64)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(b)
+	return card
 
 
 func _toggle_staff(id: String) -> void:
 	if StaffDB.is_hired(GameState.staff, id):
 		StaffDB.fire(GameState.staff, id)
 	else:
-		StaffDB.hire(GameState.staff, id)
+		StaffDB.hire(GameState.staff, id, StaffDB.slots(GameState.reputation))
 	Sound.play_sfx("tap")
 	_open_staff()
+	if _floor:
+		_floor.prepare() # 뒤에 보이는 가게에도 바로 선다
 
 
 ## 가게 꾸미기 창: 종류마다 물건을 사고, 고른 물건으로 그 종류 자리를 한 번에 바꾼다 (ShopDecor)

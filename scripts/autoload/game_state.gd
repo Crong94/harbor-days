@@ -119,6 +119,8 @@ var service_plan := {}
 var owned_decor: Array = []
 ## 뽑은 알바 {역할: 알바 id} (StaffDB). 한 번 뽑으면 그만두게 할 때까지 매일 나온다
 var staff := {}
+## 알바가 일한 날 {알바 id: 날 수}. 쌓이면 솜씨가 오른다 (StaffDB.level)
+var staff_days := {}
 
 ## 우리 텃밭 (CropDB). 칸 네 개, 칸마다 {} 또는 {"crop": id, "day": 심은 날}
 var garden: Array = CropDB.new_garden()
@@ -141,8 +143,6 @@ const SETTINGS_PATH := "user://settings.cfg"
 var vibration_on := true
 ## 화면 흔들림 (낚시 입질, 챔질, 줄다리기 때 화면이 흔들리고 살짝 확대된다)
 var screen_shake_on := true
-## 저녁 영업 빨리감기 (할 일이 없을 때 저절로, DiningFloor)
-var fast_forward := true
 
 
 func _ready() -> void:
@@ -161,16 +161,10 @@ func set_screen_shake(on: bool) -> void:
 	save_settings()
 
 
-func set_fast_forward(on: bool) -> void:
-	fast_forward = on
-	save_settings()
-
-
 func save_settings(path := SETTINGS_PATH) -> void:
 	var c := ConfigFile.new()
 	c.set_value("feel", "vibration", vibration_on)
 	c.set_value("feel", "screen_shake", screen_shake_on)
-	c.set_value("service", "fast_forward", fast_forward)
 	c.save(path)
 
 
@@ -181,7 +175,6 @@ func load_settings(path := SETTINGS_PATH) -> void:
 		return
 	vibration_on = bool(c.get_value("feel", "vibration", vibration_on))
 	screen_shake_on = bool(c.get_value("feel", "screen_shake", screen_shake_on))
-	fast_forward = bool(c.get_value("service", "fast_forward", fast_forward))
 
 
 ## 진행 저장 (SaveGame). 마을 지도에 올 때마다 자동으로 부른다
