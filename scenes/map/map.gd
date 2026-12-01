@@ -352,9 +352,10 @@ func _rebuild_pins() -> void:
 		_pins[id].queue_free()
 	_pins.clear()
 	for id in Locations.LIST:
-		if not Locations.is_visible(id, GameState.flags):
-			continue # 아직 못 가는 곳은 아무것도 띄우지 않는다 (11-19 사용자 요청. 예전엔 검은 점)
-		var p := _make_pin(id)
+		var teased := Locations.is_teased(id, GameState.flags)
+		if not teased and not Locations.is_visible(id, GameState.flags):
+			continue # 아직 못 가는 곳은 아무것도 띄우지 않는다 (11-19 사용자 요청. 예전엔 검은 점). 그림에 건물이 있는 곳만 흐린 핀 (12-02)
+		var p := _make_lock_pin(id) if teased else _make_pin(id)
 		_pins[id] = p
 		_world.add_child(p)
 	_layout_pins.call_deferred()
@@ -403,6 +404,57 @@ func _make_pin(id: String) -> Control:
 	var mark := Errands.mark_at(GameState, id, GameState.time_minutes)
 	if not mark.is_empty():
 		_dress_quest_pin(b, normal, hover, Friends.who_at(id, GameState.time_minutes, GameState.flags), mark)
+	return b
+
+
+## 잠긴 곳 핀 (12-02): 흐린 알약에 이름, 오른쪽 위에 회색 ? 배지. 누르면 시트에 해금 조건이 나온다.
+## assets/art/icon_lock.png가 들어오면 ? 대신 자물쇠 그림
+func _make_lock_pin(id: String) -> Control:
+	var loc := Locations.get_loc(id)
+	var b := Button.new()
+	b.text = GameState.line(loc.name)
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_override("font", UiKit.font("cute"))
+	b.add_theme_font_size_override("font_size", 18)
+	var normal := UiKit.chunky(Color(UiKit.GLASS_STRONG, 0.8), UiKit.RADIUS_PILL, 0, 3, Color(UiKit.OUTLINE, 0.6))
+	normal.content_margin_left = 14
+	normal.content_margin_right = 20
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 8
+	var hover := normal.duplicate()
+	hover.bg_color = Color(UiKit.GLASS_STRONG, 0.92)
+	var focus := UiKit.box(Color.TRANSPARENT, UiKit.RADIUS_PILL, UiKit.SUN, 3, 0)
+	focus.set_expand_margin_all(4)
+	for st in ["normal", "pressed"]:
+		b.add_theme_stylebox_override(st, normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("focus", focus)
+	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color(UiKit.FOAM, 0.82))
+	b.tooltip_text = GameState.line(loc.get("hint", "아직 갈 수 없어요"))
+	b.pressed.connect(_on_pin_pressed.bind(id))
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_stylebox_override("panel", UiKit.box(UiKit.GRAY_DARK, 13, UiKit.FOAM_SOFT, 2, 0))
+	badge.custom_minimum_size = Vector2(26, 26)
+	if ArtSlot.has_art("icon_lock"):
+		var ic := TextureRect.new()
+		ic.texture = load(ArtSlot.art_path("icon_lock"))
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(ic)
+	else:
+		var q := UiKit.text("?", "label", UiKit.FOAM, HORIZONTAL_ALIGNMENT_CENTER)
+		q.add_theme_font_override("font", UiKit.font("cute"))
+		q.add_theme_font_size_override("font_size", 16)
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge.add_child(q)
+	b.add_child(badge)
+	var place := func(): badge.position = Vector2(b.size.x - 18.0, -10.0)
+	b.resized.connect(place)
+	place.call_deferred()
 	return b
 
 
@@ -743,6 +795,9 @@ func _fill_sheet_head(id: String, here: bool, travel: int, arrive: int) -> void:
 
 
 func _select(id: String) -> void:
+	if not Locations.is_unlocked(id, GameState.flags):
+		_select_locked(id)
+		return
 	Story.sync(GameState)
 	Sound.play_sfx("tap", 0.05, -6.0)
 	_selected = id
@@ -826,6 +881,35 @@ func _select(id: String) -> void:
 	_sheet.show()
 	_dock.hide()
 	_go_btn.grab_focus()
+	_settle_sheet.call_deferred(id, was_open)
+
+
+## 잠긴 곳을 누르면: 이름, "잠김" 칩, 어떻게 열리는지 안내. 가기 단추는 막아 둔다
+func _select_locked(id: String) -> void:
+	Sound.play_sfx("tap", 0.05, -6.0)
+	_selected = id
+	var loc := Locations.get_loc(id)
+	_action = ""
+	_sheet_title.text = GameState.line(loc.name)
+	_sheet_desc.text = GameState.line(loc.desc)
+	_go_btn.text = "아직 갈 수 없어요"
+	_go_btn.disabled = true
+	for c in _extras.get_children():
+		c.queue_free()
+	for c in _sheet_thumb.get_children():
+		c.queue_free()
+	_sheet_thumb.add_child(UiKit.map_thumb(loc.pos, 112))
+	for c in _sheet_chips.get_children():
+		c.queue_free()
+	_sheet_chips.add_child(UiKit.info_chip("?", "잠김", "mute"))
+	for c in _sheet_note.get_children():
+		c.queue_free()
+	_sheet_note.add_child(UiKit.callout(GameState.line(loc.get("hint", "이야기가 더 이어지면 열려요")), "info"))
+	_sheet_note.visible = true
+	var was_open := _sheet.visible
+	_sheet.modulate.a = 1.0 if was_open else 0.0
+	_sheet.show()
+	_dock.hide()
 	_settle_sheet.call_deferred(id, was_open)
 
 

@@ -631,6 +631,21 @@ func _test_locations() -> void:
 		var c := Locations.zone_center(z, {})
 		_eq(c.x > 0.0 and c.x < 1.0 and c.y > 0.0 and c.y < 1.0, true, "%s 구역 가운데 범위" % z)
 	_eq(Locations.zone_center("harbor", {}).y < Locations.zone_center("shore", {}).y, true, "항구가 바닷가보다 북쪽(위)")
+	for id in Locations.TEASE:
+		_eq(not Locations.get_loc(id).unlock.is_empty() and not str(Locations.get_loc(id).get("hint", "")).is_empty(), true, "%s 잠긴 곳에 해금 안내" % id)
+	_eq(Locations.is_teased("hall", {}), true, "잠긴 회관은 흐린 핀")
+	_eq(Locations.is_teased("hall", {"hall_open": true}), false, "열리면 보통 핀")
+	_eq(Locations.is_teased("cave", {}), false, "숨은 곳은 안내 핀도 없음")
+	# 길 따라 이동 (12-02)
+	for id in Locations.LIST:
+		_eq(Locations.LOC_NODE.has(id) and Locations.ROAD_NODES.has(Locations.LOC_NODE[id]), true, "%s 길 갈림점 있음" % id)
+		_eq(Locations.road_px(Locations.LOC_NODE["shop"], Locations.LOC_NODE[id]) < INF, true, "%s 가게에서 길로 이어짐" % id)
+	for e in Locations.ROAD_EDGES:
+		_eq(Locations.ROAD_NODES.has(e[0]) and Locations.ROAD_NODES.has(e[1]) and float(e[2]) >= 1.0, true, "길 %s-%s" % [e[0], e[1]])
+	var straight: float = (Locations.get_loc("home").pos * Locations.MAP_PX).distance_to(Locations.get_loc("breakwater").pos * Locations.MAP_PX) / Locations.MAP_PX.y
+	_eq(Locations.travel_distance("home", "breakwater") >= straight, true, "길 따라 거리는 곧은 거리보다 길다")
+	_eq(Locations.travel_minutes("shop", "breakwater") >= 10 and Locations.travel_minutes("shop", "breakwater") <= 25, true, "식당에서 방파제 10~25분")
+	_eq(Locations.travel_minutes("home", "grandma") <= 10, true, "옆집 할머니 집은 가깝다")
 	_eq(Locations.travel_minutes("shop", "island") > Locations.travel_minutes("shop", "rocks"), true, "섬은 배 시간 추가")
 	_eq(Locations.is_unlocked("shop", {}), true, "식당은 처음부터 열림")
 	_eq(Locations.is_unlocked("rocks", {}), false, "갯바위는 잠김")
