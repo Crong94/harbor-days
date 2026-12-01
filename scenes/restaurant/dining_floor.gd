@@ -36,7 +36,12 @@ const STAND_CELL := 1
 ## 앉은 시트 px → 배경 px (그림 세션 확인 그림의 K. 바른 자세 시트를 이 배율로 놓으면 의자 크기와 맞는다)
 const SEAT_K := 0.46
 ## 시트 칸 아래 빈 여백 (칸 높이 비율). 발끝이 자리에 닿게 이만큼 내려 그린다
-const FOOT := {"sd/walk": 0.146, "sd/stand": 0.146, "sd/serve_walk": 0.146, "staff/yeoul_sd_walk": 0.098, "staff/yeoul_sd_react": 0.012, "staff/sera_sd_react": 0.031}
+const FOOT := {"sd/walk": 0.146, "sd/stand": 0.146, "sd/serve_walk": 0.146, "staff/yeoul_sd_walk": 0.098, "staff/yeoul_sd_react": 0.012, "staff/sera_sd_react": 0.031,
+	# 새 알바 넷 (12-01 그림 세션, 시트에서 잰 발밑 빈 여백)
+	"staff/taemin_sd_walk": 0.097, "staff/taemin_sd_react": 0.013, "staff/taemin_sd_work": 0.033,
+	"staff/eunbi_sd_walk": 0.095, "staff/eunbi_sd_react": 0.013, "staff/eunbi_sd_work": 0.033,
+	"staff/bonghui_sd_walk": 0.097, "staff/bonghui_sd_react": 0.013, "staff/bonghui_sd_work": 0.035,
+	"staff/jiwoo_sd_walk": 0.097, "staff/jiwoo_sd_react": 0.013, "staff/jiwoo_sd_work": 0.033}
 const SEAT_LIFT := 30.0 # 앉은 그림이 없어 서 있는 그림으로 대신할 때 발을 자리보다 이만큼 위에
 const DISH := 44.0
 const NIGHT_DIM := Color(0.85, 0.85, 0.85)
@@ -804,8 +809,8 @@ const SERA_CHEER := {3: "좋아요, 그 기세로!", 5: "손님들 표정 좀 �
 var _combo_pulse := 0.0
 var _banner := {} # {t, text, sub}
 var _host_greet := 0.0
-## 제자리 알바 자리 (발끝): 안내는 문 왼쪽, 주방 보조는 세라 왼쪽 조리대 뒤
-const STAND_SPOTS := {"host": Vector2(410 / 982.0, 1235 / 1602.0), "kitchen": Vector2(660 / 982.0, 505 / 1602.0)}
+## 제자리 알바 자리 (발끝): 안내는 문 오른쪽 안, 주방 보조는 세라 왼쪽 조리대 뒤
+const STAND_SPOTS := {"host": Vector2(572 / 982.0, 1234 / 1602.0), "kitchen": Vector2(660 / 982.0, 505 / 1602.0)}
 ## 자동 플레이 (화면 찍기와 시연용). 0 이상이면 그 초만큼 늦게 알아채며 저절로 논다
 var autoplay_react := -1.0
 

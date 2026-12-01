@@ -718,7 +718,7 @@ func _finish_task(t: Dictionary) -> void:
 const STAFF_HOMES := {
 	"serve": Vector2(140 / W, 496 / H), # 주인공 왼쪽
 	"order": Vector2(545 / W, 740 / H), # 가운데 통로 위
-	"clean": Vector2(240 / W, 1005 / H), # 창가 아래 통로
+	"clean": Vector2(850 / W, 820 / H), # 카운터 아래 오른쪽 빈 바닥 (12-01 화면 확인: 창가 통로는 손님과 겹쳤다)
 }
 
 var walkers: Array = [] # [{role, id, wait, home, pos, path, dir, task, dish, dirty, bow}]
