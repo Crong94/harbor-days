@@ -60,7 +60,8 @@ godot --headless --path . --export-release "Web" build/web/index.html  # 웹 빌
 - 뽑는 순서: ① 설정화 ② 낚시 자세 ③ 볼락 ④ 망상어, 노래미 ⑤ 마을 지도 ⑥ 방파제 낮 ⑦ 방파제 밤 ⑧ 식당 외관 ⑨ 식당 내부 낮 ⑩ 식당 내부 밤 ⑪ 항구
 - 화풍: 둥글고 귀여운 코지 (굵고 둥근 남보라 외곽선, 단순한 면, 볼터치, 파스텔). 기준 그림은 `docs/ref/SD_설정화_3면.png`(주인공)와 물고기 시트(`assets/art/fish_bolak.png`)
 - 낚시터 날씨 배경: `bg_fishing_[rocks_]<시각>_v_<cloudy|rain|windy>`. 원본 그림을 ChatGPT에 올려 날씨만 바꿔 받는다(구도 어긋남 0px 확인). 원본은 `docs/ref/날씨배경/`
-- 지금 임시 그림: 낚시 배경(`bg_fishing_night`, `bg_fishing_day`), 지도(`map_village`), 낚시방(`bg_tackle_shop`)은 바다 한 접시 그림이다. 오늘의 바다 전용 세로 그림으로 바꾼다
+- 지금 임시 그림: 낚시 배경(`bg_fishing_night`, `bg_fishing_day`), 낚시방(`bg_tackle_shop`)은 바다 한 접시 그림이다. 오늘의 바다 전용 세로 그림으로 바꾼다
+- 마을 지도 `map_village.png`는 2026-12-02부터 세로 2:3(1024x1536) 그림이다. 위가 북, 오른쪽이 동쪽 바다. 원본은 드라이브 ref의 `map_village_세로_v2`. 핀은 `locations.gd`, 텃밭 이랑 조각은 `tools/make_garden_rows.py`로 세로 지도 텃밭에 원근을 맞춘다
 
 ## 바다 한 접시 (이전 게임) 자료
 - 사용자가 직접 만든 이전 게임이라 그림, 소리, 데이터를 가져와 써도 된다. Godot 4 + C# 게임이었다

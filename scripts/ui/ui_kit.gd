@@ -998,7 +998,7 @@ static func map_thumb(pos: Vector2, px := 104, zoom := 0.1) -> Control:
 	if ArtSlot.has_art("map_village"):
 		var tex: Texture2D = load(ArtSlot.art_path("map_village"))
 		var sz := tex.get_size()
-		var side := sz.x * zoom
+		var side := maxf(sz.x, sz.y) * zoom
 		var c := pos * sz + Vector2(0, side * 0.3) # 핀은 지붕 위에 서 있어서 건물은 그 아래에 있다
 		var r := Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side))
 		r.position = r.position.clamp(Vector2.ZERO, sz - r.size)

@@ -6,8 +6,12 @@
       0번이 뒤쪽(위) 이랑, 3번이 앞쪽(아래) 이랑. 게임은 0번부터 차례로 그린다.
       조각이 놓일 지도 위 자리는 맨 끝에 출력하는 PLOT_RECT (scripts/data/crop_db.gd에 적는다)
 
-사용법: python tools/make_garden_rows.py
+12-02 세로 지도: 텃밭 그림은 가로 지도에서 받은 그대로 두고, 텃밭 네 모서리를 세로 지도의 텃밭 네 모서리(MAP_QUAD)로
+      원근 변환해 덮는다. 세로 지도 텃밭 전용 그림을 새로 받으면 그 그림 기준으로 모서리만 다시 잰다.
+
+사용법: python tools/make_garden_rows.py [텃밭그림 폴더]
 """
+import sys
 import glob
 import os
 
@@ -25,6 +29,8 @@ TOP_RIGHT = (722, 455)
 BOTTOM_LEFT = (300, 548)
 BOTTOM_RIGHT = (610, 628)
 ROWS = 4
+# 세로 지도(map_village.png, 1024x1536) 위 텃밭 흙판 네 모서리 (TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT 순)
+MAP_QUAD = ((761, 775), (850, 791), (701, 856), (827, 876))
 LIFT_BACK = 70  # 맨 뒤 이랑은 키 큰 작물이 텃밭 위로 솟아도 보이게 위로 넉넉히
 LIFT = 20  # 나머지 이랑은 앞 이랑을 조금만 덮게
 
@@ -45,28 +51,48 @@ def row_mask(k):
     return m
 
 
+def perspective_coeffs(out_pts, in_pts):
+    """PIL PERSPECTIVE 계수: 출력 좌표(out_pts)를 입력 좌표(in_pts)로 보내는 변환"""
+    import numpy as np
+    a, b = [], []
+    for (x, y), (u, v) in zip(out_pts, in_pts):
+        a.append([x, y, 1, 0, 0, 0, -u * x, -u * y])
+        a.append([0, 0, 0, x, y, 1, -v * x, -v * y])
+        b += [u, v]
+    return np.linalg.solve(np.array(a, float), np.array(b, float)).tolist()
+
+
 def main():
+    src = sys.argv[1] if len(sys.argv) > 1 else SRC
     os.makedirs(OUT, exist_ok=True)
     masks = [row_mask(k) for k in range(ROWS)]
-    union = masks[0]
-    for m in masks[1:]:
+    # 지도 위 넉넉한 틀 (맨 뒤 이랑이 위로 솟는 자리까지)
+    xs = [p[0] for p in MAP_QUAD]
+    ys = [p[1] for p in MAP_QUAD]
+    fx0, fy0 = min(xs) - 10, min(ys) - 40
+    fx1, fy1 = max(xs) + 10, max(ys) + 10
+    fw, fh = fx1 - fx0, fy1 - fy0
+    out_q = [(x - fx0, y - fy0) for x, y in MAP_QUAD]
+    in_q = [TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT]
+    coeffs = perspective_coeffs(out_q, in_q)
+    warp = lambda im: im.transform((fw, fh), Image.PERSPECTIVE, coeffs, Image.BICUBIC)
+    wmasks = [warp(m).filter(ImageFilter.GaussianBlur(0.5)) for m in masks]
+    union = wmasks[0]
+    for m in wmasks[1:]:
         union = ImageChops.lighter(union, m)
-    s = PATCH / REF
-    small = [m.resize((PATCH, PATCH), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.6)) for m in masks]
-    bx0, by0, bx1, by1 = union.resize((PATCH, PATCH)).getbbox()
-    bx0, by0 = max(0, bx0 - 2), max(0, by0 - 2)
-    bx1, by1 = min(PATCH, bx1 + 2), min(PATCH, by1 + 2)
-    files = sorted(glob.glob(os.path.join(SRC, "garden_*_*.png")))
+    bx0, by0, bx1, by1 = union.point(lambda v: 255 if v > 8 else 0).getbbox()
+    bx0, by0 = max(0, bx0 - 1), max(0, by0 - 1)
+    bx1, by1 = min(fw, bx1 + 1), min(fh, by1 + 1)
+    files = sorted(glob.glob(os.path.join(src, "garden_*_*.png")))
     for f in files:
         name = os.path.splitext(os.path.basename(f))[0][len("garden_"):]
-        img = Image.open(f).convert("RGB").resize((PATCH, PATCH), Image.LANCZOS)
-        for k, m in enumerate(small):
+        img = warp(Image.open(f).convert("RGB").resize((REF, REF), Image.LANCZOS))
+        for k, m in enumerate(wmasks):
             piece = img.copy()
             piece.putalpha(m)
             piece.crop((bx0, by0, bx1, by1)).save(os.path.join(OUT, f"{name}_{k}.png"), optimize=True)
         print(name)
-    print("PLOT_RECT := Rect2(%d, %d, %d, %d)" % (PATCH_ORIGIN[0] + bx0, PATCH_ORIGIN[1] + by0, bx1 - bx0, by1 - by0))
-    _ = s
+    print("PLOT_RECT := Rect2(%d, %d, %d, %d)" % (fx0 + bx0, fy0 + by0, bx1 - bx0, by1 - by0))
 
 
 if __name__ == "__main__":

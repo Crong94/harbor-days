@@ -1,16 +1,17 @@
 extends Control
 ## 물빛울포 마을 지도. 화면보다 큰 가로 지도를 손가락(마우스)으로 끌어 둘러보고, 장소 핀을 골라 이동한다.
-## 지도 그림: assets/art/map_village.png (가로 3:2 확장 지도). 핀 위치는 scripts/data/locations.gd
+## 지도 그림: assets/art/map_village.png (세로 2:3 지도, 12-02). 핀 위치는 scripts/data/locations.gd
 ##
 ## 구성: 맨 위 공통 헤더(고정) / 끌어서 움직이는 지도와 핀 / 아래 종이 시트(장소 정보와 이동)
-## 지도는 화면 높이의 MAP_SCREENS배 크기로 보여 준다. 처음에는 지금 있는 곳을 가운데에 둔다.
+## 지도는 화면 너비의 MAP_SCREENS배 너비로 보여 준다 (위아래로 주로 끌고 옆으로는 조금). 처음에는 지금 있는 곳을 가운데에 둔다.
 
 const SERVICE_SCENE := "res://scenes/restaurant/service.tscn"
 const TOWN_SCENE := "res://scenes/town/town_market.tscn"
 ## 지도 높이를 화면 높이의 몇 배로 보여 줄지
-const MAP_SCREENS := 1.2
+const MAP_SCREENS := 1.5
 ## 이만큼 움직여야 끌기로 본다 (그보다 적으면 탭)
 const DRAG_START := 12.0
+const TOP_SLACK := 70.0
 ## 손을 뗀 뒤 미끄러짐이 줄어드는 정도 (1초에 남는 비율)
 const FLING_KEEP := 0.02
 
@@ -44,6 +45,12 @@ var _moved := false # 이번 누름이 끌기였으면 핀 탭을 무시한다
 var _velocity := Vector2.ZERO
 var _focus_tween: Tween
 var _drawer: DayDrawer
+var _zone_btns := {} # 구역 id → 칩 단추 (위쪽 구역 줄)
+var _zone := "" # 지금 보고 있는 구역
+var _dock: PanelContainer # 아래 엄지 줄: 지금 여기 / 오늘 할 일 / 다음 할 일
+var _todo_btn: Button
+var _step_btn: Button
+var _step_target := ""
 var _dialogue: DialogueBox # 이야기 사건과 잡담 (처음 쓸 때 만든다)
 ## 시트의 덧붙은 버튼들 (11-19): 선물하기(Friends), 앱 만들어 주기(AppWork), 세라와 요리 연구(Menu)
 var _extras: VBoxContainer
@@ -100,7 +107,9 @@ func _ready() -> void:
 	_build_sheet()
 	_build_toast()
 	# 하루 서랍 (오른쪽 끝 탭). 줄을 누르면 그 장소를 고른다
+	_build_dock()
 	_drawer = DayDrawer.new()
+	_drawer.show_tab = false
 	add_child(_drawer)
 	_drawer.picked.connect(func(id: String):
 		if Locations.is_unlocked(id, GameState.flags):
@@ -140,8 +149,8 @@ func _autosave() -> void:
 # ─── 지도 크기와 위치 ───────────────────────────────
 
 func _map_size() -> Vector2:
-	var ts := _map.texture.get_size() if _map.texture else Vector2(1536, 1024)
-	var k := size.y * MAP_SCREENS / ts.y
+	var ts := _map.texture.get_size() if _map.texture else Vector2(1024, 1536)
+	var k := maxf(size.x * MAP_SCREENS / ts.x, size.y / ts.y)
 	return ts * k
 
 
@@ -149,7 +158,7 @@ func _layout_world() -> void:
 	var ms := _map_size()
 	_world.size = ms
 	_map.size = ms
-	var ts := _map.texture.get_size() if _map.texture else Vector2(1536, 1024)
+	var ts := _map.texture.get_size() if _map.texture else Vector2(1024, 1536)
 	_garden_layer.position = CropDB.PLOT_RECT.position / ts * ms
 	_garden_layer.size = CropDB.PLOT_RECT.size / ts * ms
 	_layout_pins()
@@ -159,7 +168,8 @@ func _layout_world() -> void:
 ## 지도를 끌 수 있는 범위로 묶는다 (지도 밖 빈 곳이 보이지 않게)
 func _clamp_pos(p: Vector2) -> Vector2:
 	var ms := _world.size
-	return Vector2(clampf(p.x, minf(size.x - ms.x, 0.0), 0.0), clampf(p.y, minf(size.y - ms.y, 0.0), 0.0))
+	# 위로는 TOP_SLACK만큼 더 내려올 수 있다: 지도 맨 위 장소(전망대)가 구역 칩 줄에 가리지 않게
+	return Vector2(clampf(p.x, minf(size.x - ms.x, 0.0), 0.0), clampf(p.y, minf(size.y - ms.y, 0.0), TOP_SLACK))
 
 
 ## 장소를 보이는 영역(헤더 아래, 시트 위) 가운데로 옮긴다
@@ -167,10 +177,20 @@ func _center_on(id: String, animate := true) -> void:
 	var loc := Locations.get_loc(id)
 	if loc.is_empty():
 		return
-	var top := GameHeader.BOTTOM
-	var bottom := size.y - (_sheet.size.y + 32.0 if _sheet and _sheet.visible else 0.0)
+	_center_on_point(loc.pos, animate)
+
+
+## 지도 위 한 점(0~1 비율)을 보이는 영역(구역 줄 아래, 시트나 엄지 줄 위) 가운데로
+func _center_on_point(pos: Vector2, animate := true) -> void:
+	var top := GameHeader.BOTTOM + 70.0
+	var cover := 0.0
+	if _sheet and _sheet.visible:
+		cover = _sheet.size.y + 32.0
+	elif _dock and _dock.visible:
+		cover = _dock.size.y + 32.0
+	var bottom := size.y - cover
 	var target_screen := Vector2(size.x / 2.0, (top + bottom) / 2.0 + 30.0)
-	var target := _clamp_pos(target_screen - loc.pos * _world.size)
+	var target := _clamp_pos(target_screen - pos * _world.size)
 	_velocity = Vector2.ZERO
 	if _focus_tween:
 		_focus_tween.kill()
@@ -220,6 +240,7 @@ func _input(event: InputEvent) -> void:
 			_moved = true
 		if _dragging:
 			_world.position = _clamp_pos(_world.position + mm.relative)
+			_track_zone()
 			_velocity = _velocity.lerp(mm.relative / maxf(get_process_delta_time(), 0.001), 0.5)
 			get_viewport().set_input_as_handled()
 
@@ -231,6 +252,10 @@ func _can_drag_from(p: Vector2) -> bool:
 		return false
 	if _sheet.visible and _sheet.get_global_rect().has_point(p):
 		return false
+	if _dock and _dock.visible and _dock.get_global_rect().has_point(p):
+		return false
+	if p.y < GameHeader.BOTTOM + 70.0:
+		return false # 구역 칩 줄
 	return true
 
 
@@ -243,6 +268,7 @@ func _process(delta: float) -> void:
 		return
 	_world.position = _clamp_pos(_world.position + _velocity * delta)
 	_velocity *= pow(FLING_KEEP, delta)
+	_track_zone()
 
 
 # ─── 걷는 주민 ──────────────────────────────────────
@@ -332,6 +358,7 @@ func _rebuild_pins() -> void:
 		_pins[id] = p
 		_world.add_child(p)
 	_layout_pins.call_deferred()
+	_refresh_dock()
 
 
 func _make_pin(id: String) -> Control:
@@ -365,6 +392,12 @@ func _make_pin(id: String) -> Control:
 	b.add_theme_color_override("font_pressed_color", UiKit.INK)
 	b.add_theme_color_override("font_hover_pressed_color", UiKit.INK)
 	b.tooltip_text = GameState.line(loc.desc)
+	# 장소 아이콘 (12-01 개편). assets/art/pin_<id>.png가 들어오면 이름 왼쪽에 보인다
+	if ArtSlot.has_art("pin_" + id):
+		b.icon = load(ArtSlot.art_path("pin_" + id))
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 40)
+		b.add_theme_constant_override("h_separation", 8)
 	b.pressed.connect(_on_pin_pressed.bind(id))
 	UiKit._add_press_motion(b)
 	var mark := Errands.mark_at(GameState, id, GameState.time_minutes)
@@ -516,15 +549,108 @@ func _on_pin_pressed(id: String) -> void:
 func _build_top_bar() -> void:
 	_header = GameHeader.new()
 	add_child(_header)
-	# 헤더 아래 마을 이름 (지도 위 스티커 글자)
-	var town := UiKit.text("물빛울포", "h2", UiKit.FOAM)
-	UiKit.outlined(town, 10)
-	town.position = Vector2(26, GameHeader.BOTTOM + 8.0)
-	add_child(town)
+	# 헤더 아래 구역 칩 줄 (12-01 지도 개편). 누르면 그 구역으로 지도가 미끄러져 간다
+	var track := UiKit.tab_track()
+	track.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	track.offset_left = 16
+	track.offset_right = -16
+	track.offset_top = GameHeader.BOTTOM + 8.0
+	add_child(track)
+	var row := UiKit.hbox(UiKit.SPACE_XS)
+	track.add_child(row)
+	for z in Locations.ZONES:
+		var b := UiKit.tab_button(z[1])
+		b.add_theme_font_size_override("font_size", 21)
+		b.custom_minimum_size.y = 50
+		b.pressed.connect(_go_zone.bind(z[0]))
+		row.add_child(b)
+		_zone_btns[z[0]] = b
+	_set_zone(Locations.zone_of(GameState.current_location))
 
 
 func _refresh_hud() -> void:
 	_header.refresh()
+	_refresh_dock()
+
+
+func _go_zone(z: String) -> void:
+	_set_zone(z)
+	if _sheet.visible:
+		_close_sheet()
+	Sound.play_sfx("tap", 0.05, -6.0)
+	_center_on_point(Locations.zone_center(z, GameState.flags))
+
+
+func _set_zone(z: String) -> void:
+	_zone = z
+	for k in _zone_btns:
+		_zone_btns[k].set_pressed_no_signal(k == z)
+
+
+## 끌어서 본 곳에 맞춰 구역 칩을 바꾼다: 화면 가운데에서 가장 가까운 구역
+func _track_zone() -> void:
+	if _world.size.x <= 0.0:
+		return
+	var mid := (size / 2.0 - _world.position) / _world.size
+	var best := ""
+	var best_d := INF
+	for z in Locations.ZONES:
+		var c := Locations.zone_center(z[0], GameState.flags)
+		var d := Vector2((c.x - mid.x) * Locations.MAP_ASPECT, c.y - mid.y).length()
+		if d < best_d:
+			best_d = d
+			best = z[0]
+	if best != _zone:
+		_set_zone(best)
+
+
+# ─── 아래 엄지 줄 (12-01) ───────────────────────────
+# 지금 여기 / 오늘 할 일 (챙길 것 수) / 다음 할 일 큰 단추. 시트가 열리면 숨는다
+
+func _build_dock() -> void:
+	_dock = PanelContainer.new()
+	_dock.add_theme_stylebox_override("panel", UiKit.glass_box(UiKit.SPACE_MD, UiKit.RADIUS_LG, true))
+	_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_dock.offset_left = 12
+	_dock.offset_right = -12
+	_dock.offset_top = -16
+	_dock.offset_bottom = -16
+	_dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_dock)
+	var row := UiKit.hbox(UiKit.SPACE_SM)
+	_dock.add_child(row)
+	var here := UiKit.action("지금 여기", "secondary", true)
+	here.custom_minimum_size = Vector2(0, 64)
+	here.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	here.pressed.connect(func():
+		_set_zone(Locations.zone_of(GameState.current_location))
+		_center_on(GameState.current_location))
+	row.add_child(here)
+	_todo_btn = UiKit.action("오늘 할 일", "sun", true)
+	_todo_btn.custom_minimum_size = Vector2(0, 64)
+	_todo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_todo_btn.pressed.connect(func(): _drawer.open())
+	row.add_child(_todo_btn)
+	_step_btn = UiKit.action("", "primary", true)
+	_step_btn.custom_minimum_size = Vector2(0, 64)
+	_step_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_step_btn.size_flags_stretch_ratio = 1.4
+	_step_btn.pressed.connect(func():
+		if not _step_target.is_empty():
+			_select(_step_target))
+	row.add_child(_step_btn)
+	_refresh_dock()
+
+
+func _refresh_dock() -> void:
+	if not _dock:
+		return
+	var n := DayBrief.gold_count(GameState)
+	_todo_btn.text = "오늘 할 일 %d" % n if n > 0 else "오늘 할 일"
+	var step := DayBrief.next_step(GameState) if GameState.has_flag("first_guest_done") else {}
+	_step_target = step.get("target", "")
+	_step_btn.text = step.get("label", "")
+	_step_btn.visible = not _step_target.is_empty() and Locations.is_unlocked(_step_target, GameState.flags)
 
 
 # ─── 아래 시트 ──────────────────────────────────────
@@ -698,6 +824,7 @@ func _select(id: String) -> void:
 	var was_open := _sheet.visible
 	_sheet.modulate.a = 1.0 if was_open else 0.0
 	_sheet.show()
+	_dock.hide()
 	_go_btn.grab_focus()
 	_settle_sheet.call_deferred(id, was_open)
 
@@ -729,6 +856,7 @@ func on_back() -> bool:
 
 func _close_sheet() -> void:
 	_sheet.hide()
+	_dock.show()
 	_selected = ""
 
 
@@ -879,8 +1007,8 @@ func _play_story(lines: Array, then: Callable) -> void:
 func _build_toast() -> void:
 	var holder := CenterContainer.new()
 	holder.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	holder.offset_top = GameHeader.BOTTOM + 56.0
-	holder.offset_bottom = GameHeader.BOTTOM + 112.0
+	holder.offset_top = GameHeader.BOTTOM + 84.0
+	holder.offset_bottom = GameHeader.BOTTOM + 140.0
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
 	_toast = UiKit.glass_panel(0, UiKit.RADIUS_PILL, true)

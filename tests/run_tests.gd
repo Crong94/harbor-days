@@ -623,6 +623,14 @@ func _test_locations() -> void:
 	_eq(Locations.is_visible("rocks", {"learned_tide": true}), true, "열리면 보임")
 	_eq(Locations.travel_minutes("shop", "breakwater"), Locations.travel_minutes("breakwater", "shop"), "이동 시간 대칭")
 	_eq(Locations.travel_minutes("shop", "breakwater") % 5, 0, "5분 단위")
+	# 구역 (12-01 지도 개편)
+	var zone_ids: Array = Locations.ZONES.map(func(z): return z[0])
+	for id in Locations.LIST:
+		_eq(Locations.zone_of(id) in zone_ids, true, "%s 구역 있음" % id)
+	for z in zone_ids:
+		var c := Locations.zone_center(z, {})
+		_eq(c.x > 0.0 and c.x < 1.0 and c.y > 0.0 and c.y < 1.0, true, "%s 구역 가운데 범위" % z)
+	_eq(Locations.zone_center("harbor", {}).y < Locations.zone_center("shore", {}).y, true, "항구가 바닷가보다 북쪽(위)")
 	_eq(Locations.travel_minutes("shop", "island") > Locations.travel_minutes("shop", "rocks"), true, "섬은 배 시간 추가")
 	_eq(Locations.is_unlocked("shop", {}), true, "식당은 처음부터 열림")
 	_eq(Locations.is_unlocked("rocks", {}), false, "갯바위는 잠김")
@@ -1318,6 +1326,17 @@ func _test_brief() -> void:
 	gs.money = 1000
 	gs.day = 34
 	_eq(DayBrief.build(gs).stats[2].tone, "bad", "상환 못 할 것 같으면 빨강")
+	# 지도 아래 큰 단추 (12-01)
+	gs.time_minutes = 7 * 60
+	gs.day_fished = false
+	gs.opened_today = false
+	_eq(DayBrief.next_step(gs).target, "breakwater", "아침엔 큰 단추가 낚시")
+	_eq(DayBrief.next_step(gs).label, "낚시 가기", "낚시 단추 이름")
+	gs.opened_today = true
+	gs.time_minutes = 22 * 60 + 30
+	var late := DayBrief.next_step(gs)
+	_eq(Locations.LIST.has(late.target) and not str(late.label).is_empty(), true, "장사 뒤에도 큰 단추가 갈 곳이 있음")
+	_eq(DayBrief.gold_count(gs) >= 0, true, "챙길 것 수")
 	gs.free()
 	_eq(FishLine.stage({"day": 5}, 5).name, "오늘 잡음", "오늘 잡은 생선")
 	_eq(FishLine.stage({"day": 4}, 5).name, "오늘 밤 상함", "어제 잡은 생선")
