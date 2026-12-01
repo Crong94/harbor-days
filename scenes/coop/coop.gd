@@ -4,7 +4,7 @@ extends Control
 
 const MAP_SCENE := "res://scenes/map/map.tscn"
 ## 지도 그림에서 닭장이 있는 자리 (1536x1024 기준 픽셀)
-const MAP_REGION := Rect2(846, 420, 330, 196)
+const MAP_REGION := Rect2(600, 810, 330, 196) # 세로 지도 (12-02)
 const ART_H := 330.0
 
 var _header: GameHeader

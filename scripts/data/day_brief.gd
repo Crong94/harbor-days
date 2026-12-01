@@ -41,6 +41,34 @@ static func build(gs: Object) -> Dictionary:
 	}
 
 
+## 지도 아래 큰 단추가 할 일: "지금 할 일" 중 챙길 것(금색)의 첫 줄. 없으면 첫 줄. {target, label}. 할 일이 없으면 빈 사전
+const STEP_LABEL := {
+	"breakwater": "낚시 가기", "market": "시장 가기", "flat": "갯벌 가기", "garden": "텃밭 가기",
+	"shop": "가게 열기", "home": "집에 가서 자기",
+}
+
+
+static func next_step(gs: Object) -> Dictionary:
+	var rows := _todo(gs, gs.day, gs.time_minutes).filter(func(r): return not str(r.get("target", "")).is_empty())
+	if rows.is_empty():
+		return {}
+	var pick: Dictionary = rows[0]
+	for r in rows:
+		if r.tone == "gold":
+			pick = r
+			break
+	var t: String = pick.target
+	return {"target": t, "label": STEP_LABEL.get(t, Locations.get_loc(t).get("name", "") + " 가기")}
+
+
+## 챙길 것(금색 줄) 수. 지도 "오늘 할 일" 단추 숫자
+static func gold_count(gs: Object) -> int:
+	var n := 0
+	for sec in build(gs).sections:
+		n += sec.rows.filter(func(r): return r.get("tone", "") == "gold").size()
+	return n
+
+
 ## 맨 위 숫자 세 칸
 static func _stats(gs: Object) -> Array:
 	var out: Array = []

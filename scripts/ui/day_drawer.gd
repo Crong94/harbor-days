@@ -24,6 +24,8 @@ var _dim: ColorRect
 var _panel: PanelContainer
 var _body: VBoxContainer
 var _open := false
+## false면 오른쪽 끝 탭을 만들지 않는다 (12-01 지도: 아래 "오늘 할 일" 단추가 open()을 부른다)
+var show_tab := true
 ## 탭 (11-26 사용자: 할 일 서랍을 탭으로 나눠 달라). 할 일 / 이야기 / 바다·소식
 const TABS := [["todo", "할 일"], ["story", "이야기"], ["sea", "바다·소식"]]
 const TAB_SECTIONS := DayBrief.TAB_SECTIONS
@@ -37,6 +39,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_tab()
+	_tab.visible = show_tab
 	_build_drawer()
 	refresh_dot()
 
@@ -46,7 +49,7 @@ func is_open() -> bool:
 
 
 func refresh_dot() -> void:
-	_dot.visible = GameState.drawer_seen_day != GameState.day
+	_dot.visible = show_tab and GameState.drawer_seen_day != GameState.day
 
 
 ## 오른쪽 끝에 붙은 작은 탭 (‹)

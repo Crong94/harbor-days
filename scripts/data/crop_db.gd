@@ -14,8 +14,8 @@ extends RefCounted
 
 const SLOTS := 4
 
-## 지도 그림(map_village, 1536x1024)에서 이랑 조각을 덮을 자리. tools/make_garden_rows.py가 알려 준다
-const PLOT_RECT := Rect2(976, 433, 138, 101)
+## 지도 그림(map_village, 세로 1024x1536)에서 이랑 조각을 덮을 자리. tools/make_garden_rows.py가 알려 준다
+const PLOT_RECT := Rect2(698, 743, 154, 135)
 const ROW_ART_DIR := "res://assets/art/garden/"
 
 const EMPTY := "empty"
