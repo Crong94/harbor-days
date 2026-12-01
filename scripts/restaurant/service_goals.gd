@@ -105,7 +105,7 @@ static func _count(v: int, goal: int) -> Dictionary:
 
 ## 끝까지 지키는 목표: 한 번 어기면 실패, 영업이 끝날 때까지 지키면 이룸
 static func _keep(broken: bool, over: bool, label: String) -> Dictionary:
-	return {"value": 0, "goal": 0, "done": over and not broken, "failed": broken, "label": "못 이룸" if broken else ("이룸" if over else label)}
+	return {"value": 0, "goal": 0, "done": over and not broken, "failed": broken, "label": "실패" if broken else ("이룸" if over else label)}
 
 
 ## 이룬 별 수
