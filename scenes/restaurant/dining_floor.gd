@@ -354,7 +354,7 @@ func _gui_input_pos(p: Vector2) -> bool:
 			best = i
 	if best >= 0:
 		if not logic.select(best):
-			_pop(_pass_pos(best) + Vector2(0, -DISH), "벌써 나가는 접시예요", UiKit.FOAM, false)
+			_pop(_pass_pos(best) + Vector2(0, -DISH), "이미 나가는 접시예요", UiKit.FOAM, false)
 		return true
 	var gi := _guest_at(p)
 	# 주문을 기다리는 손님: 접시를 들고 있어도 먼저 주문을 받으러 간다
@@ -363,9 +363,9 @@ func _gui_input_pos(p: Vector2) -> bool:
 			"ok":
 				_taught_order = true
 			"going":
-				_pop(_bubble_pos(gi) + Vector2(0, -30), "벌써 받으러 가요", UiKit.FOAM, false)
+				_pop(_bubble_pos(gi) + Vector2(0, -30), "주문을 받으러 가는 중이에요", UiKit.FOAM, false)
 			"full":
-				_pop(_bubble_pos(gi) + Vector2(0, -30), "할 일이 꽉 찼어요", UiKit.PINK, false)
+				_pop(_bubble_pos(gi) + Vector2(0, -30), "지금 맡은 일이 많아요", UiKit.PINK, false)
 		return true
 	# 고른 접시가 있으면 갖다준다
 	if gi >= 0 and logic.selected >= 0:
@@ -375,17 +375,17 @@ func _gui_input_pos(p: Vector2) -> bool:
 			"wrong":
 				_pop(_bubble_pos(gi) + Vector2(0, -30), "다른 요리를 시켰어요", UiKit.PINK, false)
 			"full":
-				_pop(_bubble_pos(gi) + Vector2(0, -30), "할 일이 꽉 찼어요", UiKit.PINK, false)
+				_pop(_bubble_pos(gi) + Vector2(0, -30), "지금 맡은 일이 많아요", UiKit.PINK, false)
 		return true
 	var seat := _dirty_at(p)
 	if seat >= 0:
 		if logic.clear_seat(seat):
 			_taught_clear = true
 		elif not logic._seat_reserved(seat):
-			_pop(_seat_bubble(seat) + Vector2(0, -30), "할 일이 꽉 찼어요", UiKit.PINK, false)
+			_pop(_seat_bubble(seat) + Vector2(0, -30), "지금 맡은 일이 많아요", UiKit.PINK, false)
 		return true
 	if gi >= 0:
-		_pop(_bubble_pos(gi) + Vector2(0, -30), "먼저 나온 접시를 골라요", UiKit.FOAM, false)
+		_pop(_bubble_pos(gi) + Vector2(0, -30), "픽업대 접시를 먼저 골라요", UiKit.FOAM, false)
 		return true
 	return false
 
@@ -514,30 +514,30 @@ func _handle_events() -> void:
 					"perfect":
 						Sound.play_sfx("good", 0.05, -4.0)
 						Haptics.play("catch")
-						_pop(at, "노릇노릇!", UiKit.SUN, false)
+						_pop(at, "노릇노릇", UiKit.SUN, false)
 					"good":
 						Sound.play_sfx("okay", 0.05, -6.0)
-						_pop(at, "좋아요", UiKit.FOAM, false)
+						_pop(at, "잘 익었어요", UiKit.FOAM, false)
 					"burnt":
 						Sound.play_sfx("bad", 0.0, -6.0)
 						Haptics.play("lost")
-						_pop(at, "탔어요", UiKit.PINK, false)
+						_pop(at, "조금 탔어요", UiKit.PINK, false)
 			"ordered":
 				# 주문을 받았다: 말풍선이 요리 그림으로 바뀐다. 알바가 받았으면 그 이름
 				Sound.play_sfx("tick", 0.05, -6.0)
 				var who := ""
 				if e.get("by", "player") != "player":
 					who = StaffDB.get_staff(StaffDB.in_role(GameState.staff, e.by)).get("name", "")
-				_pop(_bubble_pos(e.guest) + Vector2(0, -34), "주문 받았어요" if who.is_empty() else "%s 주문 받음" % who, UiKit.FOAM, false)
+				_pop(_bubble_pos(e.guest) + Vector2(0, -34), "주문을 받았어요" if who.is_empty() else "%s 주문을 받았어요" % Josa.attach(who, "이/가"), UiKit.FOAM, false)
 			"wave":
 				# 몰림: 몇 명이 몰려오는지 화면 가운데 크게
 				Sound.play_sfx("door", 0.0, -2.0)
 				Haptics.play("tap")
-				_banner = {"t": 0.0, "text": "손님이 몰려와요!" if int(e.wave) > 0 else "문 열었어요!", "sub": "%d명" % int(e.count)}
+				_banner = {"t": 0.0, "text": "손님이 몰려와요" if int(e.wave) > 0 else "영업을 시작해요", "sub": "손님 %d명" % int(e.count)}
 			"dirty_table":
-				_pop(_bubble_pos(e.guest) + Vector2(0, -34), "자리가 지저분해요", UiKit.PINK, false)
+				_pop(_bubble_pos(e.guest) + Vector2(0, -34), "그릇이 그대로네요", UiKit.PINK, false)
 			"combo_break":
-				_pop(_bubble_pos(e.guest) + Vector2(0, 40), "하트 잇기 끊김", UiKit.INK_MUTED, false)
+				_pop(_bubble_pos(e.guest) + Vector2(0, 40), "하트 잇기가 끊겼어요", UiKit.INK_MUTED, false)
 			"take", "helper_take", "priority":
 				Sound.play_sfx("tap", 0.05, -4.0)
 				Haptics.play("tap")
@@ -567,7 +567,7 @@ func _handle_events() -> void:
 				if _guests.has(gi):
 					_guests[gi].set_pose("sad")
 				# 왜 화났는지 보여 준다: 접시가 나와 있었는데 안 날랐는지, 아직 굽는 중이었는지
-				var why: String = {"pass": "접시가 나와 있었는데...", "order": "주문도 안 받아 주네"}.get(e.get("reason", ""), "너무 오래 걸려요")
+				var why: String = {"pass": "음식이 나와 있었는데요", "order": "주문을 받지 않네요"}.get(e.get("reason", ""), "너무 오래 걸려요")
 				_pop(_bubble_pos(gi) + Vector2(0, -30), why, UiKit.PINK, false)
 				_leave(gi, 0.9)
 			"left":
@@ -581,7 +581,7 @@ func _handle_events() -> void:
 				Sound.play_sfx("tap", 0.05, -8.0)
 			"sold_out":
 				Sound.play_sfx("okay", 0.0, -6.0)
-				_pop(Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "재료 소진! 오늘은 여기까지", UiKit.SUN, false)
+				_pop(Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "재료가 떨어져 오늘 영업을 마쳐요", UiKit.SUN, false)
 	logic.events.clear()
 
 
@@ -712,9 +712,9 @@ func _draw_floor() -> void:
 	elif not logic.pass_dishes.is_empty() and not _taught_take and logic.selected < 0:
 		_caption(ci, font, hint_at, "픽업대에 나온 접시를 눌러요")
 	elif logic.selected >= 0 and not _taught_take:
-		_caption(ci, font, hint_at, "반짝이는 손님을 누르면 갖다줘요")
+		_caption(ci, font, hint_at, "빛나는 손님을 누르면 그 자리로 가져가요")
 	elif not logic.dirty.is_empty() and not _taught_clear:
-		_caption(ci, font, hint_at, "빈 그릇을 눌러서 치워요. 치워야 손님이 앉아요")
+		_caption(ci, font, hint_at, "빈 그릇을 눌러 치워요. 치워야 다음 손님이 앉아요")
 	# 빈 그릇 (다 먹고 간 자리)
 	# 그림: decor/plate_dirty*.png (그림 세션 11-16). 자리마다 셋 중 하나, 아래 가운데를 바 위에. 치우러 가는 중이면 흐리게
 	for seat in logic.dirty:
@@ -790,7 +790,7 @@ func _draw_floor() -> void:
 		if p.heart:
 			_heart(ci, Vector2(x - 22.0, at.y - 10.0), 12.0, Color(UiKit.CORAL, a))
 	if logic.time_left() <= 0.0 and not _done:
-		_caption(ci, font, Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "마감! 남은 손님만 받아요")
+		_caption(ci, font, Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.24)).y), "마감 시간이에요. 남은 손님만 받아요")
 	elif _started and not _done and not _bottom_hint:
 		# 지금 할 일 한 줄 (처음 배우는 아래 안내가 떠 있을 때는 겹치지 않게 숨긴다) (흐름이 헷갈리지 않게)
 		_caption(ci, font, Vector2(size.x / 2.0, to_screen(Vector2(0.5, 0.0)).y + HINT_Y), ServicePlan.hint(logic))
@@ -805,7 +805,7 @@ const HUD_Y := 92.0 # 판 위 끝에서 목표 줄까지 (머리 칸 아래)
 const HINT_Y := 186.0 # 판 위 끝에서 할 일 한 줄까지
 const HUD_PX := 18
 ## 하트를 이으면 세라가 한마디 (이어진 수 → 말)
-const SERA_CHEER := {3: "좋아요, 그 기세로!", 5: "손님들 표정 좀 봐요!", 8: "사장님 오늘 최고예요!"}
+const SERA_CHEER := {3: "이대로만 가요", 5: "손님들 표정이 밝아요", 8: "오늘 손발이 잘 맞네요"}
 var _combo_pulse := 0.0
 var _banner := {} # {t, text, sub}
 var _host_greet := 0.0

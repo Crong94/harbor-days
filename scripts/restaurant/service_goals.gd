@@ -13,7 +13,7 @@ const FAST_ORDER := 10.0 # "주문을 빨리 받기": 앉고 이 초 안에
 const SHORT := {
 	"hearts": "하트",
 	"combo": "하트 잇기",
-	"no_angry": "화난 손님 0",
+	"no_angry": "화난 손님 없이",
 	"perfect": "노릇노릇",
 	"fast_order": "주문 10초 안에",
 	"hurry": "급한 손님 하트",
@@ -79,13 +79,13 @@ static func progress(g: Dictionary, logic) -> Dictionary:
 			return _count(served.filter(func(x): return x.get("quality", "") == "perfect").size(), goal)
 		"no_angry":
 			var a := int(logic.angry)
-			return _keep(a > 0, over, "%d명" % a)
+			return _keep(a > 0, over, "화남 %d" % a)
 		"fast_order":
 			var late := 0
 			for gu in logic.guests:
 				if float(gu.get("order_wait", 0.0)) > FAST_ORDER or (not gu.get("ordered", true) and gu.state == DiningLogic.GuestState.LEFT):
 					late += 1
-			return _keep(late > 0, over, "늦음 %d" % late)
+			return _keep(late > 0, over, "늦은 주문 %d" % late)
 		"hurry", "gourmet", "regular":
 			var mine: Array = served.filter(func(x): return x.get("kind", "") == g.id)
 			var missed: bool = mine.any(func(x): return not x.heart) or logic.angry_list.any(func(x): return x.get("kind", "") == g.id)
@@ -105,7 +105,7 @@ static func _count(v: int, goal: int) -> Dictionary:
 
 ## 끝까지 지키는 목표: 한 번 어기면 실패, 영업이 끝날 때까지 지키면 이룸
 static func _keep(broken: bool, over: bool, label: String) -> Dictionary:
-	return {"value": 0, "goal": 0, "done": over and not broken, "failed": broken, "label": "실패" if broken else ("이룸" if over else label)}
+	return {"value": 0, "goal": 0, "done": over and not broken, "failed": broken, "label": "못 이룸" if broken else ("이룸" if over else label)}
 
 
 ## 이룬 별 수

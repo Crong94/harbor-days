@@ -3,7 +3,8 @@ extends RefCounted
 ## 식당 알바 (2026-11-11 사용자: 한 번 뽑으면 계속 나오고, 역할을 맡긴다).
 ## 2026-11-16 사용자: 요리는 처음부터 다른 인물이 전담한다. 요리사 최세라(순덕 손녀)는 알바가 아니라 COOK (일당 없음).
 ## 2026-12-01 사용자: 주인공은 요리하지 않는다. 대신 알바 시스템을 제대로, 뽑을 수 있는 사람을 늘린다.
-##   알바는 다섯 명, 역할마다 한 명. 알바 자리는 평판에 따라 하나에서 셋까지 (slots). 누구를 쓸지 고르는 게 재미다.
+##   알바는 다섯 명, 역할마다 한 명. 알바 자리는 평판에 따라 하나에서 둘까지 (slots). 다섯 중 둘을 고르는 조합이 재미다.
+##   12-01 사용자: 최대 두 명. 셋이면 걷는 알바가 홀 일을 거의 다 해서 주인공이 할 일이 없어진다.
 ##   일한 날이 쌓이면 솜씨가 오른다 (level 1~3, LEVEL_DAYS). 솜씨가 오르면 하는 일이 좋아진다 (effect).
 ##   역할이 하는 일 (DiningLogic.apply_staff):
 ##     serve 서빙: 픽업대에 오래 놓인 접시를 나른다 (주인공이 놓친 접시를 받쳐 준다)
@@ -21,8 +22,8 @@ const ROLES := {"serve": "서빙", "host": "안내", "order": "주문", "kitchen
 ## 역할마다 홀에서 걸어 다니는가 (안내와 주방 보조는 제자리에 있다)
 const WALKERS := ["serve", "order", "clean"]
 
-## 알바 자리: 평판이 이만큼 되면 [1, 2, 3]자리
-const SLOT_REP := [0, 60, 180]
+## 알바 자리: 평판이 이만큼 되면 [1, 2]자리 (최대 두 명)
+const SLOT_REP := [0, 60]
 ## 솜씨: 일한 날이 이만큼 되면 [1, 2, 3]단계
 const LEVEL_DAYS := [0, 5, 15]
 
@@ -30,29 +31,29 @@ const LEVEL_DAYS := [0, 5, 15]
 ## effect: 단계(1~3)마다 값. 무엇인지는 역할마다 다르다 (effect_text)
 const LIST := {
 	"yeoul": {"name": "여울", "role": "serve", "wage": 6000,
-		"desc": "요리사 앞치마가 잘 어울리는 알바생. 픽업대에 놓인 접시를 손님에게 날라 줘요.",
+		"desc": "손님 응대가 몸에 밴 알바생이에요. 픽업대에 남아 있는 접시를 손님 자리까지 날라 줘요.",
 		"art": "staff/yeoul_stand", "walk": ["staff/yeoul_walk_1", "staff/yeoul_walk_2"], "serve_art": "staff/yeoul_serve",
 		"portrait": "staff/yeoul_portrait",
 		# 우리 SD 화풍 (11-12 그림 세션): 걷기 8칸(빈 쟁반), 반응 3칸(대기, 쟁반 내밀기, 인사)
 		"sd_walk": "staff/yeoul_sd_walk", "sd_react": "staff/yeoul_sd_react",
 		"unlock": {}, "effect": [2.5, 1.8, 1.2]}, # 접시가 픽업대에 이만큼(초) 놓여 있으면 나른다
 	"bonghui": {"name": "봉희 이모", "role": "clean", "wage": 3000,
-		"desc": "손이 크고 푸근한 동네 이모. 빈 그릇을 알아서 치워요.",
+		"desc": "손이 크고 푸근한 동네 이모예요. 손님이 떠난 자리를 바로 치워 줘요.",
 		"art": "staff/bonghui_portrait", "portrait": "staff/bonghui_portrait",
 		"sd_walk": "staff/bonghui_sd_walk", "sd_react": "staff/bonghui_sd_react", "sd_work": "staff/bonghui_sd_work",
 		"unlock": {"day": 3}, "effect": [1.5, 0.8, 0.3]}, # 손님이 가고 이만큼(초) 뒤에 치우러 간다
 	"jiwoo": {"name": "지우", "role": "host", "wage": 5000,
-		"desc": "민박에 머무는 그림 그리는 손님. 문 앞에서 손님을 반겨서 손님이 더 오래 기다려 줘요.",
+		"desc": "등대민박에 머무는 일러스트레이터예요. 문 앞에서 손님을 맞이해 기다리는 손님들의 마음을 누그러뜨려요.",
 		"art": "staff/jiwoo_portrait", "portrait": "portrait/jiwoo_normal",
 		"sd_walk": "staff/jiwoo_sd_walk", "sd_react": "staff/jiwoo_sd_react", "sd_work": "staff/jiwoo_sd_work",
 		"unlock": {"met": "met_jiwoo", "friend": ["서지우", 1]}, "effect": [1.12, 1.18, 1.25]}, # 손님 참을성 배수
 	"taemin": {"name": "태민", "role": "order", "wage": 5000,
-		"desc": "동백호 선장 아들. 말이 빠르고 눈치가 좋아요. 바쁠 때 기다리는 손님 주문을 대신 받고 기분도 풀어 줘요.",
+		"desc": "동백호 선장님 아들이에요. 눈치가 빨라서 일손이 모자랄 때 손님 주문을 대신 받아 줘요.",
 		"art": "staff/taemin_portrait", "portrait": "staff/taemin_portrait",
 		"sd_walk": "staff/taemin_sd_walk", "sd_react": "staff/taemin_sd_react", "sd_work": "staff/taemin_sd_work",
 		"unlock": {"rep": 40}, "effect": [4.5, 3.5, 2.5]}, # 손님이 앉고 이만큼(초) 주문을 못 받으면 받으러 간다
 	"eunbi": {"name": "은비", "role": "kitchen", "wage": 6000,
-		"desc": "수산고 조리과를 나온 손 빠른 막내. 세라 옆에서 생선을 손질해서 굽기가 빨라져요.",
+		"desc": "수산고 조리과를 나온 손 빠른 막내예요. 세라 옆에서 생선을 미리 손질해 두어 요리가 빨리 나와요.",
 		"art": "staff/eunbi_portrait", "portrait": "staff/eunbi_portrait",
 		"sd_walk": "staff/eunbi_sd_walk", "sd_react": "staff/eunbi_sd_react", "sd_work": "staff/eunbi_sd_work",
 		"unlock": {"rep": 120}, "effect": [0.85, 0.78, 0.7]}, # 굽는 시간 배수
@@ -111,15 +112,15 @@ static func unlocked(gs: Object, id: String) -> bool:
 static func lock_reason(gs: Object, id: String) -> String:
 	var u: Dictionary = get_staff(id).get("unlock", {})
 	if u.has("day") and int(gs.day) < int(u.day):
-		return "%d일째부터" % int(u.day)
+		return "%d일째부터\n일할 수 있어요" % int(u.day)
 	if u.has("met") and not gs.flags.get(u.met, false):
-		return "아직 못 만남"
+		return "아직 만나지\n않았어요"
 	if u.has("friend"):
 		var who: String = u.friend[0]
 		if Friends.hearts(Friends.points(gs, who)) < int(u.friend[1]):
-			return "%s와 친해지면" % Friends.person(who).get("call", who)
+			return "%s\n더 가까워져야 해요" % Josa.attach(Friends.person(who).get("call", who), "과/와")
 	if u.has("rep") and int(gs.reputation) < int(u.rep):
-		return "평판 %d부터" % int(u.rep)
+		return "평판 %d\n이상" % int(u.rep)
 	return ""
 
 
@@ -168,15 +169,15 @@ static func effect_text(id: String, lv: int) -> String:
 	var v := effect(id, lv)
 	match get_staff(id).get("role", ""):
 		"serve":
-			return "픽업대 접시를 %.1f초 뒤에 날라요" % v
+			return "%.1f초 넘게 남은 접시를 날라요" % v
 		"host":
-			return "손님이 %d%% 더 오래 기다려요" % int(roundf((v - 1.0) * 100.0))
+			return "손님이 %d%% 더 오래 기다려 줘요" % int(roundf((v - 1.0) * 100.0))
 		"order":
-			return "%.1f초 기다린 손님 주문을 받아요" % v
+			return "%.1f초 넘게 기다리면 주문을 받아요" % v
 		"kitchen":
-			return "굽는 시간 %d%% 줄여요" % int(roundf((1.0 - v) * 100.0))
+			return "요리 시간을 %d%% 줄여요" % int(roundf((1.0 - v) * 100.0))
 		"clean":
-			return "빈 그릇을 %.1f초 뒤에 치워요" % v
+			return "빈자리를 %.1f초 만에 치워요" % v
 	return ""
 
 

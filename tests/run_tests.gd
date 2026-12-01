@@ -2332,7 +2332,8 @@ func _test_staff() -> void:
 			_eq(str(st.get(k, "")).is_empty(), false, "%s %s 그림 자리" % [id, k])
 	_eq(roles.size(), 5, "역할이 겹치지 않음")
 	# 알바 자리: 평판에 따라 1~3
-	_eq([StaffDB.slots(0), StaffDB.slots(StaffDB.SLOT_REP[1]), StaffDB.slots(9999)], [1, 2, 3], "알바 자리 1~3")
+	_eq([StaffDB.slots(0), StaffDB.slots(StaffDB.SLOT_REP[1]), StaffDB.slots(9999)], [1, 2, 2], "알바 자리 1~2 (최대 두 명)")
+	_eq(StaffDB.next_slot_rep(9999), -1, "자리가 다 열리면 다음 없음")
 	_eq(StaffDB.next_slot_rep(0), StaffDB.SLOT_REP[1], "다음 자리가 열리는 평판")
 	var sl := {}
 	_eq(StaffDB.hire(sl, "yeoul", 1), true, "자리 하나면 한 명")
