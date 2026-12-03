@@ -175,7 +175,7 @@ static func announce_lines(p: Dictionary) -> Array:
 	var name: String = p.name
 	var o := outsider(name)
 	if o.is_empty():
-		lines.append({"speaker": "", "text": "아침 일찍 %s 찾아왔다." % Josa.attach(Orders.call_name(name), "이/가")})
+		lines.append({"speaker": "", "text": "%s 가게 앞으로 찾아왔다." % Josa.attach(Orders.call_name(name), "이/가")})
 		lines.append({"speaker": name, "text": VISIT.get(name, DEFAULT_VISIT)})
 	else:
 		lines.append({"speaker": "", "text": "가게 전화가 울렸다. %s %s 했다." % [o.who, Josa.attach(name, "이라고/라고")]})

@@ -3369,9 +3369,20 @@ func _test_1126() -> void:
 	_eq(DayLight.tint(22 * 60).v < 0.8, true, "밤 지도는 어둡다")
 	_eq(DayLight.tint(18 * 60).r > DayLight.tint(18 * 60).b, true, "노을은 붉다")
 	var rt := Locations.route("store", "home")
-	_eq(rt[0] == Locations.get_loc("store").pos and rt.back() == Locations.get_loc("home").pos, true, "경로는 출발에서 도착까지")
+	_eq(rt[0] == Locations.door_pos("store") and rt.back() == Locations.door_pos("home"), true, "경로는 출발 문 앞에서 도착 문 앞까지")
 	_eq(rt.size() > 3, true, "경로는 길 갈림점을 지난다")
-	_eq(Locations.road_path("st_m", "home").front() == "st_m" and Locations.road_path("st_m", "home").back() == "home", true, "갈림점 길 양 끝")
+	_eq(Locations.road_path("st_m", "d_home").front() == "st_m" and Locations.road_path("st_m", "d_home").back() == "d_home", true, "갈림점 길 양 끝")
+	# 길로만 다닌다 (12-03): 장소마다 문 앞 갈림점이 있고, 모든 장소가 길로 이어지고, 경로의 모든 점이 갈림점이다
+	for lid in Locations.LIST:
+		var dn: String = Locations.LOC_NODE.get(lid, "")
+		_eq(dn.begins_with("d_") and Locations.ROAD_NODES.has(dn), true, "%s 문 앞 자리" % lid)
+		var dp := Locations.door_pos(lid)
+		_eq(dp.x > 0.0 and dp.x < 1.0 and dp.y > 0.0 and dp.y < 1.0, true, "%s 문 앞은 지도 안" % lid)
+		_eq(Locations.road_px("d_shop", dn) < INF, true, "%s 가게에서 길로 닿는다" % lid)
+	var road_pts := Locations.ROAD_NODES.values().map(func(v): return (v as Vector2) / Locations.MAP_PX)
+	_eq(Locations.route("lookout", "cave").all(func(p): return p in road_pts), true, "걷는 길의 점은 모두 길 갈림점")
+	for wk in Walkers.LIST:
+		_eq((wk.path as Array).all(func(p): return p.x > 0.0 and p.x < 1.0 and p.y > 0.0 and p.y < 1.0), true, "%s 걷는 길은 지도 안" % wk.id)
 	# 순덕 할머니: 닭장 부탁(Coop.QUESTS)과 마을 사람 부탁이 겹치지 않는다 (12-03)
 	var sg = load("res://scripts/autoload/game_state.gd").new()
 	sg.day = 4

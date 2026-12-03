@@ -657,14 +657,9 @@ func _layout_pins() -> void:
 		_place_player(_stand_pos(GameState.current_location), Vector2.ZERO)
 
 
-## 장소에 서 있을 자리: 이름표 오른쪽 옆 (이름표에 가리지 않게)
+## 장소에 서 있을 자리: 그 장소 문 앞 길 위 (12-03 사용자: 길로만 다닌다)
 func _stand_pos(id: String) -> Vector2:
-	var pos: Vector2 = Locations.get_loc(id).get("pos", Vector2(-1, -1))
-	if pos.x < 0.0 or not _pins.has(id) or _world.size.x <= 0.0:
-		return pos
-	var pin: Control = _pins[id]
-	var half := (pin.size.x / 2.0 + _world.size.y * WALKER_H * 0.3) / _world.size.x
-	return pos + Vector2(half, 0.0)
+	return Locations.door_pos(id)
 
 
 ## 주인공을 지도 위 한 점(0~1 비율)에 세운다. 발이 그 점에 온다. dir이 ZERO면 앞을 보고 서 있다
@@ -693,8 +688,6 @@ func _walk_to(id: String) -> void:
 	var mins := Locations.travel_minutes(from, id)
 	var ms := _world.size
 	var pts: Array = Locations.route(from, id).map(func(p): return (p as Vector2) * ms)
-	pts[0] = _stand_pos(from) * ms
-	pts.append(_stand_pos(id) * ms)
 	var total := Walkers.path_length(pts)
 	var dur := clampf(mins * WALK_SEC_PER_MIN, 1.5, 3.0)
 	var t0 := float(GameState.time_minutes)
