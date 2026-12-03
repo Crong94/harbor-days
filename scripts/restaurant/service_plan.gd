@@ -205,12 +205,12 @@ static func hint(logic) -> String:
 		if logic.wants_order(gi) and not logic.order_reserved(gi):
 			return "\"주문\" 말풍선을 눌러 주문을 받아요"
 	if not logic.pass_dishes.is_empty():
-		return "픽업대 접시를 눌러 들어요"
+		return "픽업대 접시를 눌러 날라요"
 	if not logic.dirty.is_empty() and not logic.schedule.is_empty():
-		return "빈 그릇을 눌러 치워야 손님이 앉아요"
+		return "동전을 눌러 계산하고 치워야 손님이 앉아요"
 	for g in logic.guests:
 		if g.state == DiningLogic.GuestState.SEATED:
-			return "세라가 굽는 중이에요. 다 되면 내놓아요"
+			return "세라가 만드는 중이에요. 다 되면 픽업대에 나와요"
 	if not logic.schedule.is_empty():
 		return "잠시 한가해요. 곧 다음 손님들이 와요"
 	return "손님을 기다려요"
