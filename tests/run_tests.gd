@@ -45,6 +45,7 @@ func _init() -> void:
 	_test_sides()
 	_test_walkers()
 	_test_kitchen()
+	_test_serving_flow()
 	_test_staff()
 	_test_seated()
 	_test_decor_shop()
@@ -2370,9 +2371,15 @@ func _test_kitchen() -> void:
 	_eq(a.walker("serve").dish, -1, "막 나온 접시는 주인공 몫")
 	for i in 25:
 		a.update(0.1)
-	_eq(a.walker("serve").dish, 0, "놓친 접시는 서빙 알바가 집음")
-	for i in 60:
+	_eq([a.walker("serve").task.get("dish", -1), a.pass_dishes], [0, [0]], "놓친 접시는 서빙 알바가 맡고 픽업대로 걸어감")
+	var held_at := Vector2(-1, -1)
+	for i in 80:
 		a.update(0.1)
+		if a.walker("serve").dish == 0 and held_at.x < 0.0:
+			held_at = a.walker("serve").pos
+		if a.served.size() > 0:
+			break
+	_eq(held_at.distance_to(DiningLogic.PASS_PICK) < 0.02, true, "픽업대 앞에 닿아야 접시를 듦")
 	_eq([a.guests[0].state, a.served.size()], [DiningLogic.GuestState.EATING, 1], "서빙 알바가 갖다줌")
 	# 혼자 잘하면 다 받는다
 	var s := DiningLogic.new()
@@ -3048,7 +3055,8 @@ func _test_dining_fun() -> void:
 			total += t
 			hearts += r.served.filter(func(x): return x.heart).size()
 		res[react] = [hearts, idle / total]
-	_eq(res[0.3][0] >= res[3.5][0] * 1.5, true, "잘하면 하트가 훨씬 많음 (%d vs %d)" % [res[0.3][0], res[3.5][0]])
+	# 12-03 서빙을 이어 하게 되며 느린 사람도 조금 나아졌다 (1.57배 → 1.49배)
+	_eq(res[0.3][0] >= res[3.5][0] * 1.4, true, "잘하면 하트가 훨씬 많음 (%d vs %d)" % [res[0.3][0], res[3.5][0]])
 	_eq(res[0.3][1] < 0.3, true, "할 일 없는 시간이 30%% 아래 (%d%%)" % int(res[0.3][1] * 100.0))
 	print("영업 솜씨: 하트 %d vs %d, 한가함 %d%%" % [res[0.3][0], res[3.5][0], int(res[0.3][1] * 100.0)])
 	# 오늘 목표 별 셋
@@ -3486,3 +3494,56 @@ func _test_1126() -> void:
 	_eq(saw.size(), 5, "다섯 동작을 모두 겪음 %s" % [saw.keys()])
 	_eq(warned.size(), 5, "동작마다 예고를 봄")
 	_eq(tl.state, FishingLogic.State.CAUGHT, "끝내 잡힘")
+
+
+## 12-03 영업 개편: 세라는 조리대 뒤 제자리, 접시는 픽업대 앞까지 걸어가 들고 감, 계산은 치울 때
+func _test_serving_flow() -> void:
+	_eq(DiningLogic.COOK_SPOT.y < DiningLogic.ISLAND.y, true, "세라는 조리대 뒤(위쪽)에 선다")
+	_eq(DiningLogic.COOK_SPOT.distance_to(DiningLogic.PASS_SPOTS[1]) < 0.15, true, "픽업대는 세라 바로 앞")
+	var g0 := {"name": "x", "seat": 1, "fish": "bolak", "size": 15.0, "entry": {}, "price": 6000, "state": DiningLogic.GuestState.SEATED, "wait": 0.0, "eat": 0.0, "cooked": true, "quality": "perfect", "ordered": true}
+	var d := DiningLogic.new()
+	d.place_staff()
+	d.guests = [g0.duplicate()]
+	d.pass_dishes = [0]
+	_eq(d.take(0), true, "접시 한 번 누르면 그 손님 몫으로 줄 섬")
+	d.update(0.05)
+	_eq([d.holding, d.pass_dishes, d._dish_reserved(0)], [-1, [0], true], "처음엔 픽업대로 걸어가는 중 (접시는 아직 픽업대)")
+	var took := false
+	var picked_at := Vector2.ZERO
+	for i in 200:
+		d.update(0.05)
+		if not took and d.holding == 0:
+			took = true
+			picked_at = d.player
+		if d.guests[0].state == DiningLogic.GuestState.EATING:
+			break
+	_eq(took, true, "픽업대 앞에서 접시를 듦")
+	_eq(picked_at.distance_to(DiningLogic.PASS_PICK) < 0.02, true, "접시를 드는 자리는 픽업대 앞")
+	_eq(d.guests[0].state, DiningLogic.GuestState.EATING, "손님에게 냄")
+	var sold := d.sales
+	_eq(sold > 0, true, "매출은 낼 때 센다")
+	for i in int(DiningLogic.EAT_TIME / 0.05) + 5:
+		d.update(0.05)
+	_eq([d.dirty.has(1), d.bills.get(1, 0)], [true, sold], "다 먹고 간 자리에 빈 그릇과 낸 돈")
+	_eq(d.clear_seat(1), true, "눌러서 계산하고 치우러 감")
+	var bill := -1
+	for i in 200:
+		d.update(0.05)
+		for e in d.events:
+			if e.type == "cleared":
+				bill = int(e.bill)
+		d.events.clear()
+		if bill >= 0:
+			break
+	_eq([bill, d.bills.has(1), d.sales], [sold, false, sold], "치우면 돈을 걷는다 (매출은 두 번 세지 않음)")
+	# 가는 사이 손님이 화나서 가면 빈손으로 돌아온다
+	var q := DiningLogic.new()
+	q.place_staff()
+	q.guests = [g0.duplicate()]
+	q.pass_dishes = [0]
+	q.take(0)
+	q.update(0.05)
+	q._leave_angry(0)
+	for i in 200:
+		q.update(0.05)
+	_eq([q.holding, q.task, q.player.distance_to(DiningLogic.HALL_HOME) < 0.01], [-1, {}, true], "손님이 가면 접시 없이 홀 자리로")

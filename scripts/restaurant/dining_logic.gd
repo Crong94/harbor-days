@@ -100,12 +100,18 @@ const ENTRY_LANE := 5
 const SEAT_ACCESS := [[2, 3], [3], [3], [3], [1], [0],
 	[1, 2], [2], [4], [4], [4], [4], [5], [5], [5], [5]]
 
-## 주방: 요리사는 오른쪽 벽 옆모습 화구 둘 앞에 선다
-const COOK_SPOT := Vector2(752 / W, 520 / H) # 요리사 발끝 (화구 앞)
-const BURNERS := [Vector2(838 / W, 398 / H), Vector2(838 / W, 474 / H)] # 화구 위 냄비 자리
+## 주방 (12-03 개편): 요리사 세라는 카운터 바로 뒤 화로 조리대(ISLAND) 뒤에 서서 손님 쪽을 보고 요리한다.
+## 화구 둘이 조리대 윗면에 있고, 다 된 접시는 바로 왼쪽 앞 카운터 픽업대에 내놓는다
+## (예전엔 오른쪽 벽 옆모습 화구 옆에 정면으로 서서 엉뚱한 데서 요리하는 것처럼 보였다. 12-03 사용자)
+const COOK_SPOT := Vector2(470 / W, 500 / H) # 요리사 발끝 (조리대 뒤)
+const ISLAND := Vector2(470 / W, 536 / H) # 화로 조리대 아래 가운데 (바탕 비율)
+const BURNERS := [Vector2(432 / W, 472 / H), Vector2(508 / W, 472 / H)] # 조리대 윗면 화구 자리 (어림값. 화면은 조리대 그림 크기로 DiningFloor.burner_spot)
 ## 완성 접시 내놓는 자리 (카운터 꺾이는 모서리 픽업대 위)
 const PASS_SPOTS := [Vector2(328 / W, 575 / H), Vector2(366 / W, 575 / H), Vector2(404 / W, 575 / H)]
 const KITCHEN_EXIT := Vector2(330 / W, 390 / H) # 카운터 세로 팔 위 직원 통로
+## 접시를 드는 자리: 픽업대 바로 앞 홀 바닥 (LANE 2번 옆). 나르는 사람은 여기까지 걸어와 접시를 든다
+const PASS_PICK := Vector2(366 / W, 740 / H)
+const PASS_LANE := 2
 const HALL_HOME := Vector2(238 / W, 512 / H) # 홀 담당(주인공)이 접시를 기다리는 자리. 왼쪽 위 빈 구석, 카운터 옆 (11-24 사용자: 손님 바로 옆이라 부담스럽다)
 const START := HALL_HOME
 
@@ -358,6 +364,9 @@ var tasks: Array = [] # 줄 선 일 [{type: "serve", dish} / {type: "clear", sea
 var task := {} # 지금 하는 일
 var dirty := {} # 다 먹고 간 자리 {seat: 생긴 시각}. 치우기 전엔 손님이 못 앉는다
 var carrying_dirty := false # 치운 그릇을 들고 돌아가는 중
+## 계산 (12-03): 다 먹고 간 자리에는 빈 그릇과 함께 낸 돈(음식값+팁)이 놓인다. 치울 때 걷는다.
+## 매출(sales)은 접시를 낼 때 이미 셌다. 이것은 화면에 "걷는 손맛"을 주는 표시다 {seat: 원}
+var bills := {}
 
 
 ## 내놓는 자리 i번 접시를 고른다 (다시 누르면 내려놓는다)
@@ -519,9 +528,23 @@ func _task_count() -> int:
 
 
 func _dish_reserved(gi: int) -> bool:
-	if holding == gi or walkers.any(func(w): return w.dish == gi):
+	if holding == gi or walkers.any(func(w): return w.dish == gi or (w.task.get("type", "") == "serve" and int(w.task.dish) == gi)):
+		return true
+	if task.get("type", "") == "serve" and int(task.dish) == gi and not task.get("back", false):
 		return true
 	return tasks.any(func(t): return t.type == "serve" and t.dish == gi)
+
+
+## 픽업대 앞까지 가는 길. from_seat가 있으면 그 손님 곁에서 바로
+static func _path_to_pass(from: Vector2, from_seat := -1) -> Array:
+	if from_seat >= 0:
+		return _route(SPOTS[from_seat], SEAT_ACCESS[from_seat], PASS_PICK, [PASS_LANE])
+	return _route(from, _home_access(from), PASS_PICK, [PASS_LANE])
+
+
+## 픽업대 앞에서 그 손님 곁까지
+static func _path_pass_to_guest(seat: int) -> Array:
+	return _route(PASS_PICK, [PASS_LANE], SPOTS[seat], SEAT_ACCESS[seat])
 
 
 func _seat_reserved(seat: int) -> bool:
@@ -643,14 +666,19 @@ func _walk_player(dt: float) -> void:
 	if r[1] != Vector2.ZERO:
 		player_dir = r[1]
 	if not task.is_empty() and player_path.is_empty():
+		if task.get("pick", false):
+			_pick_up(task)
+			return
 		if task.get("back", false):
 			carrying_dirty = false
 			task = {}
 		else:
 			_finish_task(task)
 			var seat := _task_seat(task)
-			# 이어 하기: 손이 비었고 다음 일이 서빙이 아니면(접시는 픽업대에서 들어야 한다) 바로 다음 자리로
-			while not carrying_dirty and not tasks.is_empty() and tasks[0].type != "serve":
+			# 이어 하기: 손이 비었으면 바로 다음 일로 (서빙은 그 자리에서 픽업대로 곧장 간다. 접시가 아직이면 홀 자리에서 기다린다)
+			while not carrying_dirty and not tasks.is_empty():
+				if tasks[0].type == "serve" and not pass_dishes.has(int(tasks[0].dish)):
+					break
 				var nx: Dictionary = tasks.pop_front()
 				if _start_task(nx, seat):
 					task = nx
@@ -685,11 +713,25 @@ func _start_task(t: Dictionary, from_seat := -1) -> bool:
 				tasks.push_front(t)
 				task = {}
 				return false
-			pass_dishes.erase(gi)
-			holding = gi
-			player_path = _path_to_guest(player, guests[gi].seat)
-			events.append({"type": "take", "guest": gi})
+			# 접시는 픽업대에 둔 채 픽업대 앞까지 걸어가서 든다 (_pick_up)
+			t["pick"] = true
+			player_path = _path_to_pass(player, from_seat)
+			events.append({"type": "go_pass", "guest": gi})
 	return true
+
+
+## 픽업대 앞에 닿았다: 접시를 들고 손님에게. 그사이 손님이 갔으면 홀 자리로
+func _pick_up(t: Dictionary) -> void:
+	t.erase("pick")
+	var gi: int = t.dish
+	if not pass_dishes.has(gi) or guests[gi].state != GuestState.SEATED:
+		t["back"] = true
+		player_path = _route(PASS_PICK, [PASS_LANE], player_home(), _home_access(player_home()))
+		return
+	pass_dishes.erase(gi)
+	holding = gi
+	player_path = _path_pass_to_guest(guests[gi].seat)
+	events.append({"type": "take", "guest": gi})
 
 
 func _finish_task(t: Dictionary) -> void:
@@ -704,7 +746,8 @@ func _finish_task(t: Dictionary) -> void:
 		"clear":
 			dirty.erase(t.seat)
 			carrying_dirty = true
-			events.append({"type": "cleared", "seat": t.seat, "helper": false})
+			events.append({"type": "cleared", "seat": t.seat, "helper": false, "bill": int(bills.get(t.seat, 0))})
+			bills.erase(t.seat)
 
 
 # ─── 홀 알바 (StaffDB, 12-01) ───────────────────────────
@@ -767,6 +810,19 @@ func _walkers_step(dt: float) -> void:
 			w.dir = r[1]
 		if w.task.is_empty() or not w.path.is_empty():
 			continue
+		if w.task.get("pick", false):
+			# 픽업대 앞: 접시를 든다. 그사이 주인공이 가져갔거나 손님이 갔으면 돌아간다
+			w.task.erase("pick")
+			var gd: int = w.task.dish
+			if pass_dishes.has(gd) and guests[gd].state == GuestState.SEATED:
+				pass_dishes.erase(gd)
+				w.dish = gd
+				w.path = _path_pass_to_guest(guests[gd].seat)
+				events.append({"type": "helper_take", "guest": gd, "role": "serve"})
+			else:
+				w.task["back"] = true
+				w.path = _route(PASS_PICK, [PASS_LANE], w.home, _home_access(w.home))
+			continue
 		if w.task.get("back", false):
 			w.dirty = false
 			w.task = {}
@@ -782,11 +838,9 @@ func _walker_pick(w: Dictionary) -> void:
 		"serve":
 			for gi in pass_dishes:
 				if not _dish_reserved(gi) and gi != selected and guests[gi].state == GuestState.SEATED and time - float(pass_since.get(gi, 0.0)) >= float(w.wait):
-					pass_dishes.erase(gi)
-					w.dish = gi
-					w.task = {"type": "serve", "dish": gi}
-					w.path = _path_to_guest(w.pos, guests[gi].seat)
-					events.append({"type": "helper_take", "guest": gi, "role": "serve"})
+					w.task = {"type": "serve", "dish": gi, "pick": true}
+					w.path = _path_to_pass(w.pos)
+					events.append({"type": "helper_go", "guest": gi, "role": "serve"})
 					return
 		"order":
 			# 주인공이 손이 비어 홀 자리에 있으면 조금 더 기다려 준다 (주인공이 받는 게 더 빠르다. 바쁠 때 받쳐 주는 몫)
@@ -824,7 +878,8 @@ func _walker_finish(w: Dictionary) -> void:
 			if dirty.has(w.task.seat):
 				dirty.erase(w.task.seat)
 				w.dirty = true
-				events.append({"type": "cleared", "seat": w.task.seat, "helper": true})
+				events.append({"type": "cleared", "seat": w.task.seat, "helper": true, "bill": int(bills.get(w.task.seat, 0))})
+				bills.erase(w.task.seat)
 
 
 ## 길을 따라 한 걸음. [새 자리, 걷는 방향(멈췄으면 ZERO)]
@@ -1095,6 +1150,7 @@ func _wait(dt: float) -> void:
 					g.state = GuestState.LEFT
 					if auto_clean <= 0.0 or _rng.randf() >= auto_clean: # 좋은 싱크대면 가끔 저절로 치워진다
 						dirty[g.seat] = time # 빈 그릇이 남는다 (생긴 시각). 치워야 다음 손님이 앉는다
+					bills[g.seat] = int(bills.get(g.seat, 0)) + int(g.get("paid", 0))
 					events.append({"type": "left", "guest": gi})
 
 
