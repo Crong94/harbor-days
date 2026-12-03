@@ -15,10 +15,11 @@ const REWARD_RATE := 1.25 # 보상 = 게시판 의뢰 값(Board.reward_of) × �
 
 ## 사람마다 차례로 듣는 부탁. need: [종류(fish, produce), id, 몇 개]. needs_flag: 이게 켜져야 나온다
 const LIST := {
-	"sundeok_jesa": {"who": "최순덕", "title": "영감 제삿날", "need": ["fish", "bolak", 2],
+	# 순덕 할머니는 닭장으로 이어지는 〈할머니의 부탁〉(Coop.QUESTS)을 다 들어준 뒤부터 (12-03 사용자: 할머니 부탁이 두 개씩 나온다)
+	"sundeok_jesa": {"who": "최순덕", "title": "영감 제삿날", "need": ["fish", "bolak", 2], "needs_flag": "coop_open",
 		"ask": ["다음 주가 영감 제사여.", "볼락 두 마리만 구해 줄 수 있겄나? 영감이 볼락을 그리 좋아했제."],
 		"done": ["아이고 실하네. 영감이 좋아하겠다.", "이거 들고 가. 내 맘이여."]},
-	"sundeok_kkakdugi": {"who": "최순덕", "title": "깍두기 담그기", "need": ["produce", "mu", 2],
+	"sundeok_kkakdugi": {"who": "최순덕", "title": "깍두기 담그기", "need": ["produce", "mu", 2], "needs_flag": "coop_open",
 		"ask": ["무 두 개만 있으면 깍두기를 담글 텐데.", "니 텃밭 무가 그리 잘 컸다며?"],
 		"done": ["봐라 이 무 때깔. 니 몫도 한 통 담가 줄게."]},
 	"mansu_anju": {"who": "박만수", "title": "저녁 술안주", "need": ["fish", "noraemi", 2],

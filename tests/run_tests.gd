@@ -3319,6 +3319,14 @@ func _test_1126() -> void:
 	eg.produce["gochu"] = 3
 	_eq(Errands.mark_at(eg, bp, bt), "✓", "전할 수 있으면 ✓")
 	_eq(Friends.heart_text(2), "♥ 2/5", "하트 줄 대신 단계 숫자")
+	# 순덕 할머니: 닭장 부탁(Coop.QUESTS)과 마을 사람 부탁이 겹치지 않는다 (12-03)
+	var sg = load("res://scripts/autoload/game_state.gd").new()
+	sg.day = 4
+	sg.flags[Friends.person("최순덕").met] = true
+	_eq(Errands.offer_for(sg, "최순덕").is_empty(), true, "닭장 열기 전엔 순덕 마을 사람 부탁 없음")
+	_eq(Quests.sub_quests(sg).filter(func(q): return q.who == "순덕 할머니" or q.who == "최순덕").size(), 1, "순덕 이야기는 하나만")
+	sg.flags["coop_open"] = true
+	_eq(Errands.offer_for(sg, "최순덕").get("id", ""), "sundeok_jesa", "닭장이 열리면 다음 부탁")
 	for eid in Errands.LIST:
 		_eq(Portraits.path(Errands.LIST[eid].who).is_empty(), false, "부탁하는 사람 일러스트 있음 " + eid)
 	# 처음 온 곳 안내, 도감 타일, 서랍 탭

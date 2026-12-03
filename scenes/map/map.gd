@@ -51,6 +51,12 @@ var _dock: PanelContainer # 아래 엄지 줄: 지금 여기 / 오늘 할 일 / 
 var _todo_btn: Button
 var _step_btn: Button
 var _step_target := ""
+var _goal_mark: Control # 다음 갈 곳 위에서 통통 튀는 "여기!" 표시 (12-03)
+var _goal_tween: Tween
+## 처음 며칠은 지도에 올 때 다음 갈 곳으로 지도를 옮겨 보여 준다 (12-03 사용자: 처음엔 뭘 해야 할지 모르겠다)
+const GUIDE_DAYS := 7
+## "여기!" 표시가 지도 위쪽 이 높이(지도 안 px)보다 위로 올라가면 핀 아래로 뒤집는다
+const GOAL_FLIP_Y := 150.0
 var _dialogue: DialogueBox # 이야기 사건과 잡담 (처음 쓸 때 만든다)
 ## 시트의 덧붙은 버튼들 (11-19): 선물하기(Friends), 앱 만들어 주기(AppWork), 세라와 요리 연구(Menu)
 var _extras: VBoxContainer
@@ -119,10 +125,11 @@ func _ready() -> void:
 	Sound.play_bgm("town")
 	UiKit.fade_in(self)
 	_guide_later()
+	_show_goal_later()
 	_autosave.call_deferred()
 	if not GameState.flags.get("map_drag_hint", false):
 		GameState.flags["map_drag_hint"] = true
-		_show_toast.call_deferred("지도를 끌어서 마을을 둘러봐요")
+		_show_toast.call_deferred("'여기!' 표시가 지금 갈 곳이에요. 지도는 끌어서 둘러봐요")
 	else:
 		_show_toast.call_deferred(DayFlow.next_hint(GameState.time_minutes, GameState.opened_today, GameState.day_fished, Tide.best_start(GameState.day) if GameState.has_flag("first_guest_done") else -1))
 	_show_notices.call_deferred(2.6)
@@ -136,9 +143,23 @@ func _guide_later() -> void:
 	GuideCard.attach_help(self, "map")
 	if GameState.flags.get("guide_map", false):
 		return
-	await get_tree().create_timer(1.2).timeout
+	# 다음 갈 곳으로 지도가 옮겨 간 뒤에 띄운다 (_show_goal_later)
+	await get_tree().create_timer(2.2 if GameState.day <= GUIDE_DAYS else 1.2).timeout
 	if is_inside_tree() and not (_dialogue and _dialogue.visible):
 		GuideCard.show_once(self, "map")
+
+
+## 처음 며칠: 지금 있는 곳을 먼저 보여 준 뒤 다음 갈 곳으로 지도를 천천히 옮긴다
+func _show_goal_later() -> void:
+	if GameState.day > GUIDE_DAYS:
+		return
+	await get_tree().create_timer(0.9).timeout
+	if not is_inside_tree() or _step_target.is_empty() or _step_target == GameState.current_location:
+		return
+	if _sheet.visible or (_dialogue and _dialogue.visible) or _press:
+		return
+	_set_zone(Locations.zone_of(_step_target))
+	_center_on(_step_target)
 
 
 func _autosave() -> void:
@@ -586,6 +607,55 @@ func _layout_pins() -> void:
 			c.position = at - Vector2(c.size.x / 2.0, c.size.y)
 		else:
 			c.position = at - c.size / 2.0
+	_place_goal_mark()
+
+
+## "여기!" 표시를 다음 갈 곳 핀 바로 위에 둔다
+func _place_goal_mark() -> void:
+	if not _goal_mark or not _pins.has(_step_target):
+		return
+	var pin: Control = _pins[_step_target]
+	_goal_mark.reset_size()
+	var x := pin.position.x + pin.size.x / 2.0 - _goal_mark.size.x / 2.0
+	# 지도 맨 위 장소(방파제, 전망대)는 위에 두면 구역 줄에 가린다 → 핀 아래에 ▲로
+	var flip := pin.position.y - _goal_mark.size.y < GOAL_FLIP_Y
+	_goal_mark.get_meta("arrow").text = "▲" if flip else "▼"
+	_goal_mark.get_child(0).move_child(_goal_mark.get_meta("arrow"), 0 if flip else -1)
+	_goal_mark.position = Vector2(x, pin.position.y + pin.size.y + 2.0 if flip else pin.position.y - _goal_mark.size.y - 2.0)
+
+
+## 다음 할 일 장소 위 "여기!" 표시를 만들거나 지운다. 엄지 줄 큰 단추와 같은 곳을 가리킨다
+func _update_goal_mark() -> void:
+	if _goal_tween:
+		_goal_tween.kill()
+	if _goal_mark:
+		_goal_mark.queue_free()
+		_goal_mark = null
+	if not _step_btn.visible or not _pins.has(_step_target):
+		return
+	_goal_mark = Control.new()
+	_goal_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := UiKit.vbox(0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	_goal_mark.add_child(v)
+	var tag := UiKit.badge("여기!", UiKit.SUN, UiKit.INK)
+	tag.get_child(0).add_theme_font_override("font", UiKit.font("cute"))
+	tag.get_child(0).add_theme_font_size_override("font_size", 20)
+	v.add_child(tag)
+	var arrow := UiKit.text("▼", "label", UiKit.SUN, HORIZONTAL_ALIGNMENT_CENTER)
+	arrow.add_theme_font_size_override("font_size", 22)
+	arrow.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	arrow.add_theme_constant_override("outline_size", 6)
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(arrow)
+	_goal_mark.set_meta("arrow", arrow)
+	_world.add_child(_goal_mark)
+	_goal_mark.custom_minimum_size = v.get_combined_minimum_size()
+	_place_goal_mark.call_deferred()
+	_goal_tween = create_tween().set_loops()
+	_goal_tween.tween_property(v, "position:y", -12.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_goal_tween.tween_property(v, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 
 func _on_pin_pressed(id: String) -> void:
@@ -701,8 +771,12 @@ func _refresh_dock() -> void:
 	_todo_btn.text = "오늘 할 일 %d" % n if n > 0 else "오늘 할 일"
 	var step := DayBrief.next_step(GameState) if GameState.has_flag("first_guest_done") else {}
 	_step_target = step.get("target", "")
-	_step_btn.text = step.get("label", "")
+	var label: String = step.get("label", "")
+	if not _step_target.is_empty() and _step_target != GameState.current_location:
+		label += " · %d분" % Locations.travel_minutes(GameState.current_location, _step_target)
+	_step_btn.text = label
 	_step_btn.visible = not _step_target.is_empty() and Locations.is_unlocked(_step_target, GameState.flags)
+	_update_goal_mark()
 
 
 # ─── 아래 시트 ──────────────────────────────────────
