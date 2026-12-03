@@ -82,7 +82,7 @@ static func customer(name: String) -> Dictionary:
 	for c in CUSTOMERS:
 		if c.name == name:
 			return c
-	return {}
+	return Vip.outsider(name) # 외부 손님(VIP)도 부르는 이름과 반응이 같은 꼴
 
 
 ## 이야기 글에서 부르는 이름. 예: "순덕 할머니"

@@ -134,6 +134,7 @@ func _ready() -> void:
 	UiKit.fade_in(self)
 	_guide_later()
 	_show_goal_later()
+	_vip_announce_later()
 	_autosave.call_deferred()
 	if not GameState.flags.get("map_drag_hint", false):
 		GameState.flags["map_drag_hint"] = true
@@ -155,6 +156,32 @@ func _guide_later() -> void:
 	await get_tree().create_timer(2.2 if GameState.day <= GUIDE_DAYS else 1.2).timeout
 	if is_inside_tree() and not (_dialogue and _dialogue.visible):
 		GuideCard.show_once(self, "map")
+
+
+## 특별 손님 예고 (Vip, 12-03): 예고할 날이면 아침에 그 사람이 찾아오거나 전화가 온다. 한 번만
+func _vip_announce_later() -> void:
+	Vip.sync(GameState)
+	var p := Vip.plan(GameState)
+	if p.is_empty() or p.get("told", false):
+		return
+	await get_tree().create_timer(1.4).timeout
+	while is_inside_tree() and ((_dialogue and _dialogue.visible) or _walking or _has_guide_card()):
+		await get_tree().create_timer(0.5).timeout
+	if not is_inside_tree():
+		return
+	Sound.play_sfx("door")
+	_play_story(Vip.announce_lines(p), func():
+		Vip.mark_told(GameState)
+		_drawer.refresh_dot()
+		_refresh_hud()
+		_show_toast("특별 손님 예약 · D-%d · 하루 서랍에 적어 뒀어요" % Vip.days_left(GameState)))
+
+
+func _has_guide_card() -> bool:
+	for c in get_children():
+		if c is GuideCard:
+			return true
+	return false
 
 
 ## 처음 며칠: 지금 있는 곳을 먼저 보여 준 뒤 다음 갈 곳으로 지도를 천천히 옮긴다

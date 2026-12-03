@@ -141,7 +141,7 @@ static func want(day: int, name: String, fish: String, weather: String, styles_o
 
 
 static func tone(name: String) -> String:
-	return TONES.get(name, "elder")
+	return TONES.get(name, Vip.tone_of(name))
 
 
 ## 들어와서 처음 하는 말. fish_name은 주문한 생선 이름

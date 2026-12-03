@@ -172,12 +172,15 @@ static func serve_regulars(day: int, inventory: Array) -> Dictionary:
 const GUESTS := ["퇴근한 회사원", "고깃배 선장", "등산객", "민박 손님", "물질 마친 해녀", "학교 마친 학생", "낚시꾼"]
 
 
-## 오늘의 특별 손님: 주문서를 낸 사람이 저녁에 직접 온다. 첫날(튜토리얼)은 없다
+## 오늘의 특별 손님: 사흘 전에 예고한 VIP가 그날 저녁에 온다 (Vip, 12-03). 예약이 없는 날은 없다.
+## 돌려주는 값 {"name", "fish", "want"(SpecialGuest.score에 넣는 바람)}. 가게 문 쪽지(Orders)를 낸 사람은 오지 않는다
 static func special_guest(day: int, flags = null) -> Dictionary:
-	var o := Orders.of(day, flags)
-	if o.is_empty():
+	if flags == null:
 		return {}
-	return {"name": o.customer, "fish": o.fish}
+	var p := Vip.on_day(flags, day)
+	if p.is_empty():
+		return {}
+	return {"name": p.name, "fish": p.fish, "want": Vip.want(p)}
 
 
 ## 특별 손님 팁: 별이 많을수록 (음식값 × SPECIAL_TIP, SPECIAL_TIP_MAX까지)

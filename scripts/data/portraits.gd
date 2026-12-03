@@ -25,6 +25,8 @@ const SPEAKERS := {
 	"민혁": "minhyuk", "정민혁": "minhyuk",
 	"미자": "mija", "윤미자": "mija",
 	"은행 직원": "banker",
+	# 외부 VIP (Vip.OUTSIDERS). 그림이 오기 전엔 얼굴 없이
+	"도윤재": "yunjae", "강미숙": "misuk", "나하늘": "haneul", "표정숙": "jeongsuk",
 	"{player}": "player", "나": "player",
 }
 

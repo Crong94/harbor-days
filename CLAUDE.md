@@ -105,7 +105,7 @@ scenes/places     전망대, 분교, 등대민박, 연구소 (낮에 하루 한 
 scenes/map        마을 지도. 장소 선택, 이동 시간, 해금 (scripts/data/locations.gd)
 scripts/fishing   FishingLogic (낚시 규칙, 헤드리스 테스트 가능)
 scripts/cooking   CookingLogic (간 맞추기, 굽기 규칙)
-scripts/data      FishDB (어종 18종, 희귀도, 채비 수심, 금어기), GearDB (낚싯대·릴 10단계), BaitDB (미끼), SeaDay (물때·날씨), Orders (식당 주문), Locations (장소), StoryCh3 (네 주 뒤 메인 이야기 챕터 3), Quests (메인·서브·오늘 부탁 이야기 목록, 모든 줄에 누가와 왜), CropDB (텃밭 네 칸과 작물 6종, docs/텃밭_설계.md), Catalog (바다 한 접시 어종 71종, 레시피 50개)
+scripts/data      FishDB (어종 18종, 희귀도, 채비 수심, 금어기), GearDB (낚싯대·릴 10단계), BaitDB (미끼), SeaDay (물때·날씨), Orders (가게 문 쪽지), Vip (특별 손님 예약: 사흘 전 예고, 처음엔 마을 사람, 평판이 오르면 외부 손님), DayLight (지도 시각 빛), Locations (장소, 길 갈림점), StoryCh3 (네 주 뒤 메인 이야기 챕터 3), Quests (메인·서브·오늘 부탁 이야기 목록, 모든 줄에 누가와 왜), CropDB (텃밭 네 칸과 작물 6종, docs/텃밭_설계.md), Catalog (바다 한 접시 어종 71종, 레시피 50개)
 assets/art        사용자에게 받은 그림 (docs/그림_요청_목록.md). dish, cook_tool, kitchen, ingredient, gear_icon은 바다 한 접시에서 가져옴
 assets/art/water_mask  낚시터별 물 마스크 (그림 아님, 물결 셰이더 자료. 맑은 아침 그림에서 만든다)
 assets/art/sd     주인공 SD 동작 프레임 (back_01~12 낚시 뒷모습, front_01~12 앞모습)

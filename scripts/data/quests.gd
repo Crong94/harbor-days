@@ -170,6 +170,10 @@ static func daily_quests(gs: Object) -> Array:
 			"\"%s\"" % _line(gs, o.line),
 			"보냈어요" if done else "%s %d마리 · %s" % [Orders.goal_text(o), o.count, _won(int(o.reward))],
 			"" if done else "%d/%d" % [int(gs.order_filled), int(o.count)], "" if done else "breakwater"))
+	# 특별 손님 예약 (Vip, 12-03): 사흘 전부터 무엇을 준비할지
+	var vr := Vip.quest_row(gs)
+	if not vr.is_empty():
+		out.append(_q("daily_vip", "daily", "특별 손님 예약", vr.who, "\"%s\"" % _line(gs, vr.why), vr.goal, vr.progress, vr.target))
 	if gs.flags.get("hall_open", false):
 		for p in Board.open_on(int(gs.day), gs.flags):
 			var left := Board.days_left(p, int(gs.day))

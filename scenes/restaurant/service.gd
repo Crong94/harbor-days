@@ -225,9 +225,13 @@ func _special_arrives() -> void:
 	var fname: String = FishDB.get_fish(special_fish.id).name
 	var want_name: String = FishDB.get_fish(special.fish).name
 	var wanted: bool = special_fish.id == special.fish
-	var ask := SpecialGuest.ask(special.name, want_name, GameState.order_done, wanted)
-	# 알아맞히기 대접 (SpecialGuest): 손님이 힌트 세 가지를 흘린다
-	_want = SpecialGuest.want(GameState.day, special.name, special.fish, ("windy" if SeaDay.of(GameState.day).windy else SeaDay.of(GameState.day).weather), SpecialGuest.styles_ok(GameState.flags, special.fish))
+	# 아침 쪽지를 낸 사람이 VIP일 때만 "보내 준 것 잘 받았다"고 한다 (12-03 VIP 예약과 쪽지를 나눔)
+	var sent: bool = GameState.order_done and GameState.today_order().get("customer", "") == special.name
+	var ask := SpecialGuest.ask(special.name, want_name, sent, wanted)
+	# 사흘 전에 말해 둔 바람 (Vip). 손님이 다시 짚어 준다
+	_want = special.get("want", {})
+	if _want.is_empty():
+		_want = SpecialGuest.want(GameState.day, special.name, special.fish, ("windy" if SeaDay.of(GameState.day).windy else SeaDay.of(GameState.day).weather), SpecialGuest.styles_ok(GameState.flags, special.fish))
 	var talk := [
 		{"speaker": "", "text": "문에 단 종이 딸랑 울렸다. %s다." % Orders.call_name(special.name)},
 		{"speaker": special.name, "text": ask},

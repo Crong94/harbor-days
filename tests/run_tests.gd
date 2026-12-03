@@ -962,7 +962,52 @@ func _test_day_flow() -> void:
 	_eq(DayFlow.serve_regulars(5, []).sales, 0, "생선 없으면 매출 0")
 	# 특별 손님: 첫날은 없고 둘째 날부터 주문서 낸 사람
 	_eq(DayFlow.special_guest(1).is_empty(), true, "첫날 특별 손님 없음")
-	_eq(DayFlow.special_guest(2).get("name", ""), Orders.of(2).customer, "특별 손님은 주문서 낸 사람")
+	# 특별 손님 예약 (Vip, 12-03): 날마다가 아니라 사흘 전에 예고하고 온다
+	var vg = load("res://scripts/autoload/game_state.gd").new()
+	vg.flags["first_guest_done"] = true
+	vg.flags["met_sundeok"] = true
+	vg.flags["met_bokja"] = true
+	vg.day = 2
+	_eq(Vip.sync(vg), false, "둘째 날은 예고 없음")
+	_eq(DayFlow.special_guest(2, vg.flags).is_empty(), true, "쪽지를 낸 날에도 VIP 예약이 없으면 특별 손님 없음")
+	vg.day = Vip.FIRST_ANNOUNCE
+	_eq(Vip.sync(vg), true, "첫 예고")
+	var vp: Dictionary = Vip.plan(vg)
+	_eq(int(vp.day), Vip.FIRST_ANNOUNCE + Vip.LEAD, "사흘 뒤 방문")
+	_eq(Vip.LEAD >= 3, true, "최소 사흘 전 예고")
+	_eq(vp.name in ["최순덕", "김복자"], true, "처음엔 만난 마을 사람")
+	_eq(Vip.quest_row(vg).is_empty(), true, "예고 이야기를 보기 전엔 서랍에 없음")
+	Vip.mark_told(vg)
+	_eq(Vip.quest_row(vg).progress, "D-%d" % Vip.LEAD, "서랍에 D-n")
+	_eq(Vip.announce_lines(vp).any(func(l): return str(l.text).contains(FishDB.get_fish(vp.fish).name)), true, "예고에 바라는 생선을 말함")
+	_eq(vp.style in SpecialGuest.styles_ok(vg.flags, vp.fish), true, "메뉴에 있는 갈래만 바람")
+	_eq(Vip.sync(vg), false, "예약이 있으면 새 예고 없음")
+	var sgv := DayFlow.special_guest(int(vp.day), vg.flags)
+	_eq(sgv.get("name", ""), vp.name, "그날 저녁 VIP가 온다")
+	_eq(sgv.want.style == vp.style and sgv.want.trait == vp.trait, true, "미리 말한 바람으로 채점")
+	_eq(DayFlow.special_guest(int(vp.day) - 1, vg.flags).is_empty(), true, "다른 날엔 오지 않음")
+	vg.day = int(vp.day) + 1
+	Vip.sync(vg)
+	_eq(int(vg.flags.vip_served), 1, "방문을 셈")
+	_eq(Vip.plan(vg).is_empty() and int(vg.flags.vip_next) > int(vp.day), true, "다음 예고 날을 잡음")
+	# 평판이 오르고 마을 VIP를 여러 번 대접하면 외부 손님도 온다
+	vg.flags["vip_served"] = Vip.OUTSIDER_AFTER
+	vg.reputation = 0
+	var outs := 0
+	for dd in range(30, 60):
+		vg.day = dd
+		vg.flags.erase("vip_last")
+		if Vip.is_outsider(Vip.pick(vg)):
+			outs += 1
+	_eq(outs, 0, "평판이 낮으면 외부 손님 없음")
+	vg.reputation = 200
+	for dd in range(30, 60):
+		vg.day = dd
+		if Vip.is_outsider(Vip.pick(vg)):
+			outs += 1
+	_eq(outs > 5, true, "평판이 오르면 외부 손님이 섞임")
+	_eq(SpecialGuest.tone("도윤재"), "polite", "외부 손님은 존댓말")
+	_eq(Orders.call_name("도윤재"), "윤재 사장님", "외부 손님 부르는 이름")
 	# 안내
 	_eq(DayFlow.next_hint(7 * 60, false).contains("낮 낚시"), true, "아침 안내: 낮 낚시 한 번")
 	_eq(DayFlow.next_hint(13 * 60, false, true).contains("저녁 6시"), true, "낮 낚시를 했으면: 가게 여는 시각")
