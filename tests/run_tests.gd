@@ -2313,7 +2313,10 @@ func _test_kitchen() -> void:
 	_eq([b.cooking.size(), b.burnt], [1, 0], "자리가 없으면 화구 위에서 기다림")
 	b.pass_dishes = []
 	b.update(0.1)
-	_eq([b.pass_dishes, b.guests[0].quality, b.burnt], [[0], "burnt", 1], "너무 두면 타서 내려옴")
+	_eq([b.sera_dish, b.guests[0].quality, b.burnt], [0, "burnt", 1], "너무 두면 타서 내려옴 (세라가 들고 감)")
+	for i in 30:
+		b.update(0.1)
+	_eq(b.pass_dishes, [0], "탄 접시도 픽업대에 놓임")
 	_eq([ServicePlan.settle("normal", 10000, "burnt", true).price, ServicePlan.settle("normal", 10000, "burnt", true).tip], [6000, 0], "탄 건 싸고 팁 없음")
 	# 서빙 알바는 픽업대에 놓인 지 wait초가 지난 접시만 나른다 (주인공이 놓친 접시)
 	var a := DiningLogic.new()
@@ -2322,10 +2325,13 @@ func _test_kitchen() -> void:
 	a.guests = [g0.duplicate()]
 	a.guests[0].cooked = true
 	a._to_pass({"guest": 0, "t": 6.0, "total": 5.0, "burner": 0}, "perfect")
-	a.update(0.1)
-	_eq(a.walker("serve").dish, -1, "막 나온 접시는 주인공 몫")
-	for i in 25:
+	for i in 20:
 		a.update(0.1)
+	_eq([a.pass_dishes, a.walker("serve").dish], [[0], -1], "막 나온 접시는 주인공 몫")
+	for i in 40:
+		a.update(0.1)
+		if a.walker("serve").task.get("dish", -1) == 0:
+			break
 	_eq([a.walker("serve").task.get("dish", -1), a.pass_dishes], [0, [0]], "놓친 접시는 서빙 알바가 맡고 픽업대로 걸어감")
 	var held_at := Vector2(-1, -1)
 	for i in 80:
@@ -3426,8 +3432,47 @@ func _test_1126() -> void:
 
 ## 12-03 영업 개편: 세라는 조리대 뒤 제자리, 접시는 픽업대 앞까지 걸어가 들고 감, 계산은 치울 때
 func _test_serving_flow() -> void:
-	_eq(DiningLogic.COOK_SPOT.y < DiningLogic.ISLAND.y, true, "세라는 조리대 뒤(위쪽)에 선다")
-	_eq(DiningLogic.COOK_SPOT.distance_to(DiningLogic.PASS_SPOTS[1]) < 0.15, true, "픽업대는 세라 바로 앞")
+	_eq(DiningLogic.SERA_PASS.y > 536.0 / DiningLogic.H, true, "픽업대 앞 세라 발은 카운터 윗면 뒤에 가린다")
+	_eq(DiningLogic._path_to_pass(DiningLogic.HALL_HOME).back(), DiningLogic.PASS_PICK, "홀 자리에서 픽업대 앞까지")
+	_eq(DiningLogic.SERA_PASS.distance_to(DiningLogic.PASS_SPOTS[2]) < 0.06, true, "세라는 픽업대 바로 뒤에 내놓는다")
+	_eq(DiningLogic.COOK_SPOT.x > DiningLogic.SERA_PASS.x + 0.2, true, "화구는 픽업대에서 떨어진 오른쪽 벽 (세라가 걸어 옮김)")
+	# 세라가 접시를 들고 픽업대로 옮긴다: 담기 → 걷기 → 내놓기 → 화구로 돌아옴
+	var k := DiningLogic.new()
+	k.guests = [{"name": "x", "seat": 1, "fish": "bolak", "size": 15.0, "entry": {}, "price": 6000, "state": DiningLogic.GuestState.SEATED, "wait": 0.0, "eat": 0.0, "cooked": false, "quality": "", "ordered": true}]
+	k._to_pass({"guest": 0, "t": 6.0, "total": 5.0, "burner": 0}, "perfect")
+	_eq([k.sera_dish, k.pass_dishes, k.sera_free()], [0, [], false], "담으면 세라 손에 (아직 픽업대엔 없음)")
+	var placed_at := Vector2.ZERO
+	for i in 60:
+		k.update(0.05)
+		if not k.pass_dishes.is_empty() and placed_at == Vector2.ZERO:
+			placed_at = k.sera_pos
+	_eq([k.pass_dishes, placed_at.distance_to(DiningLogic.SERA_PASS) < 0.01], [[0], true], "픽업대 뒤에 닿아야 내놓음")
+	_eq([k.sera_dish, k.sera_pos.distance_to(DiningLogic.COOK_SPOT) < 0.01, k.sera_free()], [-1, true, true], "화구로 돌아옴 (픽업대 자리가 남았으니 다시 담을 수 있다)")
+	k.pass_dishes = []
+	_eq(k.sera_free(), true, "빈손으로 화구 옆이면 다음 접시를 담음")
+	k.guests.append(k.guests[0].duplicate())
+	k._to_pass({"guest": 1, "t": 6.0, "total": 5.0, "burner": 0}, "good")
+	k._leave_angry(1)
+	for i in 60:
+		k.update(0.05)
+	_eq([k.pass_dishes, k.sera_dish], [[], -1], "옮기는 새 손님이 화나서 가면 접시는 내놓지 않음")
+	# 세라가 들고 오는 접시를 미리 누르면 주인공이 픽업대 앞에서 기다렸다 받는다
+	var m := DiningLogic.new()
+	m.place_staff()
+	m.guests = [{"name": "x", "seat": 1, "fish": "bolak", "size": 15.0, "entry": {}, "price": 6000, "state": DiningLogic.GuestState.SEATED, "wait": 0.0, "eat": 0.0, "cooked": false, "quality": "", "ordered": true, "patience": 999.0}]
+	_eq(m.take_coming(), "none", "들고 오는 접시가 없으면 못 맡음")
+	m._to_pass({"guest": 0, "t": 6.0, "total": 5.0, "burner": 0}, "perfect")
+	_eq([m.take_coming(), m.idle()], ["ok", false], "들고 오는 접시를 맡음")
+	_eq(m.take_coming(), "none", "같은 접시는 두 번 못 맡음")
+	var held := false
+	for i in 200:
+		m.update(0.05)
+		if m.holding == 0 and not held:
+			held = true
+			_eq(m.player.distance_to(DiningLogic.PASS_PICK) < 0.01, true, "픽업대 앞에서 받음")
+		if not m.served.is_empty():
+			break
+	_eq([held, m.served.size()], [true, 1], "받아서 갖다줌")
 	var g0 := {"name": "x", "seat": 1, "fish": "bolak", "size": 15.0, "entry": {}, "price": 6000, "state": DiningLogic.GuestState.SEATED, "wait": 0.0, "eat": 0.0, "cooked": true, "quality": "perfect", "ordered": true}
 	var d := DiningLogic.new()
 	d.place_staff()
