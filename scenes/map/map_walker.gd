@@ -15,14 +15,22 @@ var cell := 0
 var flip := false
 
 
+## 주인공은 "player" (assets/art/sd/walk.png, 주민 시트와 같은 8칸)
+const PLAYER_SHEET := "res://assets/art/sd/walk.png"
+
+
+static func sheet_path(id: String) -> String:
+	return PLAYER_SHEET if id == "player" else SHEET % id
+
+
 static func has_sheet(id: String) -> bool:
-	return ResourceLoader.exists(SHEET % id)
+	return ResourceLoader.exists(sheet_path(id))
 
 
 static func _sheet(id: String) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
-	var tex: Texture2D = load(SHEET % id)
+	var tex: Texture2D = load(sheet_path(id))
 	var img := tex.get_image()
 	if img.is_compressed():
 		img.decompress()

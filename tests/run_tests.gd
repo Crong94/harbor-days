@@ -3319,6 +3319,14 @@ func _test_1126() -> void:
 	eg.produce["gochu"] = 3
 	_eq(Errands.mark_at(eg, bp, bt), "✓", "전할 수 있으면 ✓")
 	_eq(Friends.heart_text(2), "♥ 2/5", "하트 줄 대신 단계 숫자")
+	# 지도 시간 흐름 (12-03): 시각 빛과 길 따라 걷는 경로
+	_eq(DayLight.tint(12 * 60) == Color.WHITE, true, "한낮 지도는 그대로")
+	_eq(DayLight.tint(22 * 60).v < 0.8, true, "밤 지도는 어둡다")
+	_eq(DayLight.tint(18 * 60).r > DayLight.tint(18 * 60).b, true, "노을은 붉다")
+	var rt := Locations.route("store", "home")
+	_eq(rt[0] == Locations.get_loc("store").pos and rt.back() == Locations.get_loc("home").pos, true, "경로는 출발에서 도착까지")
+	_eq(rt.size() > 3, true, "경로는 길 갈림점을 지난다")
+	_eq(Locations.road_path("st_m", "home").front() == "st_m" and Locations.road_path("st_m", "home").back() == "home", true, "갈림점 길 양 끝")
 	# 순덕 할머니: 닭장 부탁(Coop.QUESTS)과 마을 사람 부탁이 겹치지 않는다 (12-03)
 	var sg = load("res://scripts/autoload/game_state.gd").new()
 	sg.day = 4

@@ -51,6 +51,9 @@ var _dock: PanelContainer # 아래 엄지 줄: 지금 여기 / 오늘 할 일 / 
 var _todo_btn: Button
 var _step_btn: Button
 var _step_target := ""
+var _player: MapWalker # 지금 있는 곳에 서 있는 주인공. 이동할 때 길을 따라 걷는다 (12-03)
+var _walking := false
+var _walk_skip := false
 var _goal_mark: Control # 다음 갈 곳 위에서 통통 튀는 "여기!" 표시 (12-03)
 var _goal_tween: Tween
 ## 처음 며칠은 지도에 올 때 다음 갈 곳으로 지도를 옮겨 보여 준다 (12-03 사용자: 처음엔 뭘 해야 할지 모르겠다)
@@ -104,6 +107,11 @@ func _ready() -> void:
 	_walker_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world.add_child(_walker_layer)
 	_rebuild_walkers()
+	_player = MapWalker.new()
+	_player.walker_id = "player"
+	_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_player.visible = MapWalker.has_sheet("player")
+	_walker_layer.add_child(_player)
 	_rebuild_pins()
 	_apply_weather()
 
@@ -226,6 +234,11 @@ func _center_on_point(pos: Vector2, animate := true) -> void:
 # 핀(버튼)이 누름을 먼저 받아도 끌 수 있게 _input에서 직접 본다. 헤더와 시트, 메뉴 위에서 시작한 누름은 무시한다
 
 func _input(event: InputEvent) -> void:
+	if _walking:
+		if event is InputEventMouseButton and event.pressed:
+			_walk_skip = true
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -301,14 +314,19 @@ const WALKER_H := 0.055 # 주민 키 (지도 높이 비율)
 ## 마을 지도에 그날 날씨를 입힌다 (11-29 사용자): 흐리면 잿빛, 비 오면 어둡게 하고 빗줄기가 내린다
 func _apply_weather() -> void:
 	var sea := SeaDay.of(GameState.day)
-	_map.modulate = SeaDay.map_tint(sea)
-	_garden_layer.modulate = _map.modulate
-	_walker_layer.modulate = _map.modulate.lerp(Color.WHITE, 0.5)
+	_apply_light(GameState.time_minutes)
 	if sea.weather == "rain":
 		var rain := RainLayer.new()
 		rain.wind = float(sea.get("wind", 3))
 		rain.amount = 0.95
 		_view.add_child(rain)
+
+
+## 날씨 색과 시각 빛(DayLight)을 곱해 지도에 입힌다. 걷는 동안에도 시각을 따라 바뀐다
+func _apply_light(minutes: float) -> void:
+	_map.modulate = SeaDay.map_tint(SeaDay.of(GameState.day)) * DayLight.tint(minutes)
+	_garden_layer.modulate = _map.modulate
+	_walker_layer.modulate = _map.modulate.lerp(Color.WHITE, 0.5)
 
 
 func _rebuild_walkers() -> void:
@@ -608,6 +626,82 @@ func _layout_pins() -> void:
 		else:
 			c.position = at - c.size / 2.0
 	_place_goal_mark()
+	if not _walking:
+		_place_player(_stand_pos(GameState.current_location), Vector2.ZERO)
+
+
+## 장소에 서 있을 자리: 이름표 오른쪽 옆 (이름표에 가리지 않게)
+func _stand_pos(id: String) -> Vector2:
+	var pos: Vector2 = Locations.get_loc(id).get("pos", Vector2(-1, -1))
+	if pos.x < 0.0 or not _pins.has(id) or _world.size.x <= 0.0:
+		return pos
+	var pin: Control = _pins[id]
+	var half := (pin.size.x / 2.0 + _world.size.y * WALKER_H * 0.3) / _world.size.x
+	return pos + Vector2(half, 0.0)
+
+
+## 주인공을 지도 위 한 점(0~1 비율)에 세운다. 발이 그 점에 온다. dir이 ZERO면 앞을 보고 서 있다
+func _place_player(pos: Vector2, dir: Vector2) -> void:
+	if not _player or not MapWalker.has_sheet("player"):
+		return
+	_player.visible = pos.x >= 0.0
+	var ms := _world.size
+	var h := ms.y * WALKER_H
+	_player.size = Vector2(h * 0.8, h)
+	_player.position = pos * ms - Vector2(_player.size.x / 2.0, _player.size.y)
+	var f := Walkers.frame(dir, _walk_t, Walkers.step_fps(Walkers.SPEED * ms.x * 3.0, h))
+	if _player.cell != f[0] or _player.flip != f[1]:
+		_player.cell = f[0]
+		_player.flip = f[1]
+		_player.queue_redraw()
+
+
+## 이동 연출 (12-03 사용자: 지도에서 시간이 고정인 것 같다). 주인공이 길을 따라 걷고, 머리 위 시계가 도착 시각까지 돌고,
+## 지도 빛이 그 시각을 따라 바뀐다. 화면을 누르면 바로 도착한다. 시간은 이 함수가 끝난 뒤 부르는 쪽이 더한다
+const WALK_SEC_PER_MIN := 1.0 / 12.0
+func _walk_to(id: String) -> void:
+	var from := GameState.current_location
+	if from == id or not _player or not _player.visible or not is_inside_tree():
+		return
+	var mins := Locations.travel_minutes(from, id)
+	var ms := _world.size
+	var pts: Array = Locations.route(from, id).map(func(p): return (p as Vector2) * ms)
+	pts[0] = _stand_pos(from) * ms
+	pts.append(_stand_pos(id) * ms)
+	var total := Walkers.path_length(pts)
+	var dur := clampf(mins * WALK_SEC_PER_MIN, 1.5, 3.0)
+	var t0 := float(GameState.time_minutes)
+	_walking = true
+	_walk_skip = false
+	_velocity = Vector2.ZERO
+	if _focus_tween:
+		_focus_tween.kill()
+	_dock.hide()
+	if _goal_mark:
+		_goal_mark.hide()
+	Sound.play_sfx("step")
+	var el := 0.0
+	while el < dur and not _walk_skip and is_inside_tree():
+		await get_tree().process_frame
+		el += get_process_delta_time()
+		var k := clampf(el / dur, 0.0, 1.0)
+		var pd: Array = Walkers.point_on(pts, total * k)
+		_place_player((pd[0] as Vector2) / ms, pd[1])
+		_header.set_minutes(t0 + mins * k)
+		_apply_light(t0 + mins * k)
+		# 지도가 주인공을 부드럽게 따라간다
+		var top := GameHeader.BOTTOM + 70.0
+		var target := _clamp_pos(Vector2(size.x / 2.0, (top + size.y) / 2.0) - (pd[0] as Vector2))
+		_world.position = _world.position.lerp(target, clampf(get_process_delta_time() * 5.0, 0.0, 1.0))
+	if not is_inside_tree():
+		return
+	_place_player(_stand_pos(id), Vector2.ZERO)
+	_header.set_minutes(-1.0)
+	_apply_light(t0 + mins)
+	_walking = false
+	_dock.show()
+	if _goal_mark:
+		_goal_mark.show()
 
 
 ## "여기!" 표시를 다음 갈 곳 핀 바로 위에 둔다
@@ -746,7 +840,11 @@ func _build_dock() -> void:
 	here.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	here.pressed.connect(func():
 		_set_zone(Locations.zone_of(GameState.current_location))
-		_center_on(GameState.current_location))
+		# 지금 있는 곳 창을 연다. 거기서 바로 들어가거나 시간 보내기를 고른다 (12-03)
+		if Locations.is_unlocked(GameState.current_location, GameState.flags):
+			_select(GameState.current_location)
+		else:
+			_center_on(GameState.current_location))
 	row.add_child(here)
 	_todo_btn = UiKit.action("오늘 할 일", "sun", true)
 	_todo_btn.custom_minimum_size = Vector2(0, 64)
@@ -1021,11 +1119,14 @@ func _close_sheet() -> void:
 func _travel() -> void:
 	var id := _selected
 	var loc := Locations.get_loc(id)
-	if _action.is_empty():
+	if _action.is_empty() or _walking:
+		return
+	_close_sheet()
+	await _walk_to(id)
+	if not is_inside_tree():
 		return
 	GameState.time_minutes += Locations.travel_minutes(GameState.current_location, id)
 	GameState.current_location = id
-	_close_sheet()
 	if _action == "open":
 		UiKit.go_to(self, SERVICE_SCENE)
 		return
@@ -1277,9 +1378,14 @@ func _person_card(id: String, who: String) -> PanelContainer:
 
 
 func _extra_go(id: String, kind: String, data: String) -> void:
+	if _walking:
+		return
+	_close_sheet()
+	await _walk_to(id)
+	if not is_inside_tree():
+		return
 	GameState.time_minutes += Locations.travel_minutes(GameState.current_location, id)
 	GameState.current_location = id
-	_close_sheet()
 	_refresh_hud()
 	match kind:
 		"gift":

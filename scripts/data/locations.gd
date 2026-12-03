@@ -280,6 +280,55 @@ static func road_px(a: String, b: String) -> float:
 	return INF
 
 
+## 두 장소 사이 걸어가는 길 (지도 0~1 비율 점들). 출발 장소 → 갈림점들 → 도착 장소. 주인공 걷기 연출에 쓴다 (12-03)
+static func route(from_id: String, to_id: String) -> Array:
+	var pa: Vector2 = get_loc(from_id).get("pos", Vector2.ZERO)
+	var pb: Vector2 = get_loc(to_id).get("pos", Vector2.ZERO)
+	var na: String = LOC_NODE.get(from_id, "")
+	var nb: String = LOC_NODE.get(to_id, "")
+	var out: Array = [pa]
+	if not na.is_empty() and not nb.is_empty():
+		for n in road_path(na, nb):
+			out.append((ROAD_NODES[n] as Vector2) / MAP_PX)
+	out.append(pb)
+	return out
+
+
+## 두 갈림점 사이 가장 짧은 길의 갈림점 이름들 (양 끝 포함). 이어지지 않으면 빈 배열
+static func road_path(a: String, b: String) -> Array:
+	var dist := {a: 0.0}
+	var prev := {}
+	var done := {}
+	while true:
+		var cur := ""
+		var best := INF
+		for k in dist:
+			if not done.has(k) and dist[k] < best:
+				best = dist[k]
+				cur = k
+		if cur.is_empty():
+			return []
+		if cur == b:
+			break
+		done[cur] = true
+		for e in ROAD_EDGES:
+			var other := ""
+			if e[0] == cur:
+				other = e[1]
+			elif e[1] == cur:
+				other = e[0]
+			if other.is_empty() or done.has(other):
+				continue
+			var d: float = best + (ROAD_NODES[e[0]] as Vector2).distance_to(ROAD_NODES[e[1]]) * float(e[2])
+			if d < dist.get(other, INF):
+				dist[other] = d
+				prev[other] = cur
+	var path: Array = [b]
+	while path[0] != a:
+		path.push_front(prev[path[0]])
+	return path
+
+
 static func zone_of(id: String) -> String:
 	return get_loc(id).get("zone", "")
 
