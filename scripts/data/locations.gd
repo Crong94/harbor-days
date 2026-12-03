@@ -81,7 +81,7 @@ const LIST := {
 	},
 	"rocks": {
 		"name": "검은여 갯바위", "pos": Vector2(0.703, 0.716), "unlock": "learned_tide", "zone": "shore",
-		"scene": "res://scenes/fishing/fishing.tscn", "desc": "물때를 알아야 들어갈 수 있는 중급 낚시터",
+		"scene": "res://scenes/fishing/fishing.tscn", "desc": "물때를 알아야 들어갈 수 있는 중급 낚시터", "hint": "감성돔을 낚아 방파제의 만수 할아버지께 보여 드리면 열려요",
 	},
 	"hidden_rocks": {
 		"name": "숨은 갯바위", "pos": Vector2(0.879, 0.658), "unlock": "found_hidden_rocks", "zone": "shore", "hidden": true,
@@ -172,7 +172,7 @@ const ROAD_EDGES := [
 ]
 ## 잠겨 있어도 지도에 흐린 핀으로 보이는 곳 (12-02 사용자: 회색 덧칠 대신 해금 조건 안내).
 ## 그림에 건물이 그려져 있어 플레이어가 궁금해할 곳만. 누르면 장소의 "hint"(어떻게 열리는지)를 보여 준다
-const TEASE := ["guesthouse", "hall", "school", "grandma", "coop", "lab"]
+const TEASE := ["guesthouse", "hall", "school", "grandma", "coop", "lab", "rocks"] # rocks: 12-03 사용자 "갯바위도 있는 건가?"
 ## 장소마다 붙는 갈림점. 배로 가는 곳은 항구에서 탄다
 const LOC_NODE := {
 	"shop": "st_w",
