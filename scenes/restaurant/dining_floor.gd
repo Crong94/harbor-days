@@ -62,7 +62,7 @@ var _island_r := Rect2(DiningLogic.ISLAND * Shop4.SIZE - Vector2(80, 92), Vector
 ## 화구 b 위 도구 바닥 자리 (바탕 px): 조리대 윗면 왼쪽, 오른쪽
 func burner_spot(b: int) -> Vector2:
 	var r := _island_r
-	return Vector2(r.position.x + r.size.x * (0.28 if b % 2 == 0 else 0.72), r.position.y + r.size.y * 0.2)
+	return Vector2(r.position.x + r.size.x * (0.2 if b % 2 == 0 else 0.8), r.position.y + r.size.y * 0.24)
 const COOK_TOOL_SINK := 11.0 # 도구 바닥을 화구 자리보다 이만큼 아래에
 var _tool_cache := {}
 
@@ -143,7 +143,7 @@ var _sera_node: Control # 세라는 손님, 가구와 한 층(_people)에서 조
 const ISLAND_ART := "shop4/kit_cook_island"
 const ISLAND_FALLBACK := "shop4/kit2_worktable"
 const ISLAND_H := 92.0
-const ISLAND_MAX_W := 200.0
+const ISLAND_MAX_W := 210.0
 const SERA_KEY := 18.9 # 주방 장비(10.x) 앞, 조리대(19)와 카운터(20) 뒤
 const ISLAND_KEY := 19.0
 var _started := false # start 전(prepare)에는 시간이 흐르지 않는다
@@ -765,7 +765,7 @@ func _draw_floor() -> void:
 		if tool == null:
 			continue
 		var jig := sin(_t * (14.0 if style != "soup" else 6.0) + float(c.burner)) * (1.0 if style != "braise" else 2.0)
-		var tw := bg_px(_island_r.size.x * 0.4)
+		var tw := bg_px(_island_r.size.x * 0.27)
 		var th := tw * tool.get_height() / float(tool.get_width())
 		ci.draw_texture_rect(tool, Rect2(bp.x - tw / 2.0, bp.y - th + jig, tw, th), false, Shop4.NIGHT_TINT if night else Color.WHITE)
 	_draw_tickets(ci, font)
