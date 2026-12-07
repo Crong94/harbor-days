@@ -29,6 +29,7 @@ func _init() -> void:
 	_test_coop()
 	_test_save()
 	_test_shop_grade()
+	_test_walk_town()
 	_test_month()
 	_test_icebox()
 	_test_market()
@@ -3736,3 +3737,15 @@ func _test_shop_grade() -> void:
 	_eq(changed.size(), 1, "하나만 구이로")
 	_eq(ServicePlan.menu_kinds(plan, ids, fl).size(), 2, "상한에 맞춤")
 	_eq(ServicePlan.enforce_cap(plan, inv, fl, 2, 1).is_empty(), true, "맞으면 그대로")
+
+
+## 읍내 걸어가기 (12-07): 가게 거리 서쪽 끝 표지판에서 장터까지
+func _test_walk_town() -> void:
+	_eq(Locations.LIST.has("town_road"), true, "읍내 가는 길 장소")
+	_eq(Locations.is_unlocked("town_road", {}), false, "첫 손님 전엔 잠김")
+	_eq(Locations.travel_minutes("shop", "town_road") <= 15, true, "가게에서 표지판까지 가까움")
+	_eq(Bus.WALK > Bus.RIDE, true, "걸으면 버스보다 오래")
+	_eq(Bus.can_walk_to_town(8 * 60), true, "아침엔 걸어서 감")
+	_eq(Bus.can_walk_to_town(16 * 60), false, "늦으면 장이 파해서 못 감")
+	_eq(Bus.can_walk_home(18 * 60), true, "저녁에도 걸어서 돌아옴")
+	_eq(Bus.can_walk_home(22 * 60), false, "너무 늦으면 못 걸어옴")

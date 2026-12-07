@@ -1076,6 +1076,16 @@ func _select(id: String) -> void:
 				_action = "bus"
 				_go_btn.text = "%s 버스 타기" % Bus.clock(dep)
 				_sheet_desc.text = "읍내 장터까지 %d분, 차비 %s. 돌아오는 버스는 오전 10시, 오후 1시, 4시, 7시예요." % [Bus.RIDE, GameState.format_won(Bus.FARE)] + note
+		"town_road":
+			# 걸어서 읍내 장터로 (12-07). 차비는 없고 버스보다 오래 걸린다
+			if not Bus.can_walk_to_town(arrive):
+				_action = ""
+				_go_btn.text = "오늘은 늦었어요"
+				_sheet_desc.text = "걸어서 %d분이라 장이 파하기 전에 못 닿아요. 내일 아침에 가요." % Bus.WALK
+			else:
+				_action = "walk_town"
+				_go_btn.text = "걸어서 읍내 가기"
+				_sheet_desc.text = "읍내 장터까지 걸어서 %d분, 차비는 없어요. 장터 도착 %s" % [Bus.WALK, Bus.clock(arrive + Bus.WALK)]
 		"home":
 			if GameState.opened_today or GameState.time_minutes >= DayFlow.SHOP_CLOSE:
 				_action = "sleep"
@@ -1169,6 +1179,11 @@ func _travel() -> void:
 		# 정류장에서 버스를 기다렸다가 타고 읍내로 (차비는 탈 때 낸다)
 		GameState.spend(Bus.FARE)
 		GameState.time_minutes = Bus.next_departure(GameState.time_minutes) + Bus.RIDE
+		Sound.play_sfx("step")
+		UiKit.go_to(self, TOWN_SCENE)
+		return
+	if _action == "walk_town":
+		GameState.time_minutes += Bus.WALK
 		Sound.play_sfx("step")
 		UiKit.go_to(self, TOWN_SCENE)
 		return

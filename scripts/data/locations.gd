@@ -55,6 +55,10 @@ const LIST := {
 		"name": "경자상회", "pos": Vector2(0.555, 0.350), "unlock": "", "zone": "street",
 		"scene": "res://scenes/shop/store.tscn", "desc": "50년 된 구멍가게. 식재료, 선물, 주방 장비, 수조를 판다",
 	},
+	"town_road": {
+		"name": "읍내 가는 길", "pos": Vector2(0.049, 0.372), "unlock": "first_guest_done", "zone": "street",
+		"scene": "", "desc": "가게 거리 서쪽 끝 표지판. 여기서 걸어서 읍내 장터까지 간다",
+	},
 	"bus": {
 		"name": "버스 정류장", "pos": Vector2(0.884, 0.270), "unlock": "", "zone": "harbor",
 		"scene": "", "desc": "요금을 내고 정해진 시간에 옆마을 가는 버스를 탄다",
@@ -130,7 +134,7 @@ const ROAD_NODES := {
 	# 가게 거리 (가게마다 문 앞 보도)
 	"d_hall": Vector2(752, 634), "d_store": Vector2(575, 634), "d_tackle": Vector2(440, 634),
 	"st_m": Vector2(330, 640), "d_diner": Vector2(298, 634), "d_shop": Vector2(168, 634), "st_w2": Vector2(145, 640),
-	"st_w": Vector2(100, 626), "town": Vector2(12, 606),
+	"st_w": Vector2(100, 626), "d_town": Vector2(46, 614),
 	# 서쪽으로 휘어 항구 큰길과 만나는 길
 	"w1": Vector2(96, 580), "w2": Vector2(122, 535), "w3": Vector2(195, 507), "w4": Vector2(255, 496),
 	# 언덕: 가게 거리 가운데 계단 → 분교 앞 → 한옥 둘레길
@@ -159,7 +163,7 @@ const ROAD_EDGES := [
 	["h3", "h4", 1.0], ["h4", "d_bus", 1.0],
 	["h4", "e1", 1.0], ["e1", "e2", 1.0], ["e2", "st_e", 1.0],
 	["st_e", "d_hall", 1.0], ["d_hall", "d_store", 1.0], ["d_store", "d_tackle", 1.0], ["d_tackle", "st_m", 1.0],
-	["st_m", "d_diner", 1.0], ["d_diner", "d_shop", 1.0], ["d_shop", "st_w2", 1.0], ["st_w2", "st_w", 1.0], ["st_w", "town", 1.0],
+	["st_m", "d_diner", 1.0], ["d_diner", "d_shop", 1.0], ["d_shop", "st_w2", 1.0], ["st_w2", "st_w", 1.0], ["st_w", "d_town", 1.0],
 	["st_w", "w1", 1.0], ["w1", "w2", 1.0], ["w2", "w3", 1.0], ["w3", "w4", 1.0], ["w4", "h0", 1.0],
 	["st_m", "hs1", 1.3], ["hs1", "hs2", 1.2], ["hs2", "hs3", 1.2], ["hs3", "hs4", 1.2], ["hs4", "ring_ne", 1.2],
 	["hs4", "yard", 1.0], ["yard", "d_school", 1.0], ["yard", "yard_e", 1.0], ["yard_e", "d_garden", 1.0],
@@ -184,6 +188,7 @@ const LOC_NODE := {
 	"hall": "d_hall",
 	"market": "d_market",
 	"bus": "d_bus",
+	"town_road": "d_town",
 	"breakwater": "d_breakwater",
 	"lookout": "d_lookout",
 	"guesthouse": "d_guesthouse",

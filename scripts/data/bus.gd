@@ -9,6 +9,12 @@ extends RefCounted
 
 const FARE := 2000
 const RIDE := 40
+## 걸어서 가기 (12-07 사용자: 읍내 길로 걸어서도). 가게 거리 서쪽 끝 표지판(Locations "town_road")에서 장터까지 편도 분. 차비는 없다
+const WALK := 90
+## 이 시각까지 장터에 닿아야 걸어서 간다 (장이 파하기 전)
+const WALK_ARRIVE_BY := 17 * 60
+## 장터에서 걸어 돌아올 때 이 시각까지 마을에 닿아야 한다 (자기 전)
+const WALK_HOME_BY := 23 * 60
 ## 마을 정류장에서 읍내로 떠나는 시각
 const TO_TOWN := [8 * 60, 11 * 60, 14 * 60, 17 * 60]
 ## 읍내에서 마을로 떠나는 시각 (마지막 버스를 타도 가게 닫기 전에 온다)
@@ -31,6 +37,16 @@ static func next_departure(minutes: int, table: Array = TO_TOWN) -> int:
 		if int(t) >= minutes:
 			return int(t)
 	return -1
+
+
+## 지금 걸어서 읍내에 갈 수 있나
+static func can_walk_to_town(minutes: int) -> bool:
+	return minutes + WALK <= WALK_ARRIVE_BY
+
+
+## 지금 장터에서 걸어서 돌아갈 수 있나
+static func can_walk_home(minutes: int) -> bool:
+	return minutes + WALK <= WALK_HOME_BY
 
 
 ## 지금(minutes) 읍내에서 탈 수 있는 돌아가는 버스 시각들

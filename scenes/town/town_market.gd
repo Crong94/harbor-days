@@ -3,6 +3,7 @@ extends Control
 ## - 도매상에게 생선을 수산시장보다 조금 비싸게 넘긴다
 ## - 미끼를 낚시방보다 싸게 산다
 ## - 돌아가는 버스 시각을 골라 타면 그만큼 시간이 흐르고 마을 정류장에 내린다
+## - 걸어서도 돌아간다 (Bus.WALK분, 가게 거리 서쪽 끝 "읍내 가는 길"에 닿는다)
 ## 그림: 장터 배경 bg_town_market (아직 없음, 없으면 나무색 바탕)
 
 const MAP_SCENE := "res://scenes/map/map.tscn"
@@ -75,7 +76,7 @@ func _build_sheet() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	v.add_child(UiKit.gap(4))
-	v.add_child(UiKit.text("돌아가는 버스", "title", UiKit.NOTE_INK))
+	v.add_child(UiKit.text("돌아가기", "title", UiKit.NOTE_INK))
 	_bus_row = UiKit.hbox(UiKit.SPACE_SM)
 	v.add_child(_bus_row)
 	UiKit.rise_in(sheet, 0.1, 30.0)
@@ -215,6 +216,12 @@ func _refresh_bus() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_go_home.bind(t))
 		_bus_row.add_child(b)
+	# 걸어서 (차비 없음)
+	if Bus.can_walk_home(GameState.time_minutes):
+		var w := UiKit.game_button("걸어서 %d분" % Bus.WALK, UiKit.WOOD)
+		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		w.pressed.connect(_walk_home)
+		_bus_row.add_child(w)
 
 
 func _sell(e: Dictionary) -> void:
@@ -233,6 +240,14 @@ func _go_home(depart: int) -> void:
 	GameState.spend(clampi(GameState.money, 0, Bus.FARE))
 	GameState.time_minutes = depart + Bus.RIDE
 	GameState.current_location = "bus"
+	Sound.play_sfx("step")
+	UiKit.go_to(self, MAP_SCENE)
+
+
+## 걸어서 가게 거리 서쪽 끝으로 돌아간다
+func _walk_home() -> void:
+	GameState.time_minutes += Bus.WALK
+	GameState.current_location = "town_road"
 	Sound.play_sfx("step")
 	UiKit.go_to(self, MAP_SCENE)
 
