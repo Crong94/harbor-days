@@ -68,7 +68,52 @@ static func next_dish(plan: Dictionary, fish_id: String, flags: Dictionary) -> S
 	return nx
 
 
-## 지금 아이스박스와 재료로 가장 값이 나가게 요리를 고른다 (메뉴판 "알아서 고르기")
+## 오늘 메뉴판에 오르는 요리 (구이 빼고). fish_ids: 오늘 아이스박스 어종들
+static func menu_kinds(plan: Dictionary, fish_ids: Array, flags: Dictionary) -> Array:
+	var out := []
+	for fid in fish_ids:
+		var d := dish_for(plan, fid, flags)
+		if d != "grill" and not d in out:
+			out.append(d)
+	return out
+
+
+## 이 어종에 이 요리를 골라도 메뉴 가짓수 상한(ShopGrade.menu_cap) 안인가. 구이는 늘 된다
+static func fits_cap(plan: Dictionary, fish_ids: Array, flags: Dictionary, fid: String, dish: String, cap: int) -> bool:
+	if dish == "grill":
+		return true
+	var others := menu_kinds(plan, fish_ids.filter(func(f): return f != fid), flags)
+	return dish in others or others.size() < cap
+
+
+## 상한을 넘는 요리는 구이로 바꾼다. 구이보다 값을 많이 올리는 요리부터 남긴다. 바꾼 어종들을 돌려준다
+static func enforce_cap(plan: Dictionary, inventory: Array, flags: Dictionary, cap: int, day: int) -> Array:
+	if not plan.has("dishes"):
+		plan["dishes"] = {}
+	var gain := {}
+	for e in inventory:
+		var d := dish_for(plan, e.id, flags)
+		if d == "grill":
+			continue
+		var ok: bool = not Menu.RECIPES.has(d) or Menu.fits(d, e, day)
+		gain[d] = int(gain.get(d, 0)) + DiningLogic.dish_price_of(e.id, e.size, d if ok else "grill") - DiningLogic.dish_price_of(e.id, e.size, "grill")
+	if gain.size() <= cap:
+		return []
+	var kinds: Array = gain.keys()
+	kinds.sort_custom(func(a, b): return int(gain[a]) > int(gain[b]))
+	var keep := kinds.slice(0, cap)
+	var changed := []
+	for e in inventory:
+		if changed.has(e.id):
+			continue
+		var d := dish_for(plan, e.id, flags)
+		if d != "grill" and not d in keep:
+			plan.dishes[e.id] = "grill"
+			changed.append(e.id)
+	return changed
+
+
+## 지금 아이스박스와 재료로 가장 값이 나가게 요리를 고른다 (메뉴판 "알아서 고르기"). 메뉴 가짓수 상한도 지킨다
 static func auto_plan(gs: Object, plan: Dictionary) -> void:
 	var produce: Dictionary = gs.produce.duplicate()
 	var seafood: Dictionary = gs.seafood.duplicate()
@@ -97,6 +142,7 @@ static func auto_plan(gs: Object, plan: Dictionary) -> void:
 		if Menu.RECIPES.has(best):
 			var n := list.filter(func(e): return Menu.fits(best, e, int(gs.day))).size()
 			Menu.take(best, produce, seafood, mini(n, Menu.plates(best, produce, seafood, reserve)))
+	enforce_cap(plan, gs.inventory, gs.flags, ShopGrade.menu_cap(ShopGrade.current(gs)), int(gs.day))
 
 
 ## 오늘 단골로 올 사람들 (친밀도 하트 하나 이상, 날짜로 정해진다)

@@ -163,9 +163,9 @@ static func research_fish(id: String, inventory: Array, today: int) -> Dictionar
 	return best
 
 
-## 지금 연구할 수 있나 (하루 한 번)
+## 지금 연구할 수 있나 (하루 한 번, 식당 등급이 닿은 요리만. ShopGrade.RECIPE_GRADE)
 static func can_research(gs: Object, id: String) -> bool:
-	return not on_menu(gs.flags, id) and int(gs.research_day) != int(gs.day) \
+	return not on_menu(gs.flags, id) and int(gs.research_day) != int(gs.day) and ShopGrade.recipe_open(ShopGrade.current(gs), id) \
 		and not research_fish(id, gs.inventory, gs.day).is_empty() and can_make(id, gs.produce, gs.seafood)
 
 

@@ -453,6 +453,18 @@ func _show_ledger() -> void:
 	_ledger_rows.add_child(UiKit.divider())
 	_ledger_rows.add_child(_row("순이익", "", GameState.format_won(GameState.sales_today - GameState.spent_today), UiKit.INK, true))
 	_ledger_rows.add_child(_row("평판", "", ("+%d" % rep_change) if rep_change >= 0 else str(rep_change), UiKit.CORAL if rep_change >= 0 else UiKit.DANGER))
+	# 식당 등급 (ShopGrade, 12-07): 오르면 새로 열린 것을 한 줄로. 아니면 다음 등급까지 남은 평판
+	var up := ShopGrade.update(GameState)
+	var grade := ShopGrade.current(GameState)
+	if up > 0:
+		Sound.play_sfx("newfish")
+		_ledger_rows.add_child(_row("등급 올라감", "★%d %s" % [up, ShopGrade.name_of(up)], "", UiKit.GOLD_DARK, true))
+		var pp := UiKit.paragraph(" · ".join(PackedStringArray(ShopGrade.perks(up))), "caption", UiKit.INK_SOFT)
+		pp.add_theme_font_size_override("font_size", LEDGER_NOTE_PX)
+		_ledger_rows.add_child(pp)
+	else:
+		var nx := ShopGrade.next_rep(grade)
+		_ledger_rows.add_child(_row("식당 등급", "★%d %s" % [grade, ShopGrade.name_of(grade)], "다음까지 %d" % maxi(0, nx - GameState.reputation) if nx > 0 else "", UiKit.GOLD_DARK))
 	if not GameState.inventory.is_empty():
 		var old := GameState.spoiling_tonight().size()
 		var note := "남은 생선 %d마리는 내일 팔아요" % GameState.inventory.size()
@@ -839,6 +851,10 @@ func _fill_plan() -> void:
 	chips.add_theme_constant_override("v_separation", 6)
 	chips.add_child(UiKit.info_chip("", "손님 %d~%d명" % [fc.guests[0], fc.guests[1]]))
 	chips.add_child(UiKit.info_chip("", "생선 %d마리" % fc.fish, "good" if int(fc.fish) >= int(fc.guests[0]) else "bad"))
+	# 메뉴 가짓수 (식당 등급 상한, 구이 빼고)
+	var cap := ShopGrade.menu_cap(ShopGrade.current(GameState))
+	var kinds := ServicePlan.menu_kinds(plan, _today_fish_ids(), GameState.flags).size()
+	chips.add_child(UiKit.info_chip("★", "메뉴 구이 + %d/%d" % [kinds, cap], "warn" if kinds >= cap else "good"))
 	if GameState.inventory.any(func(e): return DayFlow.too_pricey(e.id, e.size)):
 		chips.add_child(UiKit.info_chip("", "회 손님 약 %d명" % DayFlow.raw_guests(GameState.day), "warn"))
 	_plan_body.add_child(chips)
@@ -891,6 +907,8 @@ func _fill_plan() -> void:
 	_plan_body.add_child(UiKit.callout("노릇할 때 바로 내면 팁을 받아요. 비싼 생선은 오늘 잡은 것을 회로 내야 제값을 받아요", "tip", "✓"))
 	var go := UiKit.action("문 열기", "primary")
 	go.pressed.connect(func():
+		# 메뉴 가짓수를 넘는 요리는 구이로 (예전 메뉴판이 남아 있을 때)
+		ServicePlan.enforce_cap(plan, GameState.inventory, GameState.flags, ShopGrade.menu_cap(ShopGrade.current(GameState)), GameState.day)
 		_plan_panel.hide()
 		_open_doors())
 	_plan_body.add_child(go)
@@ -898,6 +916,15 @@ func _fill_plan() -> void:
 
 ## 메뉴판에서 요리를 고르는 중인 어종 (없으면 "")
 var _plan_pick := ""
+
+
+## 오늘 아이스박스 어종들 (메뉴 가짓수를 셀 때)
+func _today_fish_ids() -> Array:
+	var out := []
+	for e in GameState.inventory:
+		if not e.id in out:
+			out.append(e.id)
+	return out
 
 
 ## 생선 한 줄: 요리 그림, 이름과 마리 수, 지금 요리와 값. 누르면 아래에 요리 목록이 펼쳐진다
@@ -943,6 +970,10 @@ func _open_dish_picker(plan: Dictionary, fid: String) -> void:
 		if Menu.RECIPES.has(d) and not Menu.recipe(d).needs.is_empty() and Menu.plates(d, GameState.produce, GameState.seafood, Pantry.reserve_for(GameState)) <= 0:
 			ok = false
 			why = "재료 없음 · " + Menu.needs_text(d)
+		var cap := ShopGrade.menu_cap(ShopGrade.current(GameState))
+		if ok and not ServicePlan.fits_cap(plan, _today_fish_ids(), GameState.flags, fid, d, cap):
+			ok = false
+			why = "오늘 메뉴가 꽉 찼어요 · 구이 + %d가지 (등급이 오르면 늘어요)" % cap
 		items.append({"id": d, "tab": SpecialGuest.style_of(d), "art": "dish/" + DiningLogic.dish_art_id(fid, d),
 			"title": ServicePlan.dish_name(d), "sub": _dish_note(d, list), "ok": ok, "why": why})
 	var cur: String = plan.get("dishes", {}).get(fid, "")

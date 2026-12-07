@@ -136,6 +136,10 @@ func _ready() -> void:
 	_guide_later()
 	_show_goal_later()
 	_vip_announce_later()
+	# 식당 등급 (12-07): 평판은 게시판, 앱, 이야기에서도 오르니 지도에 올 때도 본다
+	var up := ShopGrade.update(GameState)
+	if up > 0:
+		GameState.notices.append("식당 등급이 ★%d %s 올랐어요. 가게에 들러 봐요" % [up, Josa.attach(ShopGrade.name_of(up), "으로/로")])
 	_autosave.call_deferred()
 	if not GameState.flags.get("map_drag_hint", false):
 		GameState.flags["map_drag_hint"] = true

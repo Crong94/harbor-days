@@ -311,9 +311,9 @@ const SMALL_TALK := {
 }
 
 
-## 모든 사건: 첫 주부터의 마을 이야기 뒤에 챕터 3 (StoryCh3)
+## 모든 사건: 첫 주부터의 마을 이야기 뒤에 챕터 3 (StoryCh3), 식당 등급 (ShopGrade)
 static func all() -> Array:
-	return EVENTS + StoryCh3.EVENTS
+	return EVENTS + StoryCh3.EVENTS + ShopGrade.EVENTS
 
 
 ## 아이스박스를 봐야 아는 조건을 표시로 바꾼다 (지도가 장소를 고르거나 갈 때 부른다)

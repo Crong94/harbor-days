@@ -28,6 +28,7 @@ func _init() -> void:
 	_test_garden()
 	_test_coop()
 	_test_save()
+	_test_shop_grade()
 	_test_month()
 	_test_icebox()
 	_test_market()
@@ -3662,3 +3663,76 @@ func _test_serving_flow() -> void:
 	for i in 200:
 		q.update(0.05)
 	_eq([q.holding, q.task, q.player.distance_to(DiningLogic.HALL_HOME) < 0.01], [-1, {}, true], "손님이 가면 접시 없이 홀 자리로")
+
+
+## 식당 등급 (12-07): 평판으로 여섯 단계, 메뉴 가짓수, 연구 요리, 특별 손님, 등급 이야기
+func _test_shop_grade() -> void:
+	_eq(ShopGrade.GRADES.size() >= 5, true, "등급은 다섯 단계 넘게")
+	_eq(ShopGrade.of(0), 1, "처음은 1등급")
+	_eq(ShopGrade.of(25), 2, "평판 25면 2등급")
+	_eq(ShopGrade.of(9999), ShopGrade.GRADES.size(), "끝 등급")
+	var last_cap := 0
+	var last_rep := -1
+	for i in ShopGrade.GRADES.size():
+		_eq(ShopGrade.menu_cap(i + 1) > last_cap, true, "등급이 오를수록 메뉴가 늘어남 (%d)" % (i + 1))
+		_eq(int(ShopGrade.GRADES[i].rep) > last_rep, true, "등급 평판은 커지는 순서")
+		last_cap = ShopGrade.menu_cap(i + 1)
+		last_rep = int(ShopGrade.GRADES[i].rep)
+	_eq(ShopGrade.next_rep(1), 25, "다음 등급 평판")
+	_eq(ShopGrade.next_rep(ShopGrade.GRADES.size()), -1, "끝 등급엔 다음 없음")
+	# 연구 요리는 등급마다 열린다. 모든 요리에 등급이 있다
+	for id in Menu.RECIPES:
+		if not Menu.recipe(id).get("basic", false):
+			_eq(ShopGrade.RECIPE_GRADE.has(id), true, "%s 연구 등급" % id)
+	_eq(ShopGrade.recipe_open(1, "haemultang"), false, "해물탕은 처음엔 못 연구")
+	_eq(ShopGrade.recipe_open(6, "haemultang"), true, "끝 등급엔 해물탕 연구")
+	# 외지 특별 손님은 3등급부터 등급마다 한 사람
+	var grades := Vip.OUTSIDERS.map(func(o): return ShopGrade.of(int(o.rep)))
+	_eq(grades, [3, 4, 5, 6], "특별 손님은 3, 4, 5, 6등급에")
+	for o in Vip.OUTSIDERS:
+		_eq(int(o.rep), int(ShopGrade.info(ShopGrade.of(int(o.rep))).rep), "%s 평판은 등급 경계와 같음" % o.name)
+	_eq(ShopGrade.perks(3).any(func(t): return t.contains("특별 손님")), true, "3등급 안내에 특별 손님")
+	# 등급 올리기: 표시를 켜고 이야기가 가게에서 한 번
+	var gs = load("res://scripts/autoload/game_state.gd").new()
+	_eq(SaveGame.fields(gs).has("shop_grade"), true, "등급은 저장됨")
+	_eq(ShopGrade.update(gs), 0, "평판이 그대로면 안 오름")
+	gs.reputation = 30
+	_eq(ShopGrade.update(gs), 2, "평판 30이면 2등급으로")
+	_eq(gs.shop_grade, 2, "등급 기억")
+	_eq(ShopGrade.update(gs), 0, "같은 등급은 다시 안 알림")
+	_eq(Story.pending("shop", gs.day, 10 * 60, gs.flags).get("id", ""), "grade_2", "가게에 가면 등급 이야기")
+	gs.reputation = 10
+	_eq(ShopGrade.update(gs), 0, "평판이 내려도 등급은 그대로")
+	_eq(gs.shop_grade, 2, "등급 유지")
+	# 여러 단계를 한꺼번에 넘으면 마지막 이야기만
+	gs.reputation = 130
+	_eq(ShopGrade.update(gs), 5, "한꺼번에 5등급")
+	_eq(gs.flags.get("ev_grade_3", false) and gs.flags.get("ev_grade_4", false), true, "건너뛴 등급 이야기는 본 것으로")
+	gs.flags["ev_grade_2"] = true
+	_eq(Story.pending("shop", gs.day, 10 * 60, gs.flags).get("id", ""), "grade_5", "마지막 등급 이야기만 남음")
+	for ev in ShopGrade.EVENTS:
+		for ln in ev.lines:
+			_eq(ln.text.contains("—") or ln.text.contains("ㅡ"), false, "%s 대사에 줄표 없음" % ev.id)
+	# 연구는 등급이 닿아야
+	gs.shop_grade = 1
+	gs.flags["sera_joined"] = true
+	gs.produce["gochu"] = 2
+	gs.inventory = [{"id": "ureok", "size": 25.0, "day": gs.day}]
+	_eq(Menu.can_research(gs, "maeuntang"), false, "1등급엔 매운탕 연구 못 함")
+	gs.shop_grade = 4
+	_eq(Menu.can_research(gs, "maeuntang"), true, "4등급엔 매운탕 연구")
+	gs.free()
+	# 메뉴 가짓수 상한: 구이 말고 cap가지. 넘으면 값이 덜 오르는 요리가 구이로
+	var fl := {"recipe_fish_fry": true, "menu_jorim": true, "menu_pajjim": true}
+	var plan := {"dishes": {"bolak": "fry", "mangsang": "jorim", "noraemi": "pajjim", "ureok": "grill"}}
+	var ids := ["bolak", "mangsang", "noraemi", "ureok"]
+	_eq(ServicePlan.menu_kinds(plan, ids, fl).size(), 3, "구이 빼고 세 가지")
+	_eq(ServicePlan.fits_cap(plan, ids, fl, "ureok", "fry", 3), true, "이미 있는 요리는 더 골라도 됨")
+	_eq(ServicePlan.fits_cap(plan, ids, fl, "ureok", "hoe", 3), false, "새 요리는 꽉 차면 안 됨")
+	_eq(ServicePlan.fits_cap(plan, ids, fl, "ureok", "grill", 1), true, "구이는 언제나")
+	_eq(ServicePlan.fits_cap(plan, ids, fl, "bolak", "hoe", 3), true, "제 요리를 바꾸는 건 됨")
+	var inv := [{"id": "bolak", "size": 18.0, "day": 1}, {"id": "mangsang", "size": 20.0, "day": 1}, {"id": "noraemi", "size": 22.0, "day": 1}, {"id": "ureok", "size": 25.0, "day": 1}]
+	var changed := ServicePlan.enforce_cap(plan, inv, fl, 2, 1)
+	_eq(changed.size(), 1, "하나만 구이로")
+	_eq(ServicePlan.menu_kinds(plan, ids, fl).size(), 2, "상한에 맞춤")
+	_eq(ServicePlan.enforce_cap(plan, inv, fl, 2, 1).is_empty(), true, "맞으면 그대로")

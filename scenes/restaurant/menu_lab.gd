@@ -98,14 +98,18 @@ func _recipe_card(id: String) -> PanelContainer:
 	d.add_theme_font_size_override("font_size", 17)
 	info.add_child(d)
 	var more := "구이 값의 %d%%" % int(float(r.mult) * 100) if id != "hoe" else "비싼 생선은 제값, 그 밖엔 구이 값의 140%"
-	if not known:
+	var need_grade := int(ShopGrade.RECIPE_GRADE.get(id, 1))
+	var locked := not known and not ShopGrade.recipe_open(ShopGrade.current(GameState), id)
+	if locked:
+		more += " · 식당 ★%d %s부터 연구해요" % [need_grade, ShopGrade.name_of(need_grade)]
+	elif not known:
 		more += " · %s 친해지면 알려 줘요" % Josa.attach(str(Friends.person(r.who).get("call", r.who)), "과/와")
 	info.add_child(UiKit.paragraph(more, "caption", UiKit.NOTE_INK_SOFT))
 	h.add_child(info)
 	if known:
 		h.add_child(UiKit.status_tag("메뉴판", UiKit.GOLD_SOFT, UiKit.GOLD_DARK, Vector2(124, 52)))
 	else:
-		var b := UiKit.game_button("연구", UiKit.CORAL_DEEP, Vector2(124, 52), 19)
+		var b := UiKit.game_button("★%d" % need_grade if locked else "연구", UiKit.CORAL_DEEP, Vector2(124, 52), 19)
 		b.disabled = not Menu.can_research(GameState, id) or GameState.time_minutes + Menu.LAB_MINUTES > DayFlow.SHOP_OPEN
 		b.pressed.connect(_start.bind(id))
 		h.add_child(b)
