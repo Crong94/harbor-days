@@ -87,6 +87,8 @@ var _hud_draw: Control # 게이지 그리기
 var _header: GameHeader # 맨 위 공통 헤더 (날짜, 시각, 날씨, 돈, 메뉴)
 var _quit_btn: Button
 var _order_card: PanelContainer
+var _tracker: QuestTracker # 이야기 요약 (12-07, 조용할 때만)
+var _tracker_on := true # 처음 한 프레임에 조용하지 않으면 숨기도록
 var _order_text: Label
 var _order_prog: Label
 var _calm_row: HBoxContainer
@@ -522,6 +524,17 @@ func _process(delta: float) -> void:
 		below = GameHeader.TOP_PAD
 	elif _calm_row.visible and (_order_card.visible or _quit_btn.visible):
 		below = maxf(_order_card.position.y + _order_card.size.y if _order_card.visible else 0.0, _calm_row.position.y + _calm_row.size.y) + 12.0
+	# 이야기 요약은 조용할 때 그 아래, 안내 말풍선은 다시 그 아래
+	var want_tracker := calm and not tutorial
+	if want_tracker != _tracker_on:
+		_tracker_on = want_tracker
+		if want_tracker:
+			_tracker.refresh() # 이야기가 없으면 스스로 숨는다
+		else:
+			_tracker.visible = false
+	if _tracker.visible:
+		_tracker.position = Vector2(20, below)
+		below += _tracker.size.y + 12.0
 	_hint_row.offset_top = below
 	_hint_pill.visible = not _hint.text.is_empty() and not _in_story
 	_update_order_card()
@@ -917,6 +930,12 @@ func _build_hud() -> void:
 	oh.add_child(UiKit.gap(4))
 	oh.add_child(_order_prog)
 	_order_card.visible = false
+
+	# 이야기 요약 (12-07 사용자: 낚시할 때 퀘스트가 무엇이었는지 모르겠다). 주문 쪽지와 그만하기 줄 아래
+	_tracker = QuestTracker.new()
+	_tracker.place = GameState.current_location
+	_tracker.visible = false
+	add_child(_tracker)
 
 	# 코치: 지금 할 일 (11-26 사용자: 줄다리기 안내가 화살표 하나라 뭘 할지 모르겠다. 문구를 예쁘게).
 	# 왼쪽 동그라미 기호 + 큰 글(할 일) + 작은 글(까닭). 상황 색: 보통 남색, 입질·위험 산호, 예고 햇살, 잘하는 중 연두.

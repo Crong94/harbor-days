@@ -173,9 +173,12 @@ func _build_drawer() -> void:
 	scroll.add_child(_body)
 
 
-func open() -> void:
+## page: 열 때 고를 탭 ("todo", "story", "sea"). 비우면 지난번 탭
+func open(page := "") -> void:
 	if _open:
 		return
+	if not page.is_empty():
+		_page = page
 	_open = true
 	GameState.drawer_seen_day = GameState.day
 	refresh_dot()

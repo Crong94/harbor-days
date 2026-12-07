@@ -2846,6 +2846,18 @@ func _test_quests() -> void:
 		_eq(q.why.is_empty(), false, "%s: 왜 하는지 있음" % q.id)
 	var names: Array = DayBrief.build(gs).sections.map(func(s): return s.name)
 	_eq(names.has("메인 이야기") and names.has("마을 사람 이야기") and names.has("오늘 부탁"), true, "서랍에 이야기 세 칸")
+	# 요약 (QuestTracker, 12-07): 지금 있는 곳 이야기가 먼저, 개수 제한
+	var all_q := Quests.active(gs)
+	var sm := Quests.summary(gs)
+	_eq(sm.size(), all_q.size(), "요약은 이야기 수만큼")
+	_eq(Quests.summary(gs, "", 2).size(), 2, "요약 줄 수 제한")
+	var hall := Quests.summary(gs, "hall")
+	_eq(hall[0].target if hall[0].has("target") else "", "", "요약 줄에는 갈 곳 대신 here")
+	_eq(hall[0].here, true, "마을회관에서는 게시판 의뢰가 먼저")
+	_eq(hall.filter(func(r): return r.here).size(), all_q.filter(func(q): return q.target == "hall").size(), "여기서 할 수 있는 것은 모두 here")
+	var first_not_here := hall.map(func(r): return r.here).find(false)
+	_eq(first_not_here < 0 or hall.slice(first_not_here).all(func(r): return not r.here), true, "here 줄은 모두 앞에")
+	_eq(sm.all(func(r): return not r.goal.contains("{")), true, "요약 글에 이름 틀이 남지 않음")
 	gs.free()
 
 

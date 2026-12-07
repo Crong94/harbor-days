@@ -49,6 +49,7 @@ var _zone_btns := {} # 구역 id → 칩 단추 (위쪽 구역 줄)
 var _zone := "" # 지금 보고 있는 구역
 var _dock: PanelContainer # 아래 엄지 줄: 지금 여기 / 오늘 할 일 / 다음 할 일
 var _todo_btn: Button
+var _tracker: QuestTracker # 이야기 요약 (12-07)
 var _step_btn: Button
 var _step_target := ""
 var _player: MapWalker # 지금 있는 곳에 서 있는 주인공. 이동할 때 길을 따라 걷는다 (12-03)
@@ -802,11 +803,21 @@ func _build_top_bar() -> void:
 		row.add_child(b)
 		_zone_btns[z[0]] = b
 	_set_zone(Locations.zone_of(GameState.current_location))
+	# 구역 칩 아래 왼쪽: 이야기 요약 (12-07). 펼치면 "모두 보기"로 하루 서랍 이야기 탭
+	_tracker = QuestTracker.new()
+	_tracker.place = GameState.current_location
+	_tracker.show_more = true
+	_tracker.position = Vector2(16, GameHeader.BOTTOM + 70.0)
+	_tracker.more_pressed.connect(func(): _drawer.open("story"))
+	add_child(_tracker)
 
 
 func _refresh_hud() -> void:
 	_header.refresh()
 	_refresh_dock()
+	if _tracker:
+		_tracker.place = GameState.current_location
+		_tracker.refresh()
 
 
 func _go_zone(z: String) -> void:
@@ -1321,6 +1332,12 @@ func _show_toast(t: String) -> void:
 	tw.tween_property(_toast, "modulate:a", 1.0, UiKit.MOTION_BASE)
 	tw.tween_interval(3.8) # 2.2초는 읽기 전에 사라졌다
 	tw.tween_property(_toast, "modulate:a", 0.0, UiKit.MOTION_SLOW)
+	# 알림이 떠 있는 동안 이야기 요약은 뒤로 물러난다 (같은 자리에 겹친다)
+	if _tracker:
+		var tt := create_tween()
+		tt.tween_property(_tracker, "modulate:a", 0.12, UiKit.MOTION_BASE)
+		tt.tween_interval(3.8)
+		tt.tween_property(_tracker, "modulate:a", 1.0, UiKit.MOTION_SLOW)
 
 
 # ─── 선물, 앱, 메뉴 개발 (11-19) ────────────────────────
