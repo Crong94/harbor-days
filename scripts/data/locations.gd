@@ -119,9 +119,10 @@ const LIST := {
 ## 이동 시간 = 문 앞에서 문 앞까지 길 따라 가장 짧은 거리
 const MAP_PX := Vector2(1024, 1536)
 const ROAD_NODES := {
-	# 뒷산 전망대 계단 (정자 앞 → 지그재그 → 큰길)
-	"d_lookout": Vector2(222, 150), "lk1": Vector2(182, 168), "lk2": Vector2(186, 200), "lk3": Vector2(262, 214),
-	"lk4": Vector2(282, 240), "lk5": Vector2(335, 282),
+	# 뒷산 전망대 계단 (정자 앞 → 지그재그 → 굽이에서 갈라지는 돌계단 → 큰길). 12-07 지도 3차에 돌계단이 생겼다
+	"d_lookout": Vector2(222, 150), "lk1": Vector2(182, 168), "lk2": Vector2(186, 200), "lk3": Vector2(237, 190),
+	"lk4": Vector2(252, 180), "lk5": Vector2(290, 182), "lk6": Vector2(315, 207), "lk7": Vector2(318, 227),
+	"lk8": Vector2(307, 243), "lk9": Vector2(313, 265), "lk10": Vector2(343, 282), "lk11": Vector2(377, 298),
 	# 방파제 둑길
 	"n1": Vector2(382, 312), "bw0": Vector2(430, 294), "bw1": Vector2(620, 284), "d_breakwater": Vector2(790, 270),
 	# 항구에서 내려오는 큰길과 등대민박 계단
@@ -134,9 +135,9 @@ const ROAD_NODES := {
 	# 가게 거리 (가게마다 문 앞 보도)
 	"d_hall": Vector2(752, 634), "d_store": Vector2(575, 634), "d_tackle": Vector2(440, 634),
 	"st_m": Vector2(330, 640), "d_diner": Vector2(298, 634), "d_shop": Vector2(168, 634), "st_w2": Vector2(145, 640),
-	"st_w": Vector2(100, 626), "d_town": Vector2(46, 614),
+	"st_w": Vector2(84, 628), "d_town": Vector2(46, 614),
 	# 서쪽으로 휘어 항구 큰길과 만나는 길
-	"w1": Vector2(96, 580), "w2": Vector2(122, 535), "w3": Vector2(195, 507), "w4": Vector2(255, 496),
+	"w1": Vector2(80, 580), "w2": Vector2(112, 538), "w3": Vector2(195, 507), "w4": Vector2(255, 496),
 	# 언덕: 가게 거리 가운데 계단 → 분교 앞 → 한옥 둘레길
 	"hs1": Vector2(332, 698), "hs2": Vector2(362, 752), "hs3": Vector2(390, 802), "hs4": Vector2(402, 850),
 	"yard": Vector2(480, 842), "d_school": Vector2(612, 795), "yard_e": Vector2(672, 848), "d_garden": Vector2(700, 832),
@@ -156,7 +157,8 @@ const ROAD_NODES := {
 }
 ## [갈림점, 갈림점, 가중치]. 계단과 오솔길은 1.2~1.3
 const ROAD_EDGES := [
-	["d_lookout", "lk1", 1.3], ["lk1", "lk2", 1.3], ["lk2", "lk3", 1.3], ["lk3", "lk4", 1.3], ["lk4", "lk5", 1.2], ["lk5", "n1", 1.2],
+	["d_lookout", "lk1", 1.3], ["lk1", "lk2", 1.3], ["lk2", "lk3", 1.3], ["lk3", "lk4", 1.3], ["lk4", "lk5", 1.3], ["lk5", "lk6", 1.3],
+	["lk6", "lk7", 1.3], ["lk7", "lk8", 1.3], ["lk8", "lk9", 1.3], ["lk9", "lk10", 1.2], ["lk10", "lk11", 1.2], ["lk11", "n1", 1.2],
 	["n1", "bw0", 1.0], ["bw0", "bw1", 1.0], ["bw1", "d_breakwater", 1.0],
 	["n1", "n2", 1.0], ["n2", "n3", 1.0], ["n3", "h0", 1.0], ["d_guesthouse", "h0", 1.2],
 	["h0", "h1", 1.0], ["h1", "d_boat", 1.0], ["h1", "h2", 1.0], ["h2", "d_market", 1.0], ["d_market", "h3", 1.0], ["h2", "h3", 1.0],
