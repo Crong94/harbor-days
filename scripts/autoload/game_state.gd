@@ -177,18 +177,26 @@ func load_settings(path := SETTINGS_PATH) -> void:
 	screen_shake_on = bool(c.get_value("feel", "screen_shake", screen_shake_on))
 
 
-## 진행 저장 (SaveGame). 마을 지도에 올 때마다 자동으로 부른다
-func save_game(path := SaveGame.PATH) -> bool:
-	return SaveGame.write(self, path)
+## 지금 쓰는 저장 슬롯 (1~SaveGame.SLOTS). 타이틀에서 고른다. 진행 저장에는 넣지 않는다
+var save_slot := 1
 
 
-## 저장된 진행을 불러온다. 저장이 없으면 false
-func load_game(path := SaveGame.PATH) -> bool:
-	return SaveGame.load_into(self, path)
+func use_slot(n: int) -> void:
+	save_slot = clampi(n, 1, SaveGame.SLOTS)
 
 
-func has_save(path := SaveGame.PATH) -> bool:
-	return SaveGame.exists(path)
+## 진행 저장 (SaveGame). 마을 지도에 올 때마다 자동으로 부른다. path를 비우면 지금 슬롯
+func save_game(path := "") -> bool:
+	return SaveGame.write(self, path if path != "" else SaveGame.slot_path(save_slot))
+
+
+## 저장된 진행을 불러온다. 저장이 없으면 false. path를 비우면 지금 슬롯
+func load_game(path := "") -> bool:
+	return SaveGame.load_into(self, path if path != "" else SaveGame.slot_path(save_slot))
+
+
+func has_save(path := "") -> bool:
+	return SaveGame.exists(path if path != "" else SaveGame.slot_path(save_slot))
 
 
 ## 새로 시작: 진행을 처음 상태로 되돌린다 (설정은 그대로)

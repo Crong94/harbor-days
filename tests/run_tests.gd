@@ -1199,6 +1199,53 @@ func _test_save() -> void:
 	gs.free()
 	gs2.free()
 	gs3.free()
+	_test_save_slots()
+
+
+func _test_save_slots() -> void:
+	var base := "user://test_slot"
+	for n in range(1, SaveGame.SLOTS + 1):
+		DirAccess.remove_absolute(SaveGame.slot_path(n, base))
+	_eq(SaveGame.SLOTS >= 3, true, "저장 슬롯은 세 칸 이상")
+	_eq(SaveGame.slot_path(1), SaveGame.PATH, "1번 슬롯은 예전 저장 파일 그대로")
+	_eq(SaveGame.slot_path(2) != SaveGame.slot_path(3), true, "슬롯마다 다른 파일")
+	_eq(SaveGame.latest_slot(base), 0, "저장이 없으면 최근 슬롯 없음")
+	_eq(SaveGame.first_empty(base), 1, "빈 슬롯은 1번부터")
+	var gs = load("res://scripts/autoload/game_state.gd").new()
+	_eq(SaveGame.fields(gs).has("save_slot"), false, "고른 슬롯 번호는 진행 저장에 안 들어감")
+	gs.shop_name = "하나"
+	gs.day = 3
+	SaveGame.write(gs, SaveGame.slot_path(1, base))
+	gs.shop_name = "셋"
+	gs.day = 9
+	SaveGame.write(gs, SaveGame.slot_path(3, base))
+	var all := SaveGame.slots(base)
+	_eq(all.size(), SaveGame.SLOTS, "슬롯 목록 길이")
+	_eq(str(all[0].get("shop_name", "")), "하나", "1번 슬롯 내용")
+	_eq(all[1].is_empty(), true, "2번 슬롯은 비어 있음")
+	_eq(int(all[2].get("day", 0)), 9, "3번 슬롯 내용")
+	_eq(SaveGame.latest_slot(base), 3, "가장 나중에 저장한 슬롯이 최근")
+	_eq(SaveGame.first_empty(base), 2, "빈 슬롯 찾기")
+	# 슬롯을 바꿔 불러오면 그 슬롯 내용
+	var gs2 = load("res://scripts/autoload/game_state.gd").new()
+	gs2.use_slot(9)
+	_eq(gs2.save_slot, SaveGame.SLOTS, "슬롯 번호는 범위 안으로")
+	gs2.use_slot(0)
+	_eq(gs2.save_slot, 1, "슬롯 번호는 1부터")
+	_eq(gs2.load_game(SaveGame.slot_path(1, base)), true, "1번 슬롯 불러오기")
+	_eq(gs2.shop_name, "하나", "1번 슬롯 가게 이름")
+	gs2.reset_game()
+	gs2.use_slot(2)
+	gs2.reset_game()
+	_eq(gs2.save_slot, 2, "새로 시작해도 고른 슬롯은 그대로")
+	# 지우기
+	SaveGame.erase(SaveGame.slot_path(3, base))
+	_eq(SaveGame.latest_slot(base), 1, "지운 슬롯은 빠짐")
+	_eq(SaveGame.slots(base)[2].is_empty(), true, "지운 슬롯은 빈 칸")
+	SaveGame.erase(SaveGame.slot_path(1, base))
+	_eq(SaveGame.latest_slot(base), 0, "모두 지우면 최근 슬롯 없음")
+	gs.free()
+	gs2.free()
 
 
 

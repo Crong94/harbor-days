@@ -7,10 +7,52 @@ extends RefCounted
 ## 설정(진동, 화면 흔들림)은 settings.cfg에 따로 저장하므로 여기서는 뺀다.
 ## 언제 저장하나: 마을 지도에 올 때마다 (scenes/map/map.gd). 낚시나 영업 도중에는 저장하지 않는다.
 ## 형식: Godot 변수 그대로(store_var). 정수와 실수가 섞이지 않는다.
+## 슬롯: 세 칸. 1번은 예전 저장 파일(save.dat)을 그대로 써서 이전 기록이 1번 슬롯에 남는다.
+## 이어하기는 가장 최근에 저장한 슬롯을 연다.
 
 const PATH := "user://save.dat"
 const VERSION := 1
-const SKIP := ["vibration_on", "screen_shake_on"]
+const SLOTS := 3
+const SKIP := ["vibration_on", "screen_shake_on", "save_slot"]
+
+
+## 슬롯 번호(1부터)의 저장 파일 경로. base는 테스트에서 다른 이름을 쓰려고 둔다
+static func slot_path(n: int, base := "user://save") -> String:
+	return base + (".dat" if n <= 1 else "_%d.dat" % n)
+
+
+## 슬롯마다 저장 내용 (빈 슬롯은 빈 Dictionary). 길이는 SLOTS
+static func slots(base := "user://save") -> Array:
+	var out: Array = []
+	for n in range(1, SLOTS + 1):
+		out.append(read(slot_path(n, base)))
+	return out
+
+
+## 가장 최근에 저장한 슬롯 번호. 저장이 하나도 없으면 0
+static func latest_slot(base := "user://save") -> int:
+	var best := 0
+	var best_t := 0.0
+	for n in range(1, SLOTS + 1):
+		var t := saved_at(slot_path(n, base))
+		if t > best_t:
+			best_t = t
+			best = n
+	return best
+
+
+## 비어 있는 첫 슬롯 번호. 모두 차 있으면 0
+static func first_empty(base := "user://save") -> int:
+	for n in range(1, SLOTS + 1):
+		if read(slot_path(n, base)).is_empty():
+			return n
+	return 0
+
+
+## 슬롯을 지운다
+static func erase(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
 
 
 ## 저장할 변수 이름들
@@ -62,13 +104,28 @@ static func write(gs: Object, path := PATH) -> bool:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_var({"version": VERSION, "data": snapshot(gs)})
+	f.store_var({"version": VERSION, "data": snapshot(gs), "saved_at": Time.get_unix_time_from_system()})
 	f.close()
 	return true
 
 
 ## 저장 파일 내용. 없거나 망가졌으면 빈 Dictionary
 static func read(path := PATH) -> Dictionary:
+	var whole := _read_whole(path)
+	return whole.data if not whole.is_empty() else {}
+
+
+## 저장한 시각(유닉스 초). 저장이 없으면 0. 시각을 적기 전의 파일은 파일 수정 시각
+static func saved_at(path := PATH) -> float:
+	var whole := _read_whole(path)
+	if whole.is_empty():
+		return 0.0
+	if whole.has("saved_at"):
+		return float(whole.saved_at)
+	return float(FileAccess.get_modified_time(path))
+
+
+static func _read_whole(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -82,7 +139,7 @@ static func read(path := PATH) -> Dictionary:
 	f.close()
 	if not (v is Dictionary) or not (v.get("data") is Dictionary):
 		return {}
-	return v.data
+	return v
 
 
 static func exists(path := PATH) -> bool:
