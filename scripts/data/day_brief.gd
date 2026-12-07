@@ -10,7 +10,8 @@ extends RefCounted
 ## - 남은 시간과 마감은 오른쪽에 짧게 (예: "~11:00", "D-3")
 ##
 ## gs는 GameState(또는 같은 변수를 가진 것). 돌려주는 값:
-## {"title", "stats": [{"name", "value", "tone"}], "sections": [{"name", "rows": [{"text", "state", "tone", "target", "why"(없을 수 있음)}]}]}
+## {"title", "stats": [{"name", "value", "tone"}], "sections": [{"name", "note"(없을 수 있음), "rows": [{"text", "state", "tone", "target", "why"(없을 수 있음)}]}]}
+## 이야기 줄은 "goal"(할 일), "sub"(누가, 어떤 이야기), "kind"(main/sub/daily)도 있다 (12-08 서랍 다시 짬)
 ## 이야기 칸 셋(메인, 마을 사람, 오늘 부탁)은 Quests가 만든다. why는 누가 왜 부탁했는지 한 줄 (11-19)
 ## tone: "gold" 챙길 것, "good" 잘 됨, "bad" 나쁨, "info" 그냥 정보. target: 지도 장소 id (없으면 "")
 
@@ -32,7 +33,7 @@ static func build(gs: Object) -> Dictionary:
 		"sections": [
 			{"name": "지금 할 일", "rows": _todo(gs, day, m)},
 			{"name": "메인 이야기", "rows": _quests(gs, "main")},
-			{"name": "이번 주 도전", "rows": _week(gs)},
+			{"name": "이번 주 도전", "rows": _week(gs), "note": _week_note(gs)},
 			{"name": "마을 사람 이야기", "rows": _quests(gs, "sub")},
 			{"name": "오늘 부탁", "rows": _quests(gs, "daily")},
 			{"name": "오늘의 바다", "rows": _sea(gs, day, m)},
@@ -134,9 +135,21 @@ static func _quests(gs: Object, kind: String) -> Array:
 		var done: bool = q.target.is_empty() and q.progress.is_empty()
 		var text: String = "%s · %s" % [q.who, q.goal] if kind == "daily" else "〈%s〉 %s" % [q.title, q.goal]
 		var why: String = q.why if kind == "daily" or q.who.is_empty() else "%s · %s" % [q.who, q.why]
-		rows.append({"text": gs.line(text) if gs.has_method("line") else text, "why": gs.line(why) if gs.has_method("line") else why,
+		# 12-08 서랍 다시 짬: 큰 글은 할 일(goal), 작은 글은 누가와 어떤 이야기(sub). kind는 왼쪽 색 막대
+		var sub: String = q.who if kind == "daily" else ("%s 〈%s〉" % [q.who, q.title] if not q.who.is_empty() else "〈%s〉" % q.title)
+		rows.append({"text": _ln(gs, text), "why": _ln(gs, why), "goal": _ln(gs, q.goal), "sub": _ln(gs, sub), "kind": kind,
 			"state": q.progress, "tone": "good" if done else "gold", "target": q.target})
 	return rows
+
+
+## 이번 주 도전 구역 머리 아래 한 줄 (줄마다 되풀이하던 마감과 상금을 한 번만)
+static func _week_note(gs: Object) -> String:
+	var left := 7 - (int(gs.day) - 1) % 7
+	return "일요일 밤까지 %d일 남았어요. 하나 이룰 때마다 %s, 평판 +%d" % [left, _won(WeekGoals.REWARD), WeekGoals.REP]
+
+
+static func _ln(gs: Object, t: String) -> String:
+	return gs.line(t) if gs.has_method("line") else t
 
 
 ## 이번 주 도전 세 가지 (WeekGoals). 첫 손님을 받은 뒤부터
@@ -144,12 +157,11 @@ static func _week(gs: Object) -> Array:
 	if not gs.flags.get("first_guest_done", false):
 		return []
 	var rows: Array = []
-	var left := 7 - (int(gs.day) - 1) % 7
 	for g in WeekGoals.goals(gs.day):
 		var done := WeekGoals.is_done(gs, g)
 		var now := WeekGoals.progress(gs, g)
 		var state := "이룸" if done else ("%d%%" % int(100.0 * now / float(g.goal)) if g.id == "sales" else "%d/%d" % [now, g.goal])
-		rows.append({"text": g.text, "why": "일요일 밤까지 %d일 · 상금 %s, 평판 +%d" % [left, _won(WeekGoals.REWARD), WeekGoals.REP], "state": state, "tone": "good" if done else "gold",
+		rows.append({"text": g.text, "why": "", "state": state, "tone": "good" if done else "gold",
 			"target": "breakwater" if g.id in ["caught", "trophy", "rare"] else ("store" if g.id == "gifts" else "shop")})
 	return rows
 

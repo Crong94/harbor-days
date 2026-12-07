@@ -30,6 +30,7 @@ func _init() -> void:
 	_test_save()
 	_test_shop_grade()
 	_test_walk_town()
+	_test_quest_view()
 	_test_month()
 	_test_icebox()
 	_test_market()
@@ -2854,7 +2855,7 @@ func _test_quests() -> void:
 	_eq(sm.size(), all_q.size(), "요약은 이야기 수만큼")
 	_eq(Quests.summary(gs, "", 2).size(), 2, "요약 줄 수 제한")
 	var hall := Quests.summary(gs, "hall")
-	_eq(hall[0].target if hall[0].has("target") else "", "", "요약 줄에는 갈 곳 대신 here")
+	_eq(hall[0].here and hall[0].target == "hall", true, "여기서 할 줄은 here, 갈 곳은 그 장소 (12-08 줄을 누르면 그리로)")
 	_eq(hall[0].here, true, "마을회관에서는 게시판 의뢰가 먼저")
 	_eq(hall.filter(func(r): return r.here).size(), all_q.filter(func(q): return q.target == "hall").size(), "여기서 할 수 있는 것은 모두 here")
 	var first_not_here := hall.map(func(r): return r.here).find(false)
@@ -3749,3 +3750,35 @@ func _test_walk_town() -> void:
 	_eq(Bus.can_walk_to_town(16 * 60), false, "늦으면 장이 파해서 못 감")
 	_eq(Bus.can_walk_home(18 * 60), true, "저녁에도 걸어서 돌아옴")
 	_eq(Bus.can_walk_home(22 * 60), false, "너무 늦으면 못 걸어옴")
+
+
+## 이야기 요약 카드와 서랍 줄 (12-08 다시 짬: 다 모음 초록, 코앞 마감 빨강, 줄을 누르면 그 장소로)
+func _test_quest_view() -> void:
+	_eq(Quests.is_full("3/3"), true, "다 모음")
+	_eq(Quests.is_full("4/3"), true, "넘쳐도 다 모음")
+	_eq(Quests.is_full("1/4"), false, "아직")
+	_eq(Quests.is_full("0/0"), false, "빈 진행은 다 모음 아님")
+	_eq(Quests.is_full("D-3"), false, "마감은 진행 아님")
+	_eq(Quests.is_urgent("D-1"), true, "내일 마감은 급함")
+	_eq(Quests.is_urgent("오늘까지"), true, "오늘까지는 급함")
+	_eq(Quests.is_urgent("D-3"), false, "사흘 남으면 급하지 않음")
+	var gs = load("res://scripts/autoload/game_state.gd").new()
+	gs.flags["first_guest_done"] = true
+	gs.flags["met_sundeok"] = true
+	gs.day = 12
+	gs.time_minutes = 9 * 60
+	var rows := Quests.summary(gs, "breakwater")
+	_eq(rows.is_empty(), false, "요약 줄이 있음")
+	if not rows.is_empty():
+		_eq(rows[0].has("target") and rows[0].has("ready"), true, "줄에 갈 곳과 다 모음 표시")
+	var b := DayBrief.build(gs)
+	for sec in b.sections:
+		if sec.name in ["메인 이야기", "마을 사람 이야기", "오늘 부탁"]:
+			for r in sec.rows:
+				_eq(r.has("goal") and r.has("sub") and r.has("kind"), true, "%s 줄은 할 일, 누가, 갈래가 따로" % sec.name)
+				_eq(str(r.sub).contains("\""), false, "%s 작은 줄에 따옴표 대사 없음" % sec.name)
+		if sec.name == "이번 주 도전":
+			_eq(str(sec.get("note", "")).is_empty(), false, "도전 마감과 상금은 머리 아래 한 번")
+			for r in sec.rows:
+				_eq(str(r.why).is_empty(), true, "도전 줄마다 되풀이하지 않음")
+	gs.free()

@@ -142,17 +142,28 @@ func _build_drawer() -> void:
 	head.add_child(close_btn)
 	col.add_child(UiKit.gap(10))
 	# 맨 위 숫자 칸은 탭 위에 늘 보인다
-	var stats := UiKit.hbox(UiKit.SPACE_SM)
+	# 숫자 세 칸은 한 띠에 나란히, 칸 사이는 세로 줄 (12-08)
+	var strip := PanelContainer.new()
+	var ss := UiKit.box(Color(UiKit.NOTE_DARK, 0.3), 20, Color.TRANSPARENT, 0, 0)
+	ss.content_margin_top = 10
+	ss.content_margin_bottom = 12
+	strip.add_theme_stylebox_override("panel", ss)
+	col.add_child(strip)
+	var stats := UiKit.hbox(0)
 	stats.name = "Stats"
-	col.add_child(stats)
+	strip.add_child(stats)
 	col.add_child(UiKit.gap(14))
-	var track := UiKit.tab_track()
+	# 12-08: 종이 위라 짙은 남색 탭 판 대신 종이 빛 판 (고른 탭만 금색)
+	var track := PanelContainer.new()
+	track.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.NOTE_DARK, 0.45), 28, Color.TRANSPARENT, 0, 5))
 	var th := UiKit.hbox(UiKit.SPACE_XS)
 	track.add_child(th)
 	for t in TABS:
 		var b := UiKit.tab_button(t[1])
 		b.custom_minimum_size.y = 50
 		b.add_theme_font_size_override("font_size", 21)
+		b.add_theme_color_override("font_color", UiKit.NOTE_INK_SOFT)
+		b.add_theme_color_override("font_hover_color", UiKit.NOTE_INK)
 		var id: String = t[0]
 		b.pressed.connect(func():
 			_page = id
@@ -215,8 +226,13 @@ func _fill(brief: Dictionary) -> void:
 	var stats: HBoxContainer = _panel.find_child("Stats", true, false)
 	for c in stats.get_children():
 		c.queue_free()
-	for st in brief.stats:
-		stats.add_child(_stat_cell(st))
+	for i in brief.stats.size():
+		if i > 0:
+			var line := ColorRect.new()
+			line.color = Color(UiKit.NOTE_DARK, 0.9)
+			line.custom_minimum_size = Vector2(2, 0)
+			stats.add_child(line)
+		stats.add_child(_stat_cell(brief.stats[i]))
 	# 탭 이름 옆에 챙길 것(금색) 수
 	for t in TABS:
 		var n := 0
@@ -238,10 +254,10 @@ func _fill_tab() -> void:
 		if not sec.name in TAB_SECTIONS[_page]:
 			continue
 		any = true
-		_body.add_child(_section(sec.name))
+		_body.add_child(_section(sec.name, sec.rows.size(), str(sec.get("note", "")), sec.rows))
 		for r in sec.rows:
 			_body.add_child(_row(r))
-		_body.add_child(UiKit.gap(22))
+		_body.add_child(UiKit.gap(26))
 	if not any:
 		var e := UiKit.paragraph({"todo": "지금 할 일이 없어요. 지도를 둘러봐요", "story": "아직 받은 이야기가 없어요. 마을 사람에게 말을 걸어 봐요", "sea": "오늘 소식이 없어요"}.get(_page, ""), "body", UiKit.NOTE_INK_SOFT, 0.0, HORIZONTAL_ALIGNMENT_CENTER)
 		e.custom_minimum_size.y = 160
@@ -249,57 +265,92 @@ func _fill_tab() -> void:
 		_body.add_child(e)
 
 
-## 숫자 한 칸: 작은 이름 위, 큰 값 아래
-func _stat_cell(st: Dictionary) -> PanelContainer:
-	var p := PanelContainer.new()
-	var s := UiKit.box(Color(UiKit.NOTE_DARK, 0.4), 16, Color.TRANSPARENT, 0, 10)
-	s.content_margin_left = 12
-	s.content_margin_right = 12
-	p.add_theme_stylebox_override("panel", s)
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var v := UiKit.vbox(-2)
-	p.add_child(v)
-	var n := UiKit.text(st.name, "body", UiKit.NOTE_INK_SOFT)
-	n.add_theme_font_size_override("font_size", 15)
+## 숫자 한 칸: 작은 이름 위, 큰 값 아래 (띠 안에서 가운데 맞춤)
+func _stat_cell(st: Dictionary) -> Control:
+	var v := UiKit.vbox(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var n := UiKit.text(st.name, "body", UiKit.NOTE_INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+	n.add_theme_font_size_override("font_size", 14)
 	v.add_child(n)
-	var col: Color = UiKit.NOTE_INK
-	if st.tone == "good":
-		col = TONE.good
-	elif st.tone == "bad":
-		col = TONE.bad
-	var val := UiKit.text(st.value, "number", col)
-	val.add_theme_font_size_override("font_size", 21)
+	var val := UiKit.text(st.value, "number", _ink(st.tone), HORIZONTAL_ALIGNMENT_CENTER)
+	val.add_theme_font_size_override("font_size", 22)
 	v.add_child(val)
-	return p
+	return v
 
 
-## 분류 제목: 작은 글자 뒤로 가는 줄 (여울 NewsCards.Section)
-func _section(t: String) -> Control:
-	var h := UiKit.hbox(10)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	var l := UiKit.text(t, "body", UiKit.NOTE_INK_SOFT)
-	l.add_theme_font_override("font", UiKit.font("bold"))
-	l.add_theme_font_size_override("font_size", 17)
+## 종이 위 글자 색 (금색은 종이에서 흐려서 짙은 금색)
+func _ink(tone: String) -> Color:
+	match tone:
+		"gold": return UiKit.GOLD_DARK
+		"good": return Color("3f8f4a")
+		"bad": return UiKit.RED_BTN
+	return UiKit.NOTE_INK
+
+
+## 구역 머리: 색 네모 · 이름 · 줄 수, 그 아래 (있으면) 한 줄 안내
+## 오늘 부탁은 다 모은 것 수와 짧은 막대도 (동물의 숲 마일+, 원신 의뢰처럼 하루 할 일을 몇 개 중 몇 개로)
+func _section(t: String, count: int, note := "", rows: Array = []) -> Control:
+	var v := UiKit.vbox(2)
+	var h := UiKit.hbox(8)
+	h.alignment = BoxContainer.ALIGNMENT_BEGIN
+	v.add_child(h)
+	var col: Color = SECTION_COLOR.get(t, Color.TRANSPARENT)
+	if col.a > 0.0:
+		var sq := Panel.new()
+		sq.custom_minimum_size = Vector2(12, 12)
+		sq.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sq.add_theme_stylebox_override("panel", UiKit.box(col, 4, Color.TRANSPARENT, 0, 0))
+		h.add_child(sq)
+	var l := UiKit.text(t, "label", UiKit.NOTE_INK)
+	l.add_theme_font_size_override("font_size", 20)
 	h.add_child(l)
-	var line := ColorRect.new()
-	line.color = Color(UiKit.GOLD, 0.45)
-	line.custom_minimum_size = Vector2(0, 2)
-	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(line)
+	var c := UiKit.text("%d" % count, "label", UiKit.NOTE_INK_SOFT)
+	c.add_theme_font_size_override("font_size", 17)
+	c.size_flags_vertical = Control.SIZE_SHRINK_END
+	h.add_child(c)
+	if t == "오늘 부탁" and count > 0:
+		var ready := rows.filter(func(r): return Quests.is_full(str(r.state))).size()
+		h.add_child(UiKit.spacer())
+		var meter := UiKit.hbox(8)
+		meter.alignment = BoxContainer.ALIGNMENT_END
+		var ml := UiKit.text("다 모음 %d/%d" % [ready, count], "label", Color("3f8f4a") if ready > 0 else UiKit.NOTE_INK_SOFT)
+		ml.add_theme_font_size_override("font_size", 15)
+		meter.add_child(ml)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.min_value = 0
+		bar.max_value = count
+		bar.value = ready
+		bar.custom_minimum_size = Vector2(90, 10)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.add_theme_stylebox_override("background", UiKit.box(Color(UiKit.NOTE_DARK, 0.7), 5, Color.TRANSPARENT, 0, 0))
+		bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.LEAF, 5, Color.TRANSPARENT, 0, 0))
+		meter.add_child(bar)
+		h.add_child(meter)
+	if not note.is_empty():
+		var nl := UiKit.paragraph(note, "body", UiKit.NOTE_INK_SOFT)
+		nl.add_theme_font_size_override("font_size", 14)
+		v.add_child(nl)
 	var wrap := MarginContainer.new()
-	wrap.add_theme_constant_override("margin_bottom", 4)
-	wrap.add_child(h)
+	wrap.add_theme_constant_override("margin_bottom", 6)
+	wrap.add_child(v)
 	return wrap
 
 
-## 한 줄: 색 점 · 내용 · 오른쪽 상태 · (갈 곳이 있으면) ›
+## 이야기 갈래 색 (QuestTracker와 같다). 이야기가 아닌 구역은 색 네모 없이
+const SECTION_COLOR := {"메인 이야기": UiKit.SUN, "마을 사람 이야기": UiKit.SEA, "오늘 부탁": UiKit.CORAL}
+const KIND_COLOR := {"main": UiKit.SUN, "sub": UiKit.SEA, "daily": UiKit.CORAL}
+
+
+## 한 줄: 왼쪽 색 막대 · (큰 글) 할 일 / (작은 글) 누가, 어떤 이야기 · 오른쪽 상태 알약 · (갈 곳이 있으면) ›
+## 이야기 줄은 goal/sub/kind를 쓰고, 다른 줄은 text와 tone으로 그린다. 부탁한 말(따옴표)은 서랍에 싣지 않는다 (12-08 사용자: 조잡)
 func _row(r: Dictionary) -> Control:
 	var row := PanelContainer.new()
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(0, 0, 0, 0)
-	s.border_color = Color(UiKit.NOTE_DARK, 0.75)
-	s.border_width_bottom = 2
+	s.border_color = Color(UiKit.NOTE_DARK, 0.5)
+	s.border_width_bottom = 1
 	s.content_margin_top = 12
 	s.content_margin_bottom = 12
 	row.add_theme_stylebox_override("panel", s)
@@ -307,37 +358,38 @@ func _row(r: Dictionary) -> Control:
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(h)
-	var dot := Panel.new()
-	dot.custom_minimum_size = Vector2(11, 11)
-	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dot.add_theme_stylebox_override("panel", UiKit.box(TONE.get(r.tone, TONE.info), 6, Color.TRANSPARENT, 0, 0))
-	h.add_child(dot)
-	var t := UiKit.paragraph(r.text, "body", UiKit.NOTE_INK)
-	t.add_theme_font_size_override("font_size", 19)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var done: bool = r.tone == "good" and r.has("kind")
+	var bar_col: Color = KIND_COLOR.get(r.get("kind", ""), TONE.get(r.tone, TONE.info))
+	var bar := Panel.new()
+	bar.custom_minimum_size = Vector2(5, 0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("panel", UiKit.box(Color(bar_col, 0.35) if done else bar_col, 3, Color.TRANSPARENT, 0, 0))
+	h.add_child(bar)
+	var col := UiKit.vbox(2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(col)
+	var main_text: String = r.get("goal", r.text)
+	var t := UiKit.paragraph(main_text, "body", UiKit.NOTE_INK_SOFT if done else UiKit.NOTE_INK)
+	t.add_theme_font_override("font", UiKit.font("bold"))
+	t.add_theme_font_size_override("font_size", 18)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if str(r.get("why", "")).is_empty():
-		h.add_child(t)
-	else:
-		# 이야기 줄: 할 일 아래 작은 글씨로 누가 왜 부탁했는지
-		var col := UiKit.vbox(2)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(t)
-		var w := UiKit.paragraph(r.why, "body", UiKit.NOTE_INK_SOFT)
-		w.add_theme_font_size_override("font_size", 15)
+	col.add_child(t)
+	var sub: String = r.get("sub", r.get("why", ""))
+	if not sub.is_empty():
+		var w := UiKit.text(sub, "body", UiKit.NOTE_INK_SOFT)
+		w.add_theme_font_size_override("font_size", 14)
+		w.clip_text = true
+		w.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		w.custom_minimum_size.x = 10
 		w.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(w)
-		h.add_child(col)
 	if not r.state.is_empty():
-		var st := UiKit.text(r.state, "number", TONE.gold if r.tone == "gold" else (TONE.bad if r.tone == "bad" else UiKit.NOTE_INK_SOFT))
-		st.add_theme_font_size_override("font_size", 19)
-		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		h.add_child(st)
+		h.add_child(_state_pill(r.state, r.tone))
 	if not r.target.is_empty():
 		var a := UiKit.text("›", "h2", UiKit.PURPLE)
 		a.add_theme_font_override("font", UiKit.font("bold"))
+		a.add_theme_font_size_override("font_size", 28)
 		a.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(a)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -351,3 +403,28 @@ func _row(r: Dictionary) -> Control:
 	else:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return row
+
+
+## 오른쪽 상태 알약 (진행 1/4, 마감 D-3, 시각 ~17:00)
+func _state_pill(t: String, tone: String) -> PanelContainer:
+	# 다 모은 것은 초록 "다 모음", 마감이 코앞이면 빨강 (QuestTracker와 같다)
+	if Quests.is_full(t):
+		t = "다 모음"
+		tone = "good"
+	elif Quests.is_urgent(t):
+		tone = "bad"
+	var p := PanelContainer.new()
+	var bg: Color = {"gold": Color(UiKit.GOLD, 0.28), "good": Color(UiKit.LEAF, 0.3), "bad": Color(UiKit.RED_BTN, 0.14)}.get(tone, Color(UiKit.NOTE_DARK, 0.45))
+	var s := UiKit.box(bg, 12, Color.TRANSPARENT, 0, 0)
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 2
+	s.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", s)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UiKit.text(t, "number", _ink(tone) if tone != "info" else UiKit.NOTE_INK_SOFT)
+	l.add_theme_font_size_override("font_size", 17)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	return p

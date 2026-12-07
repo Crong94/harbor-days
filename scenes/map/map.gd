@@ -27,6 +27,7 @@ var _talk_i := {} # 주민마다 다음에 할 말 번호
 var _header: GameHeader
 var _sheet: PanelContainer
 var _sheet_title: Label
+var _sheet_icon: TextureRect
 var _sheet_desc: Label
 var _sheet_time: PanelContainer
 var _sheet_thumb: HBoxContainer # 지도에서 잘라 낸 건물 썸네일 자리
@@ -464,12 +465,7 @@ func _make_pin(id: String) -> Control:
 	b.add_theme_color_override("font_pressed_color", UiKit.INK)
 	b.add_theme_color_override("font_hover_pressed_color", UiKit.INK)
 	b.tooltip_text = GameState.line(loc.desc)
-	# 장소 아이콘 (12-01 개편). assets/art/pin_<id>.png가 들어오면 이름 왼쪽에 보인다
-	if ArtSlot.has_art("pin_" + id):
-		b.icon = load(ArtSlot.art_path("pin_" + id))
-		b.expand_icon = false
-		b.add_theme_constant_override("icon_max_width", 40)
-		b.add_theme_constant_override("h_separation", 8)
+	# 장소 아이콘(pin_<id>)은 지도 위 핀에 넣지 않는다 (12-08 사용자: 핀이 커져 화면이 꽉 차 보인다). 장소 창 제목 옆에 쓴다
 	b.pressed.connect(_on_pin_pressed.bind(id))
 	UiKit._add_press_motion(b)
 	var mark := Errands.mark_at(GameState, id, GameState.time_minutes)
@@ -813,6 +809,10 @@ func _build_top_bar() -> void:
 	_tracker.show_more = true
 	_tracker.position = Vector2(16, GameHeader.BOTTOM + 70.0)
 	_tracker.more_pressed.connect(func(): _drawer.open("story"))
+	_tracker.row_tap = true
+	_tracker.row_pressed.connect(func(t: String):
+		if Locations.is_unlocked(t, GameState.flags):
+			_select(t))
 	add_child(_tracker)
 
 
@@ -944,8 +944,18 @@ func _build_sheet() -> void:
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hv.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_child(hv)
+	var title_row := UiKit.hbox(UiKit.SPACE_SM)
+	title_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	hv.add_child(title_row)
+	_sheet_icon = TextureRect.new()
+	_sheet_icon.custom_minimum_size = Vector2(44, 44)
+	_sheet_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sheet_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_sheet_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_sheet_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(_sheet_icon)
 	_sheet_title = UiKit.text("", "h2", UiKit.INK)
-	hv.add_child(_sheet_title)
+	title_row.add_child(_sheet_title)
 	_sheet_desc = UiKit.paragraph("", "body", UiKit.INK_SOFT)
 	_sheet_desc.add_theme_font_size_override("font_size", 18)
 	hv.add_child(_sheet_desc)
@@ -976,6 +986,7 @@ func _fill_sheet_head(id: String, here: bool, travel: int, arrive: int) -> void:
 	for c in _sheet_thumb.get_children():
 		c.queue_free()
 	_sheet_thumb.add_child(UiKit.map_thumb(Locations.get_loc(id).pos, 112))
+	_set_sheet_icon(id)
 	for c in _sheet_chips.get_children():
 		c.queue_free()
 	if here:
@@ -999,6 +1010,13 @@ func _fill_sheet_head(id: String, here: bool, travel: int, arrive: int) -> void:
 	elif _go_btn.disabled and not _go_btn.text.is_empty():
 		_sheet_note.add_child(UiKit.callout(_go_btn.text, "warn"))
 	_sheet_note.visible = _sheet_note.get_child_count() > 0
+
+
+## 장소 창 제목 옆 아이콘 (pin_<id>.png가 있을 때만)
+func _set_sheet_icon(id: String) -> void:
+	var has := ArtSlot.has_art("pin_" + id)
+	_sheet_icon.texture = load(ArtSlot.art_path("pin_" + id)) if has else null
+	_sheet_icon.visible = has
 
 
 func _select(id: String) -> void:
@@ -1108,6 +1126,7 @@ func _select_locked(id: String) -> void:
 	var loc := Locations.get_loc(id)
 	_action = ""
 	_sheet_title.text = GameState.line(loc.name)
+	_set_sheet_icon(id)
 	_sheet_desc.text = GameState.line(loc.desc)
 	_go_btn.text = "아직 갈 수 없어요"
 	_go_btn.disabled = true

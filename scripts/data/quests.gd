@@ -43,7 +43,8 @@ static func of_kind(gs: Object, kind: String) -> Array:
 
 ## 한눈에 보는 요약 (QuestTracker, 12-07 사용자: 낚시 중에 퀘스트를 모르겠다, 하나하나 열어 보기 번거롭다).
 ## 순서: place에서 할 수 있는 것 → 메인 → 마을 사람 → 오늘 부탁. 끝나서 기다리는 줄(갈 곳도 진행도 없음)은 맨 뒤.
-## limit이 0이면 전부. 줄: {"id", "kind", "title", "goal", "progress", "here", "done"} (이름 템플릿은 바꿔 둔다)
+## limit이 0이면 전부. 줄: {"id", "kind", "title", "goal", "progress", "here", "done", "ready", "target"} (이름 템플릿은 바꿔 둔다)
+## ready: 진행이 "3/3"처럼 다 찼다 (전하러 가면 된다)
 static func summary(gs: Object, place := "", limit := 0) -> Array:
 	var all := active(gs)
 	var rows: Array = []
@@ -52,7 +53,7 @@ static func summary(gs: Object, place := "", limit := 0) -> Array:
 		var here: bool = not place.is_empty() and q.target == place
 		var done: bool = q.target.is_empty() and q.progress.is_empty()
 		rows.append({"id": q.id, "kind": q.kind, "title": _line(gs, q.title), "goal": _line(gs, q.goal), "progress": q.progress,
-			"here": here, "done": done, "_rank": (0 if here else 1) + (2 if done else 0), "_i": i})
+			"here": here, "done": done, "ready": is_full(q.progress), "target": q.target, "_rank": (0 if here else 1) + (2 if done else 0), "_i": i})
 	rows.sort_custom(func(a, b): return a._rank < b._rank or (a._rank == b._rank and a._i < b._i))
 	if limit > 0 and rows.size() > limit:
 		rows.resize(limit)
@@ -60,6 +61,19 @@ static func summary(gs: Object, place := "", limit := 0) -> Array:
 		r.erase("_rank")
 		r.erase("_i")
 	return rows
+
+
+## 진행 글이 "a/b"이고 a >= b이면 다 찼다 (12-08: 다 모은 부탁은 초록으로 보여 준다)
+static func is_full(progress: String) -> bool:
+	var p := progress.split("/")
+	if p.size() != 2 or not p[0].strip_edges().is_valid_int() or not p[1].strip_edges().is_valid_int():
+		return false
+	return int(p[0]) >= int(p[1]) and int(p[1]) > 0
+
+
+## 마감이 코앞이다: "D-1", "D-0", "오늘까지", "오늘 저녁" (12-08: 빨간 알약)
+static func is_urgent(progress: String) -> bool:
+	return progress in ["D-1", "D-0", "오늘까지", "오늘 저녁"]
 
 
 # ─── 메인 ───────────────────────────────────────────
