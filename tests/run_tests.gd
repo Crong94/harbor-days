@@ -2933,8 +2933,8 @@ func _test_service_plan() -> void:
 	var st := ServicePlan.settle("gourmet", 10000, "good", true)
 	_eq(st.heart, false, "미식가는 노릇노릇해야 하트")
 	_eq(ServicePlan.settle("gourmet", 10000, "perfect", true).tip, 4000, "미식가는 노릇하면 팁을 더")
-	_eq(ServicePlan.settle("hurry", 10000, "perfect", true).tip, 4000, "급한 손님은 빨리 받으면 팁을 더")
-	_eq(ServicePlan.settle("hurry", 10000, "good", false).tip, 0, "늦으면 팁 없음")
+	_eq(ServicePlan.settle("normal", 10000, "good", false).tip, 0, "늦으면 팁 없음")
+	_eq(ServicePlan.KINDS.has("hurry"), false, "급한 손님은 없앰 (12-07)")
 	# 손님 종류: 단골 이름이 들어간다
 	var sch := []
 	for i in 10:
@@ -2942,6 +2942,14 @@ func _test_service_plan() -> void:
 	ServicePlan.assign_kinds(sch, ["최순덕"], 5)
 	_eq(sch.filter(func(x): return x.kind == "regular").size(), 1, "단골 한 명")
 	_eq(sch.filter(func(x): return x.name == "최순덕").size(), 1, "단골 이름")
+	var any_hurry := false
+	for dd in range(1, 40):
+		var s2 := []
+		for i in 10:
+			s2.append({"t": float(i), "name": "손님"})
+		ServicePlan.assign_kinds(s2, [], dd)
+		any_hurry = any_hurry or s2.any(func(x): return x.kind == "hurry")
+	_eq(any_hurry, false, "급한 손님은 오지 않음")
 	# 영업 규칙에 넣기
 	var l := DiningLogic.new()
 	l.plan = {"dishes": {"bolak": "fry"}}
@@ -3057,10 +3065,13 @@ func _test_dining_fun() -> void:
 	_eq(o.order_at(1), "ok", "주문 받으러 감")
 	_eq(o.order_at(2), "going", "같은 무리는 벌써 받으러 가는 중")
 	_eq(o.order_at(0), "ok", "다른 손님도 줄 세움")
+	# 처음 굽기 시작한 손님을 적어 둔다 (끝까지 기다렸다 보면 먼저 구운 접시가 다 익어 목록에서 빠져 있을 수 있다)
+	var cooked_first := -1
 	for i in 200:
 		o.update(1.0 / 30.0)
+		if cooked_first < 0 and not o.cooking.is_empty():
+			cooked_first = int(o.cooking[0].guest)
 	_eq(o.guests.map(func(g): return g.ordered), [true, true, true], "모두 주문 받음")
-	var cooked_first: int = o.cooking[0].guest if not o.cooking.is_empty() else -1
 	_eq(cooked_first in [1, 2], true, "먼저 받은 무리부터 굽기 시작")
 	_eq(o.guests[1].wait < 3.0 + 200.0 / 30.0, true, "주문을 받으면 기다림이 조금 풀림")
 	# 이어 하기: 두 손님 주문을 이어 받으면 홀 자리로 돌아오지 않는다
@@ -3121,7 +3132,7 @@ func _test_dining_fun() -> void:
 	var ids := gl.goals.map(func(g): return g.id)
 	_eq(ids.size(), {ids[0]: 1, ids[1]: 1, ids[2]: 1}.size(), "목표가 겹치지 않음")
 	for g in gl.goals:
-		if g.id in ["hurry", "gourmet", "regular"]:
+		if g.id in ["gourmet", "regular"]:
 			_eq(gl.schedule.any(func(x): return x.kind == g.id), true, "%s 목표는 그 손님이 올 때만" % g.id)
 	_eq(ServiceGoals.stars(gl.goals, gl), 0, "시작할 땐 별 없음")
 	_run_dining(gl, true)

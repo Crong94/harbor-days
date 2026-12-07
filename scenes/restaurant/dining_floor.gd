@@ -794,7 +794,7 @@ func _draw_floor() -> void:
 			continue
 		var p := _bubble_pos(gi)
 		var left: float = 1.0 - float(g.wait) / float(g.get("patience", logic.patience_of(g.seat)))
-		# 손님 종류 이름표 (급해요, 미식가, 단골 이름)
+		# 손님 종류 이름표 (미식가, 단골 이름)
 		var tag: String = ServicePlan.KINDS.get(g.get("kind", "normal"), {}).get("tag", "")
 		if g.get("kind", "") == "regular":
 			tag = Friends.person(g.name).get("call", g.name)

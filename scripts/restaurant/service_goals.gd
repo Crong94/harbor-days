@@ -16,7 +16,6 @@ const SHORT := {
 	"no_angry": "화난 손님 없이",
 	"perfect": "노릇노릇",
 	"fast_order": "주문 10초 안에",
-	"hurry": "급한 손님 하트",
 	"gourmet": "미식가 하트",
 	"regular": "단골 하트",
 }
@@ -27,7 +26,6 @@ const TEXTS := {
 	"no_angry": "화난 손님 없이",
 	"perfect": "노릇노릇 %d접시",
 	"fast_order": "주문은 10초 안에",
-	"hurry": "급한 손님 모두 하트",
 	"gourmet": "미식가 모두 하트",
 	"regular": "단골 모두 하트",
 }
@@ -51,7 +49,7 @@ static func pick(day: int, schedule: Array) -> Array:
 		_make("perfect", maxi(2, int(roundf(n * 0.6)))),
 		_make("fast_order", 0),
 	]
-	for k in ["hurry", "gourmet", "regular"]:
+	for k in ["gourmet", "regular"]:
 		if kinds.has(k):
 			pool.append(_make(k, schedule.filter(func(x): return x.get("kind", "normal") == k).size()))
 	while out.size() < 3 and not pool.is_empty():
@@ -86,7 +84,7 @@ static func progress(g: Dictionary, logic) -> Dictionary:
 				if float(gu.get("order_wait", 0.0)) > FAST_ORDER or (not gu.get("ordered", true) and gu.state == DiningLogic.GuestState.LEFT):
 					late += 1
 			return _keep(late > 0, over, "늦은 주문 %d" % late)
-		"hurry", "gourmet", "regular":
+		"gourmet", "regular":
 			var mine: Array = served.filter(func(x): return x.get("kind", "") == g.id)
 			var missed: bool = mine.any(func(x): return not x.heart) or logic.angry_list.any(func(x): return x.get("kind", "") == g.id)
 			var got := mine.filter(func(x): return x.heart).size()

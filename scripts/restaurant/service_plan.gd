@@ -4,14 +4,14 @@ extends RefCounted
 ## 영업 전 "오늘 메뉴판"과 손님 종류, 영업 중 할 일 안내, 영업 뒤 정산 줄을 정하는 규칙. 그림은 바꾸지 않는다.
 ##
 ## 영업 전: 생선마다 낼 요리(구이, 튀김, 배운 요리)를 고른다. 손님 예상도 보여 준다.
-## 손님 종류: 보통, 급한 손님(빨리 받으면 팁을 더), 미식가(노릇노릇한 접시만 하트, 그러면 팁을 더), 단골(친해진 마을 사람. 잘 참고, 대접하면 더 친해진다)
+## 손님 종류: 보통, 미식가(노릇노릇한 접시만 하트, 그러면 팁을 더), 단골(친해진 마을 사람. 잘 참고, 대접하면 더 친해진다)
+## 급한 손님(급해요)은 12-07 사용자 요청으로 없앴다
 ## 보관: GameState.service_plan {"dishes": {어종: 요리}}
 ## 장면이 아닌 규칙만 담아 헤드리스로 시험한다.
 
 ## 손님 종류: 비율, 참는 시간 배수, 이름표
 const KINDS := {
 	"normal": {"tag": "", "patience": 1.0},
-	"hurry": {"tag": "급해요", "patience": 0.6, "share": 0.18},
 	"gourmet": {"tag": "미식가", "patience": 1.0, "share": 0.14},
 	"regular": {"tag": "단골", "patience": 1.35, "friend": 2},
 }
@@ -142,16 +142,14 @@ static func assign_kinds(schedule: Array, regular_names: Array, day: int) -> voi
 			placed += 1
 		else:
 			var r := rng.randf()
-			if r < float(KINDS.hurry.share):
-				kind = "hurry"
-			elif r < float(KINDS.hurry.share) + float(KINDS.gourmet.share):
+			if r < float(KINDS.gourmet.share):
 				kind = "gourmet"
 		s["kind"] = kind
 
 
 ## 손님 만족도와 팁 (2026-11-24 사용자: 싸게·비싸게를 없애고 만족도가 높으면 팁으로).
 ## 음식값은 메뉴판 값 그대로 받는다 (탄 접시만 BURNT_PRICE). 만족도 0~3이 팁 비율을 정한다
-##   노릇노릇 +1, 빨리 받음 +1. 급한 손님은 빨리 받으면, 미식가는 노릇노릇하면 하나 더. 탄 접시나 너무 늦은 접시는 0
+##   노릇노릇 +1, 빨리 받음 +1. 미식가는 노릇노릇하면 하나 더. 탄 접시나 너무 늦은 접시는 0
 ##   하트를 이어 받으면(combo) 팁이 COMBO_TIP씩 더 붙는다
 const TIP_RATE := [0.0, 0.08, 0.25, 0.4]
 const LEVEL_NAMES := ["아쉬움", "보통", "만족", "아주 만족"]
@@ -164,7 +162,7 @@ static func satisfaction(kind: String, quality: String, quick: bool, late: bool)
 	if quality == "burnt" or late:
 		return 0
 	var n := int(quality == "perfect") + int(quick)
-	if (kind == "hurry" and quick) or (kind == "gourmet" and quality == "perfect"):
+	if kind == "gourmet" and quality == "perfect":
 		n += 1
 	if kind == "gourmet" and quality != "perfect":
 		n = 0
@@ -238,10 +236,9 @@ static func ledger_lines(result: Dictionary) -> Array:
 			best = d
 	if not best.is_empty():
 		out.append("오늘 가장 많이 나간 요리: %s %d접시" % [dish_name(best), count[best]])
-	var hurry := served.filter(func(x): return x.get("kind", "") == "hurry")
 	var gourmet := served.filter(func(x): return x.get("kind", "") == "gourmet")
-	if not hurry.is_empty() or not gourmet.is_empty():
-		out.append("급한 손님 %d명 중 만족 %d · 미식가 %d명 중 만족 %d" % [hurry.size(), hurry.filter(func(x): return x.heart).size(), gourmet.size(), gourmet.filter(func(x): return x.heart).size()])
+	if not gourmet.is_empty():
+		out.append("미식가 %d명 중 만족 %d" % [gourmet.size(), gourmet.filter(func(x): return x.heart).size()])
 	for x in served:
 		if x.get("kind", "") == "regular":
 			out.append(regular_line(x.guest, true))
