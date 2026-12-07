@@ -469,9 +469,9 @@ func tank_free() -> int:
 	return maxi(0, Tank.slots(tank_level) - tank.size())
 
 
-## 아이스박스 고기를 수조로 옮긴다. 옮겼으면 true
+## 아이스박스 고기를 수조로 옮긴다. 활어(오늘 잡아 아직 살아 있는 것)만 들어간다 (Freshness). 옮겼으면 true
 func tank_put(entry: Dictionary) -> bool:
-	if tank_free() <= 0 or not inventory.has(entry):
+	if tank_free() <= 0 or not inventory.has(entry) or not Freshness.can_tank(entry, day):
 		return false
 	inventory.erase(entry)
 	entry["alive"] = true
@@ -479,9 +479,10 @@ func tank_put(entry: Dictionary) -> bool:
 	return true
 
 
-## 수조 고기를 꺼내 아이스박스에 넣는다. 오늘 잡은 것처럼 싱싱하다. 꺼냈으면 true
-func tank_take(entry: Dictionary) -> bool:
-	if icebox_free() <= 0 or not tank.has(entry):
+## 수조 고기를 꺼내 아이스박스에 넣는다. 오늘은 활어 그대로이고 밤을 넘기면 선어가 된다. 꺼냈으면 true
+## for_service: 저녁 영업 메뉴판에 올릴 때. 오늘 밤 다 팔 고기라 아이스박스 자리를 보지 않는다
+func tank_take(entry: Dictionary, for_service := false) -> bool:
+	if (icebox_free() <= 0 and not for_service) or not tank.has(entry):
 		return false
 	tank.erase(entry)
 	var e := entry.duplicate()
@@ -568,19 +569,19 @@ func end_day(wake_minutes := -1) -> void:
 	news_today = []
 	for t in WeekGoals.close_day(self):
 		_news(t)
-	# 수조가 있으면 오늘 밤 상할 고기를 값진 것부터 옮겨 살려 둔다
-	var saving := spoiling_tonight()
-	saving.sort_custom(func(a, b): return FishDB.value_of(a.id, a.size) > FishDB.value_of(b.id, b.size))
+	# 수조에 빈자리가 있으면 아직 살아 있는 오늘 고기(활어)를 값진 것부터 옮겨 살려 둔다. 죽은 고기는 수조에 못 넣는다
+	var live := inventory.filter(func(e): return Freshness.can_tank(e, day))
+	live.sort_custom(func(a, b): return FishDB.value_of(a.id, a.size) > FishDB.value_of(b.id, b.size))
 	var moved := 0
-	for e in saving:
+	for e in live:
 		if tank_put(e):
 			moved += 1
 	if moved > 0:
-		_news("상할 뻔한 생선 %d마리를 수조로 옮겨 살려 뒀어요" % moved)
-	# 냉장고가 좋으면 상할 생선 몇 마리를 하루 더 살린다 (한 마리에 한 번만)
+		_news("오늘 잡은 활어 %d마리를 수조에 옮겨 살려 뒀어요" % moved)
+	# 냉장고가 좋으면 상할 생선 몇 마리를 하루 더 살린다 (한 마리에 한 번만). 하루 더 재운 고기는 숙성이 된다
 	var cold := KitchenDB.value(kitchen, "fridge")
 	var kept := 0
-	saving = spoiling_tonight()
+	var saving := spoiling_tonight()
 	saving.sort_custom(func(a, b): return FishDB.value_of(a.id, a.size) > FishDB.value_of(b.id, b.size))
 	for e in saving:
 		if kept < cold and not e.get("chilled", false):

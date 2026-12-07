@@ -66,11 +66,11 @@ static func fits_fish(id: String, fish_id: String) -> bool:
 	return f.is_empty() or fish_id in f
 
 
-## 오늘 잡은 생선이어야 하는 요리면 그것도 본다
+## 날로 내는 요리(fresh)면 활어여야 한다 (Freshness: 오늘 잡은 것과 수조 고기)
 static func fits(id: String, entry: Dictionary, today: int) -> bool:
 	if not fits_fish(id, entry.id):
 		return false
-	return not recipe(id).get("fresh", false) or int(entry.get("day", today)) == today
+	return not recipe(id).get("fresh", false) or Freshness.of(entry, today) == Freshness.LIVE
 
 
 static func _count(key: String, produce: Dictionary, seafood: Dictionary, reserve: Dictionary) -> int:

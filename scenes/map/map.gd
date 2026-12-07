@@ -168,7 +168,10 @@ func _guide_later() -> void:
 func _vip_announce_later() -> void:
 	Vip.sync(GameState)
 	var p := Vip.plan(GameState)
-	if p.is_empty() or p.get("told", false):
+	if p.is_empty():
+		return
+	if p.get("told", false):
+		_vip_remind_later()
 		return
 	await get_tree().create_timer(1.4).timeout
 	while is_inside_tree() and ((_dialogue and _dialogue.visible) or _walking or _has_guide_card()):
@@ -181,6 +184,23 @@ func _vip_announce_later() -> void:
 		_drawer.refresh_dot()
 		_refresh_hud()
 		_show_toast("특별 손님 예약 · D-%d · 하루 서랍에 적어 뒀어요" % Vip.days_left(GameState)))
+
+
+## 특별 손님 리마인드 (12-08): 방문 전날과 당일 아침에 세라가 한 번 짚어 준다 (Vip.remind_lines)
+func _vip_remind_later() -> void:
+	if Vip.remind_lines(GameState).is_empty():
+		return
+	await get_tree().create_timer(1.6).timeout
+	while is_inside_tree() and ((_dialogue and _dialogue.visible) or _walking or _has_guide_card()):
+		await get_tree().create_timer(0.5).timeout
+	if not is_inside_tree():
+		return
+	var lines := Vip.remind_lines(GameState)
+	if lines.is_empty():
+		return
+	Vip.mark_reminded(GameState)
+	_play_story(lines, func():
+		_show_toast("특별 손님 · %s · %s" % ["오늘 저녁" if Vip.days_left(GameState) <= 0 else "내일 저녁", Vip.need_text(Vip.plan(GameState))]))
 
 
 func _has_guide_card() -> bool:
@@ -1547,7 +1567,7 @@ func _build_tank_sheet() -> void:
 	panel.add_child(v)
 	_tank_title = UiKit.text("", "h2", UiKit.INK)
 	v.add_child(_tank_title)
-	v.add_child(UiKit.paragraph("수조 고기는 살아 있어서 상하지 않아요. 꺼내면 오늘 잡은 것처럼 싱싱해요", "caption", UiKit.INK_SOFT))
+	v.add_child(UiKit.paragraph("수조엔 활어만 들어가요. 오늘 잡은 고기를 넣으면 상하지 않고 늘 활어예요", "caption", UiKit.INK_SOFT))
 	var scroll := ScrollContainer.new()
 	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(0, 560)
@@ -1573,7 +1593,7 @@ func _fill_tank() -> void:
 		c.queue_free()
 	var info := Tank.level_info(GameState.tank_level)
 	_tank_title.text = "%s  %d/%d" % [info.get("name", "수조"), GameState.tank.size(), Tank.slots(GameState.tank_level)]
-	_tank_list.add_child(UiKit.text("수조 (살아 있음)", "label", UiKit.SEA))
+	_tank_list.add_child(UiKit.text("수조 (활어)", "label", UiKit.SEA))
 	if GameState.tank.is_empty():
 		_tank_list.add_child(UiKit.text("비어 있어요", "caption", UiKit.INK_SOFT))
 	for e in GameState.tank:
@@ -1590,8 +1610,9 @@ func _fill_tank() -> void:
 	if GameState.inventory.is_empty():
 		_tank_list.add_child(UiKit.text("비어 있어요", "caption", UiKit.INK_SOFT))
 	for e in GameState.inventory:
-		var b := UiKit.game_button("수조에", UiKit.CORAL, Vector2(120, 50))
-		b.disabled = GameState.tank_free() <= 0
+		var live := Freshness.can_tank(e, GameState.day)
+		var b := UiKit.game_button("수조에" if live else "활어만", UiKit.CORAL, Vector2(120, 50))
+		b.disabled = GameState.tank_free() <= 0 or not live
 		b.pressed.connect(func():
 			GameState.tank_put(e)
 			Sound.play_sfx("slip", 0.05, -6.0)

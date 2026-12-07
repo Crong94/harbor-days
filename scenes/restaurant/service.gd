@@ -107,30 +107,54 @@ func _ready() -> void:
 		lines.append_array(Story.SERA_FIRST_SHIFT)
 		GameState.flags["sera_first_shift"] = true
 		GameState.flags["sera_joined"] = true
-	if n == 0:
+	var live := GameState.tank.size()
+	if n == 0 and live == 0:
 		lines.append({"speaker": "{player}", "text": "아이스박스가 텅 비었네. 오늘은 팔 게 없다."})
+	elif live > 0:
+		lines.append({"speaker": "{player}", "text": "아이스박스에 생선 %d마리, 수조에 활어 %d마리. 오늘도 잘 팔려야 할 텐데." % [n, live]})
 	else:
 		lines.append({"speaker": "{player}", "text": "아이스박스에 생선 %d마리. 오늘도 잘 팔려야 할 텐데." % n})
 	_dialogue.play(lines)
 
 
-## 특별 손님이 찾는 생선이 있으면 그걸, 없으면 가장 좋은 생선을 먼저 빼 둔다
+## 특별 손님 몫을 먼저 빼 둔다. 아이스박스와 수조에서 찾는 생선, 바라는 상태·크기에 맞는 것을 앞세운다 (12-08 수조 고기도)
 func _reserve_special() -> void:
 	special = DayFlow.special_guest(GameState.day, GameState.flags)
-	if special.is_empty() or GameState.inventory.is_empty():
+	var pool: Array = GameState.inventory + GameState.tank
+	if special.is_empty() or pool.is_empty():
 		return
-	special_fish = GameState.take_fish(special.fish)
-	if special_fish.is_empty():
-		# 비싼 생선은 회로 제값을 받게 남기고 나머지에서 가장 좋은 것
-		var best := -1
-		for i in GameState.inventory.size():
-			var e: Dictionary = GameState.inventory[i]
-			if DayFlow.too_pricey(e.id, e.size) and GameState.inventory.any(func(x): return not DayFlow.too_pricey(x.id, x.size)):
-				continue
-			if best < 0 or FishDB.value_of(e.id, e.size) > FishDB.value_of(GameState.inventory[best].id, GameState.inventory[best].size):
-				best = i
-		special_fish = GameState.inventory[best]
-		GameState.inventory.remove_at(best)
+	var w: Dictionary = special.get("want", {})
+	var cheap := pool.any(func(x): return not DayFlow.too_pricey(x.id, x.size))
+	var best := {}
+	var best_rank := -INF
+	for e in pool:
+		var rank := FishDB.value_of(e.id, e.size) / 1000000.0
+		if e.id == special.fish:
+			rank += 4.0
+			if not w.is_empty() and SpecialGuest.trait_ok(w.trait, e, GameState.day):
+				rank += 2.0
+		elif cheap and DayFlow.too_pricey(e.id, e.size):
+			rank -= 1.0 # 비싼 생선은 회로 제값을 받게 남긴다
+		if rank > best_rank:
+			best_rank = rank
+			best = e
+	special_fish = best
+	_out_of_pool(best)
+
+
+## 그 생선을 있던 곳(수조면 수조, 아니면 아이스박스)에서 뺀다 / 되돌린다
+func _out_of_pool(e: Dictionary) -> void:
+	if e.get("alive", false):
+		GameState.tank.erase(e)
+	else:
+		GameState.inventory.erase(e)
+
+
+func _back_to_pool(e: Dictionary) -> void:
+	if e.get("alive", false):
+		GameState.tank.append(e)
+	else:
+		GameState.inventory.append(e)
 
 
 # ─── 진행 ───────────────────────────────────────────
@@ -138,7 +162,7 @@ func _reserve_special() -> void:
 func _on_dialogue_finished() -> void:
 	match step:
 		Step.INTRO:
-			if GameState.inventory.is_empty():
+			if GameState.inventory.is_empty() and GameState.tank.is_empty():
 				_open_doors()
 			else:
 				_open_plan() # 영업 전 오늘 메뉴판 (ServicePlan)
@@ -903,8 +927,9 @@ func _fill_plan() -> void:
 			rows.add_child(_plan_row(plan, e.id))
 	if not _plan_pick.is_empty() and seen.has(_plan_pick):
 		_fill_dish_picker(rows, plan)
-	scroll.custom_minimum_size = Vector2(0, clampf((seen.size() + (ServicePlan.dish_options(_plan_pick, GameState.flags).size() if not _plan_pick.is_empty() else 0)) * 118.0, 118.0, 560.0))
-	_plan_body.add_child(UiKit.callout("노릇할 때 바로 내면 팁을 받아요. 비싼 생선은 오늘 잡은 것을 회로 내야 제값을 받아요", "tip", "✓"))
+	var tank_rows := _fill_tank_rows(rows)
+	scroll.custom_minimum_size = Vector2(0, clampf((seen.size() + (ServicePlan.dish_options(_plan_pick, GameState.flags).size() if not _plan_pick.is_empty() else 0)) * 118.0 + tank_rows * 84.0 + (56.0 if tank_rows > 0 else 0.0), 118.0, 560.0))
+	_plan_body.add_child(UiKit.callout("노릇할 때 바로 내면 팁을 받아요. 비싼 생선은 활어를 회로 내야 제값을 받아요", "tip", "✓"))
 	var go := UiKit.action("문 열기", "primary")
 	go.pressed.connect(func():
 		# 메뉴 가짓수를 넘는 요리는 구이로 (예전 메뉴판이 남아 있을 때)
@@ -912,6 +937,63 @@ func _fill_plan() -> void:
 		_plan_panel.hide()
 		_open_doors())
 	_plan_body.add_child(go)
+
+
+## 오늘 메뉴판에 수조에서 올린 고기 (되돌릴 수 있게)
+var _raised: Array = []
+
+
+## 수조 칸 (12-08 사용자: 수조에 있는 고기도 요리로 올릴 수 있게). 수조 활어와 오늘 올린 고기를 한 줄씩. 줄 수를 돌려준다
+func _fill_tank_rows(rows: VBoxContainer) -> int:
+	_raised = _raised.filter(func(e): return GameState.inventory.has(e))
+	if GameState.tank.is_empty() and _raised.is_empty():
+		return 0
+	var head := UiKit.hbox(UiKit.SPACE_SM)
+	head.add_child(UiKit.text("수조", "title", UiKit.INK))
+	var cnt := UiKit.text("활어 %d마리 · 올리면 오늘 메뉴에 들어가요" % GameState.tank.size(), "caption", UiKit.INK_SOFT)
+	cnt.add_theme_font_size_override("font_size", 16)
+	head.add_child(cnt)
+	rows.add_child(head)
+	for e in _raised:
+		rows.add_child(_tank_row(e, true))
+	for e in GameState.tank:
+		rows.add_child(_tank_row(e, false))
+	return _raised.size() + GameState.tank.size()
+
+
+## 수조 고기 한 줄: [생선] 이름 크기 / 활어 ...... [올리기 | 수조로]
+func _tank_row(e: Dictionary, raised: bool) -> Control:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.SEA, 0.12 if raised else 0.06), 16, Color(UiKit.SEA, 0.45), 1, 8))
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	var h := UiKit.hbox(UiKit.SPACE_MD)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(h)
+	var ic := UiKit.icon_rect("fish_" + e.id, 44)
+	if ic:
+		ic.custom_minimum_size = Vector2(72, 44)
+		h.add_child(ic)
+	var v := UiKit.vbox(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := UiKit.text("%s %.0fcm" % [FishDB.get_fish(e.id).name, e.size], "title", UiKit.INK)
+	t.add_theme_font_size_override("font_size", 19)
+	v.add_child(t)
+	var st := UiKit.text("메뉴에 올림 · 활어" if raised else "활어 · 수조", "caption", UiKit.SEA if not raised else UiKit.INK_SOFT)
+	st.add_theme_font_size_override("font_size", 15)
+	v.add_child(st)
+	h.add_child(v)
+	var b := UiKit.game_button("수조로" if raised else "올리기", UiKit.SKY if raised else UiKit.TEAL_BTN, Vector2(120, 64))
+	b.pressed.connect(func():
+		if raised:
+			if GameState.tank_put(e):
+				_raised.erase(e)
+		elif GameState.tank_take(e, true):
+			_raised.append(GameState.inventory.back())
+		Sound.play_sfx("tap")
+		_fill_plan())
+	h.add_child(b)
+	return card
 
 
 ## 메뉴판에서 요리를 고르는 중인 어종 (없으면 "")
@@ -1076,14 +1158,13 @@ func _open_fish_picker() -> void:
 	var fishes := _fish_choices()
 	for i in fishes.size():
 		var e: Dictionary = fishes[i]
-		var fresh := int(e.get("day", 0)) == GameState.day
 		items.append({"id": str(i), "tab": "", "art": "fish_" + e.id, "title": "%s %.0fcm" % [FishDB.get_fish(e.id).name, e.size],
-			"sub": ("오늘 잡음" if fresh else "어제 잡음") + (" · 따로 빼 둔 것" if i == 0 else ""), "ok": true})
+			"sub": FishLine.stage(e, GameState.day).name + (" · 따로 빼 둔 것" if i == 0 else ""), "ok": true})
 	ChoicePicker.open(self, "낼 생선", items, [], "0", func(id):
 		var nx: Dictionary = fishes[int(id)]
 		if nx != special_fish:
-			GameState.inventory.erase(nx)
-			GameState.inventory.append(special_fish)
+			_out_of_pool(nx)
+			_back_to_pool(special_fish)
 			special_fish = nx
 		if not _pick_dish in _dish_choices():
 			_pick_dish = ""
@@ -1103,9 +1184,11 @@ func _open_serve_dish_picker() -> void:
 		_fill_serve())
 
 
-## 고를 수 있는 생선: 남겨 둔 한 마리와 아이스박스의 모든 생선 (크기와 싱싱함도 손님이 바라는 것이다)
+## 고를 수 있는 생선: 남겨 둔 한 마리, 수조의 활어, 아이스박스의 모든 생선 (크기와 상태도 손님이 바라는 것이다)
 func _fish_choices() -> Array:
 	var out := [special_fish]
+	for e in GameState.tank:
+		out.append(e)
 	for e in GameState.inventory:
 		out.append(e)
 	return out
@@ -1147,8 +1230,7 @@ func _fill_serve() -> void:
 	# 생선 칸과 요리 칸 (11-26: 눌러서 바꾸기 대신 칸을 눌러 고르기 창에서 고른다)
 	var slots := UiKit.hbox(UiKit.SPACE_XL)
 	slots.alignment = BoxContainer.ALIGNMENT_CENTER
-	var fresh := int(special_fish.get("day", 0)) == GameState.day
-	var fcol := _serve_slot("생선", "%s %.0fcm" % [FishDB.get_fish(special_fish.id).name, special_fish.size], "오늘 잡음" if fresh else "어제 잡음")
+	var fcol := _serve_slot("생선", "%s %.0fcm" % [FishDB.get_fish(special_fish.id).name, special_fish.size], FishLine.stage(special_fish, GameState.day).name)
 	var fslot := DashedSlot.make(Vector2(132, 132))
 	fslot.set_art("fish_" + special_fish.id)
 	fslot.pressed.connect(_open_fish_picker)

@@ -162,11 +162,13 @@ static func need_text(p: Dictionary) -> String:
 ## 예고 때 바라는 것을 말하는 투 [요리 한 줄, 어떤 놈]
 const DISH_WORD := {"soup": "매운탕", "grill": "구이", "fry": "튀김", "braise": "조림", "raw": "회"}
 const WISH := {
-	"elder": ["그날은 %s 먹고 싶구먼.", {"fresh": "그날 잡은 싱싱한 놈으로 해 줘.", "big": "큼직한 놈으로 부탁하자.", "small": "자잘한 놈이 먹기 좋더라."}],
-	"polite": ["그날은 %s 먹고 싶어요.", {"fresh": "그날 잡은 싱싱한 걸로 부탁드려요.", "big": "큼직한 걸로 부탁드려요.", "small": "작고 야들야들한 걸로 부탁드려요."}],
-	"kid": ["저는 %s 먹고 싶어요!", {"fresh": "아저씨가 그날 잡은 걸로요!", "big": "제일 큰 걸로요!", "small": "작은 거요. 큰 건 다 못 먹어요."}],
+	"elder": ["그날은 %s 먹고 싶구먼.", {"live": "살아 있는 활어로 해 줘. 수조에 살려 두든지.", "fresh": "숙성 말고 선어 이상으로 부탁하자.", "big": "큼직한 놈으로 부탁하자.", "small": "자잘한 놈이 먹기 좋더라."}],
+	"polite": ["그날은 %s 먹고 싶어요.", {"live": "살아 있는 활어로 부탁드려요.", "fresh": "숙성 말고 선어 이상으로 부탁드려요.", "big": "큼직한 걸로 부탁드려요.", "small": "작고 야들야들한 걸로 부탁드려요."}],
+	"kid": ["저는 %s 먹고 싶어요!", {"live": "살아서 헤엄치던 거요!", "fresh": "오래된 거 말고 싱싱한 걸로요!", "big": "제일 큰 걸로요!", "small": "작은 거요. 큰 건 다 못 먹어요."}],
 }
-const TRAIT_NAME := {"fresh": "그날 잡은 놈", "big": "큼직한 놈", "small": "자잘한 놈"}
+## 리마인드에서 고기 바람을 말하는 꼴 ("고기는 ~")
+const TRAIT_WORD := {"live": "살아 있는 활어로요", "fresh": "숙성 말고 선어 이상으로요", "big": "큼직한 걸로요", "small": "자잘한 걸로요"}
+const TRAIT_NAME := {"live": "활어", "fresh": "선어 이상", "big": "큼직한 놈", "small": "자잘한 놈"}
 
 
 ## 예고 이야기 (지도 대화창). 마을 사람은 직접 찾아오고, 외부 손님은 가게로 전화가 온다
@@ -195,6 +197,66 @@ static func mark_told(gs: Object) -> void:
 	if not p.is_empty():
 		p["told"] = true
 		gs.flags["vip_plan"] = p
+
+
+## 방문 날 바람에 맞는 생선 (수조와 아이스박스에서 찾는다). 없으면 빈 Dictionary
+## 방문 전날이면 오늘 밤을 못 넘기는 고기는 빼고, 상태는 방문 날 기준으로 본다 (오늘 잡은 활어는 내일 선어)
+static func ready_fish(gs: Object) -> Dictionary:
+	var p := plan(gs)
+	if p.is_empty():
+		return {}
+	var visit := int(p.day)
+	var best := {}
+	for e in gs.tank + gs.inventory:
+		if e.id != p.fish:
+			continue
+		if visit > int(gs.day) and not e.get("alive", false) and int(gs.day) - int(e.get("day", gs.day)) >= 1:
+			continue
+		if not SpecialGuest.trait_ok(p.trait, e, visit):
+			continue
+		if best.is_empty() or Freshness.of(e, visit) > Freshness.of(best, visit):
+			best = e
+	return best
+
+
+## 리마인드 (12-08 사용자: "특별 손님 리마인드 만들어 줘"). 방문 전날과 당일 아침, 지도에서 세라가 한 번 짚어 준다.
+## 보여 줄 게 없으면 빈 배열. 보여 줬으면 mark_reminded
+static func remind_lines(gs: Object) -> Array:
+	var p := plan(gs)
+	if p.is_empty() or not p.get("told", false):
+		return []
+	var left := int(p.day) - int(gs.day)
+	if left < 0 or left > 1 or int(gs.flags.get("vip_remind", -1)) == int(gs.day):
+		return []
+	var who := Orders.call_name(p.name)
+	var dish := "%s %s" % [FishDB.get_fish(p.fish).name, DISH_WORD[p.style]]
+	var lines: Array = []
+	if left == 1:
+		lines.append({"speaker": "최세라", "text": "사장님, 내일 저녁에 %s 오시는 거 잊지 않으셨죠?" % who})
+	else:
+		lines.append({"speaker": "최세라", "text": "오늘 저녁 첫 손님은 %s. 문 열자마자 오신대요." % Josa.attach(who, "이에요/예요")})
+	lines.append({"speaker": "최세라", "text": "%s 드시고 싶다고 하셨어요. 고기는 %s." % [Josa.attach(dish, "을/를"), TRAIT_WORD[p.trait]]})
+	lines.append({"speaker": "최세라", "text": ready_text(gs)})
+	return lines
+
+
+## 준비 상태 한 줄 (세라 말투)
+static func ready_text(gs: Object) -> String:
+	var p := plan(gs)
+	var fname: String = FishDB.get_fish(p.fish).name
+	var e := ready_fish(gs)
+	if not e.is_empty():
+		var where := "수조" if e.get("alive", false) else "아이스박스"
+		return "%s에 딱 맞는 %s %.0fcm가 있어요. 그대로 두면 돼요." % [where, fname, float(e.size)]
+	if p.trait == "live":
+		if int(gs.tank_level) > 0 and int(p.day) > int(gs.day):
+			return "활어는 수조에 살려 둬야 해요. 오늘 %s 잡으면 바로 수조에 넣어요." % Josa.attach(fname, "을/를")
+		return "활어는 그날 잡은 것이나 수조 고기뿐이에요. 오늘 낚시에서 %s 꼭 잡아 와요." % Josa.attach(fname, "을/를")
+	return "아직 맞는 %s 없어요. 낚시에서 한 마리 잡아 와요." % Josa.attach(fname, "이/가")
+
+
+static func mark_reminded(gs: Object) -> void:
+	gs.flags["vip_remind"] = int(gs.day)
 
 
 ## 하루 서랍 "오늘 부탁" 줄 (Quests.daily_quests). 예약이 없으면 빈 Dictionary

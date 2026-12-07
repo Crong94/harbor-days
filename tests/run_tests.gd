@@ -31,6 +31,7 @@ func _init() -> void:
 	_test_shop_grade()
 	_test_walk_town()
 	_test_quest_view()
+	_test_freshness()
 	_test_month()
 	_test_icebox()
 	_test_market()
@@ -1449,8 +1450,8 @@ func _test_brief() -> void:
 	_eq(Locations.LIST.has(late.target) and not str(late.label).is_empty(), true, "장사 뒤에도 큰 단추가 갈 곳이 있음")
 	_eq(DayBrief.gold_count(gs) >= 0, true, "챙길 것 수")
 	gs.free()
-	_eq(FishLine.stage({"day": 5}, 5).name, "오늘 잡음", "오늘 잡은 생선")
-	_eq(FishLine.stage({"day": 4}, 5).name, "오늘 밤 상함", "어제 잡은 생선")
+	_eq(FishLine.stage({"day": 5}, 5).name, "활어", "오늘 잡은 생선")
+	_eq(FishLine.stage({"day": 4}, 5).name, "선어 · 오늘 밤까지", "어제 잡은 생선")
 
 
 func _test_coop() -> void:
@@ -1786,16 +1787,19 @@ func _test_fishing_depth() -> void:
 	_eq(gt.buy_tank(), "더 좋은 수조는 없어요.", "끝 단계")
 	gt.tank_level = 1
 	gt.day = 5
-	gt.inventory = [{"id": "bolak", "size": 20.0, "day": 4}, {"id": "ureok", "size": 30.0, "day": 4}, {"id": "noraemi", "size": 18.0, "day": 4}]
+	gt.inventory = [{"id": "bolak", "size": 20.0, "day": 4}, {"id": "ureok", "size": 30.0, "day": 5}, {"id": "noraemi", "size": 18.0, "day": 5}, {"id": "gamseongdom", "size": 30.0, "day": 5}]
+	_eq(gt.tank_put(gt.inventory[0]), false, "어제 잡은 선어는 수조에 못 넣음")
 	gt.end_day()
-	_eq(gt.tank.size(), 2, "밤에 상할 고기 중 두 마리를 수조로")
-	_eq(gt.tank.any(func(e): return e.id == "ureok"), true, "값진 우럭부터 살림")
-	_eq(gt.inventory.size(), 0, "나머지는 상해서 버림")
+	_eq(gt.tank.size(), 2, "밤에 오늘 잡은 활어 중 두 마리를 수조로")
+	_eq(gt.tank.any(func(e): return e.id == "gamseongdom") and gt.tank.any(func(e): return e.id == "ureok"), true, "값진 고기부터 살림")
+	_eq(gt.inventory.size(), 1, "선어 볼락은 상해서 버리고 노래미는 남음")
+	_eq(Freshness.name_of(gt.inventory[0], gt.day), "선어", "밤을 넘긴 노래미는 선어")
 	gt.end_day()
 	_eq(gt.tank.size(), 2, "수조 고기는 다음 날에도 살아 있음")
+	_eq(Freshness.of(gt.tank[0], gt.day), Freshness.LIVE, "수조 고기는 활어")
 	_eq(gt.tank_take(gt.tank[0]), true, "꺼내기")
-	_eq(int(gt.inventory[0].day), gt.day, "꺼낸 고기는 오늘 잡은 것처럼 싱싱")
-	_eq(gt.tank_put(gt.inventory[0]), true, "다시 넣기")
+	_eq(Freshness.of(gt.inventory[0], gt.day), Freshness.LIVE, "꺼낸 날은 활어")
+	_eq(gt.tank_put(gt.inventory[0]), true, "꺼낸 날은 다시 넣을 수 있음")
 	gt.free()
 	# 포획금지체장: 이하는 놓아줘야 한다 (수산자원관리법 시행령 별표 2)
 	_eq(FishDB.must_release("bolak", 15.0), true, "볼락 15cm는 놓아줌")
@@ -3028,7 +3032,7 @@ func _test_special_guest() -> void:
 	var perfect := SpecialGuest.score(w2, {"id": "ureok", "size": 19.0 if w2.trait == "small" else 40.0, "day": 7}, SpecialGuest.STYLES[w2.style].dishes[0], 7)
 	_eq(perfect.perfect, true, "셋 다 맞히면 완벽")
 	_eq(perfect.stars, 3, "별 셋")
-	_eq(SpecialGuest.score(w2, {"id": "bolak", "size": 12.0 if w2.trait != "small" else 29.0, "day": 5}, "grill" if w2.style != "grill" else "fry", 7).stars, 1, "다 틀려도 별 하나")
+	_eq(SpecialGuest.score(w2, {"id": "bolak", "size": 12.0 if w2.trait != "small" else 29.0, "day": 5, "chilled": true}, "grill" if w2.style != "grill" else "fry", 7).stars, 1, "다 틀려도 별 하나")
 	_eq(SpecialGuest.review(w2, perfect).contains("딱"), true, "세라 칭찬")
 	_eq(SpecialGuest.next_tale({}, "최순덕").is_empty(), false, "사연 첫 토막")
 	_eq(SpecialGuest.next_tale({"tale_최순덕": 3}, "최순덕"), "", "다 들으면 끝")
@@ -3782,3 +3786,66 @@ func _test_quest_view() -> void:
 			for r in sec.rows:
 				_eq(str(r.why).is_empty(), true, "도전 줄마다 되풀이하지 않음")
 	gs.free()
+
+
+## 생선 상태 활어·선어·숙성, 수조는 활어만, 특별 손님은 상태 이상을 바란다, 리마인드 (12-08)
+func _test_freshness() -> void:
+	var today := 10
+	var caught := {"id": "bolak", "size": 20.0, "day": 10}
+	var old := {"id": "bolak", "size": 20.0, "day": 9}
+	var aged := {"id": "bolak", "size": 20.0, "day": 10, "chilled": true}
+	var live := {"id": "bolak", "size": 20.0, "day": 3, "alive": true}
+	_eq(Freshness.of(caught, today), Freshness.LIVE, "오늘 잡은 고기는 활어")
+	_eq(Freshness.of(old, today), Freshness.FRESH, "밤을 넘기면 선어")
+	_eq(Freshness.of(aged, today), Freshness.AGED, "냉장고로 하루 더 버틴 고기는 숙성")
+	_eq(Freshness.of(live, today), Freshness.LIVE, "수조 고기는 며칠이 지나도 활어")
+	_eq(Freshness.at_least(old, today, Freshness.FRESH) and not Freshness.at_least(aged, today, Freshness.FRESH), true, "선어 이상: 선어는 되고 숙성은 안 됨")
+	_eq(Freshness.can_tank(caught, today) and not Freshness.can_tank(old, today), true, "수조엔 활어만")
+	# 회처럼 날로 내는 요리는 활어여야
+	_eq(Menu.fits("hoe", {"id": "ureok", "size": 30.0, "day": 9}, today), false, "선어 우럭은 회로 못 냄")
+	_eq(Menu.fits("hoe", {"id": "ureok", "size": 30.0, "day": 3, "alive": true}, today), true, "수조 우럭은 회로 냄")
+	# 특별 손님 바람: 활어로 / 선어 이상
+	_eq(SpecialGuest.trait_ok("live", live, today) and not SpecialGuest.trait_ok("live", old, today), true, "활어로: 수조 고기는 맞고 선어는 아님")
+	_eq(SpecialGuest.trait_ok("fresh", old, today) and not SpecialGuest.trait_ok("fresh", aged, today), true, "선어 이상: 선어는 맞고 숙성은 아님")
+	for k in SpecialGuest.TRAITS:
+		_eq(Vip.TRAIT_NAME.has(k) and Vip.TRAIT_WORD.has(k), true, "바람 이름 %s" % k)
+		for tn in Vip.WISH:
+			_eq(Vip.WISH[tn][1].has(k), true, "%s 말투 바람 %s" % [tn, k])
+		for tn in SpecialGuest.TONE_HINTS:
+			_eq(SpecialGuest.TONE_HINTS[tn].has(k), true, "%s 말투 힌트 %s" % [tn, k])
+	# 리마인드: 예고를 들은 뒤 방문 전날과 당일 아침에 한 번씩
+	var g = load("res://scripts/autoload/game_state.gd").new()
+	g.day = 20
+	g.tank_level = 1
+	g.flags["vip_plan"] = {"day": 22, "name": "최순덕", "fish": "bolak", "style": "grill", "trait": "live", "told": true}
+	_eq(Vip.remind_lines(g).is_empty(), true, "이틀 전에는 리마인드 없음")
+	g.day = 21
+	var rl := Vip.remind_lines(g)
+	_eq(rl.size(), 3, "전날 리마인드 세 줄")
+	_eq(str(rl[0].text).contains("내일 저녁"), true, "전날은 내일 저녁이라고")
+	_eq(str(rl[2].text).contains("수조"), true, "활어를 바라면 수조에 살려 두라고")
+	_eq(Vip.ready_fish(g).is_empty(), true, "아직 준비된 고기 없음")
+	g.inventory = [{"id": "bolak", "size": 20.0, "day": 21}]
+	_eq(Vip.ready_fish(g).is_empty(), true, "오늘 잡은 볼락은 내일이면 선어라 활어 바람엔 안 맞음")
+	g.tank = [{"id": "bolak", "size": 19.0, "day": 21, "alive": true}]
+	_eq(Vip.ready_fish(g).get("alive", false), true, "수조 볼락이면 준비됨")
+	_eq(Vip.ready_text(g).contains("수조에 딱 맞는"), true, "준비됨 한 줄")
+	Vip.mark_reminded(g)
+	_eq(Vip.remind_lines(g).is_empty(), true, "하루 한 번만")
+	g.day = 22
+	rl = Vip.remind_lines(g)
+	_eq(rl.size() == 3 and str(rl[0].text).contains("오늘 저녁"), true, "당일 아침 리마인드")
+	for l in rl:
+		_eq(str(l.text).contains("—") or str(l.text).contains("ㅡ"), false, "리마인드에 줄표 없음")
+	g.day = 23
+	_eq(Vip.remind_lines(g).is_empty(), true, "지난 방문은 리마인드 없음")
+	# 선어 이상을 바라면 아이스박스 선어도 준비됨
+	g.day = 21
+	g.flags["vip_remind"] = -1
+	g.flags["vip_plan"]["trait"] = "fresh"
+	g.tank = []
+	g.inventory = [{"id": "bolak", "size": 20.0, "day": 21}]
+	_eq(Vip.ready_fish(g).is_empty(), false, "선어 이상이면 오늘 잡은 볼락으로 준비됨")
+	g.inventory = [{"id": "bolak", "size": 20.0, "day": 20}]
+	_eq(Vip.ready_fish(g).is_empty(), true, "오늘 밤 상할 고기는 준비로 안 침")
+	g.free()

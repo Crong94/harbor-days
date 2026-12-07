@@ -3,14 +3,14 @@ extends RefCounted
 ## 공책 위 생선 한 줄 (여울 수첩 보관 탭 FishLine): 그림 · 이름과 크기, 값 · 신선도 단계와 막대 · 오른쪽 단추.
 ## 수산시장과 메뉴 가방에서 같이 쓴다.
 
-## 신선도 단계: 잡은 날이면 "오늘 잡음"(초록, 막대 가득), 하루 지나면 "오늘 밤 상함"(금빛, 막대 반)
+## 상태 (Freshness): 활어(바다색, 막대 가득), 선어(금빛, 오늘 밤까지), 숙성(산호색, 오늘 밤까지)
 static func stage(entry: Dictionary, today: int) -> Dictionary:
-	if entry.get("alive", false): # 활어 수조 고기 (Tank)
-		return {"name": "살아 있음", "color": UiKit.SEA, "fill": 1.0}
-	var age := today - int(entry.get("day", today))
-	if age <= 0:
-		return {"name": "오늘 잡음", "color": UiKit.GREEN_FRESH, "fill": 1.0}
-	return {"name": "오늘 밤 상함", "color": UiKit.GOLD, "fill": 0.45}
+	match Freshness.of(entry, today):
+		Freshness.LIVE:
+			return {"name": "활어 · 수조" if entry.get("alive", false) else "활어", "color": UiKit.SEA, "fill": 1.0}
+		Freshness.FRESH:
+			return {"name": "선어 · 오늘 밤까지", "color": UiKit.GOLD, "fill": 0.5}
+	return {"name": "숙성 · 오늘 밤까지", "color": UiKit.CORAL, "fill": 0.35}
 
 
 ## sub: 값 줄 글자 (예: "6,200원"). note: 그 옆 작은 강조 (예: "시장이 나아요"). right: 오른쪽 단추나 상태 표시
