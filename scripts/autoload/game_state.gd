@@ -14,7 +14,13 @@ const BANNED_WORDS := ["시발", "씨발", "병신", "개새", "좆", "fuck", "s
 
 var player_name := DEFAULT_PLAYER_NAME
 var shop_name := DEFAULT_SHOP_NAME
-var pet_name := "고등어"
+## 고양이 펫 이름 (PetDB). 해솔이네 고양이 고등어의 새끼라 기본값은 멸치. 데려오는 날 플레이어가 짓는다
+const DEFAULT_PET_NAME := "멸치"
+const PET_NAME_MAX := 6
+var pet_name := DEFAULT_PET_NAME
+## 펫 정 {펫 id: 쓰다듬은 횟수}, 마지막으로 쓰다듬은 날 {펫 id: 날} (PetDB)
+var pets := {}
+var pet_day := {}
 
 var money := 180_000
 var debt := 30_000_000
@@ -307,7 +313,7 @@ func harvest_crop(index: int) -> String:
 	if CropDB.stage(slot, day) != CropDB.READY:
 		return ""
 	var id: String = slot.crop
-	produce[id] = int(produce.get(id, 0)) + CropDB.amount(slot)
+	produce[id] = int(produce.get(id, 0)) + CropDB.amount(slot) + PetDB.harvest_bonus(self)
 	garden[index] = {}
 	return id
 
@@ -663,6 +669,10 @@ func line(template: String) -> String:
 ## 이름 검사. 문제가 없으면 빈 문자열, 있으면 안내 문구를 돌려준다.
 func validate_player_name(text: String) -> String:
 	return _validate(text, PLAYER_NAME_MAX, _player_regex, "한글, 영문, 숫자만 쓸 수 있어요.")
+
+
+func validate_pet_name(text: String) -> String:
+	return _validate(text, PET_NAME_MAX, _player_regex, "한글, 영문, 숫자만 쓸 수 있어요.")
 
 
 func validate_shop_name(text: String) -> String:

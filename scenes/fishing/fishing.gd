@@ -278,6 +278,7 @@ func _ready() -> void:
 	GearDB.apply(logic, GameState.equipped_rod, GameState.equipped_reel)
 	if not tutorial:
 		KitDB.apply(logic, GameState.kits, night, sea.weather)
+		PetDB.apply_fishing(logic, GameState) # 고양이가 있으면 입질이 빨라진다
 	_bite_base = logic.bite_mult
 	logic.new_point()
 	var fa := GearDB.float_art(GameState.equipped_rod)
@@ -1071,6 +1072,7 @@ func _on_gear_changed() -> void:
 	if not tutorial:
 		logic.bite_mult = sea.bite
 		KitDB.apply(logic, GameState.kits, night, sea.weather)
+		PetDB.apply_fishing(logic, GameState) # 고양이가 있으면 입질이 빨라진다
 		_bite_base = logic.bite_mult
 	_player.set_gear(GameState.equipped_rod, GameState.equipped_reel)
 	var fa := GearDB.float_art(GameState.equipped_rod)

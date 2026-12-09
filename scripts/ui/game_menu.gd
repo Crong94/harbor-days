@@ -1,10 +1,11 @@
 class_name GameMenu
 extends CanvasLayer
-## 헤더의 메뉴 버튼으로 여는 아래 시트. 탭 다섯 개: 가방, 도감, 장비, 일지, 설정.
+## 헤더의 메뉴 버튼으로 여는 아래 시트. 탭 여섯 개: 가방, 도감, 장비, 펫, 일지, 설정.
 ## CanvasLayer라서 어느 장면에서 열어도 맨 위에 뜬다. GameHeader가 만든다.
 ##
 ## 가방: 아이스박스(GameState.inventory)를 어종별로 묶어 마리 수, 최대 크기, 값
 ## 도감: FishDB 어종. 잡은 건 그림과 최대 기록, 못 잡은 건 어두운 그림자와 "???". 잡은 카드를 누르면 자세히 (사는 곳, 시간, 날씨, 미끼, 버릇)
+## 펫: 네 마리 (PetDB). 데려온 펫은 이름, 하는 일, 정 단계, 하루 한 번 쓰다듬기. 못 만난 펫은 그림자와 단서 한 줄
 ## 일지: 하루가 끝날 때마다 쌓이는 장부 한 장 (Journal). 최근 것부터
 ## 장비: 가진 낚싯대, 릴, 미끼 중 고르기 (바꾸면 gear_changed)
 ## 설정: 배경음악, 효과음, 진동, 화면 흔들림 켜고 끄기, 타이틀로
@@ -13,7 +14,7 @@ signal closed
 signal gear_changed
 
 const TITLE_SCENE := "res://scenes/title/title.tscn"
-const TABS := [["bag", "가방"], ["dex", "도감"], ["gear", "장비"], ["log", "일지"], ["settings", "설정"]]
+const TABS := [["bag", "가방"], ["dex", "도감"], ["gear", "장비"], ["pet", "펫"], ["log", "일지"], ["settings", "설정"]]
 const SHEET_H := 940.0 # 가장 클 때 높이. 내용이 적으면 줄어든다
 const SHEET_MIN := 520.0
 const CHROME := 200.0 # 시트 안 목록 말고 나머지(여백, 제목 줄, 탭) 높이
@@ -127,6 +128,8 @@ func _refresh() -> void:
 			_build_dex()
 		"gear":
 			_build_gear()
+		"pet":
+			_build_pets()
 		"log":
 			_build_log()
 		_:
@@ -552,6 +555,72 @@ func _gear_row(icon: String, title: String, stats: String, equipped: bool, on_pi
 	else:
 		var b := UiKit.game_button("고르기")
 		b.pressed.connect(on_pick)
+		h.add_child(b)
+	return row
+
+
+# ─── 펫 ─────────────────────────────────────────────
+
+func _build_pets() -> void:
+	for id in PetDB.ORDER:
+		_list.add_child(_pet_card(id))
+	if PetDB.owned(GameState.flags).is_empty():
+		_list.add_child(UiKit.text("마을 사람들과 친해지면 하나씩 만나요", "caption", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER))
+
+
+## 펫 한 칸: 그림, 이름과 하는 일, 정 하트, 쓰다듬기. 못 만난 펫은 그림자와 단서
+func _pet_card(id: String) -> PanelContainer:
+	var p := PetDB.info(id)
+	var has := PetDB.has_pet(GameState.flags, id)
+	var row := PanelContainer.new()
+	var s := UiKit.box(Color(UiKit.NOTE_DARK, 0.28) if has else Color(UiKit.NOTE_DARK, 0.12), 16, Color(UiKit.NOTE_DARK, 0.6), 1, 12)
+	s.content_margin_left = 12
+	row.add_theme_stylebox_override("panel", s)
+	var h := UiKit.hbox(UiKit.SPACE_MD)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(h)
+	var art := ArtSlot.make(str(p.art), str(p.kind), Vector2(96, 96))
+	if not has:
+		art.modulate = UiKit.SILHOUETTE
+	h.add_child(art)
+	var info := UiKit.vbox(2)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(info)
+	var head := UiKit.hbox(UiKit.SPACE_SM)
+	head.alignment = BoxContainer.ALIGNMENT_BEGIN
+	info.add_child(head)
+	var t := UiKit.text(PetDB.name_of(GameState, id) if has else "???", "title", UiKit.NOTE_INK)
+	t.add_theme_font_size_override("font_size", 24)
+	head.add_child(t)
+	var chip := UiKit.status_tag("%s · %s" % [p.kind, p.role], UiKit.TEAL_BTN if has else UiKit.GRAY_DARK, Color.WHITE, Vector2(0, 36))
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(chip)
+	if not has:
+		var hint := UiKit.paragraph(str(p.hint), "body", UiKit.NOTE_INK_SOFT)
+		hint.add_theme_font_size_override("font_size", 17)
+		info.add_child(hint)
+		return row
+	var lv := PetDB.level(GameState, id)
+	var hearts := UiKit.text("♥".repeat(lv) + "♡".repeat(PetDB.MAX_LEVEL - lv), "title", UiKit.CORAL)
+	hearts.add_theme_font_size_override("font_size", 22)
+	head.add_child(hearts)
+	var pw := UiKit.paragraph(PetDB.power_text(GameState, id), "body", UiKit.NOTE_INK)
+	pw.add_theme_font_size_override("font_size", 18)
+	info.add_child(pw)
+	var left := PetDB.bond_to_next(GameState, id)
+	var sub := ("다음 단계까지 %d번 더 쓰다듬어요" % left) if left > 0 else "정이 가득 들었어요"
+	var st := UiKit.text(sub, "caption", UiKit.NOTE_INK_SOFT)
+	st.add_theme_font_size_override("font_size", 15)
+	info.add_child(st)
+	if PetDB.petted_today(GameState, id):
+		h.add_child(UiKit.status_tag("오늘 했어요"))
+	else:
+		var b := UiKit.game_button("쓰다듬기", UiKit.CORAL)
+		b.custom_minimum_size = Vector2(0, 64)
+		b.pressed.connect(func():
+			PetDB.pet(GameState, id)
+			Sound.play_sfx("good")
+			_refresh())
 		h.add_child(b)
 	return row
 

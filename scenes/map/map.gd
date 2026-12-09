@@ -1245,6 +1245,9 @@ func _travel() -> void:
 			if ev.has("choice"):
 				_ask_choice(ev, id)
 				return
+			if ev.get("name_pet", false):
+				_ask_pet_name(ev, id, talk_only)
+				return
 			Story.finish(ev, GameState)
 			if talk_only:
 				_refresh_hud()
@@ -1300,6 +1303,56 @@ func _ask_choice(ev: Dictionary, id: String) -> void:
 			Story.finish(ev, GameState, i)
 			_play_story(c.lines, func(): _enter(id)))
 		v.add_child(b)
+	UiKit.fade_in(layer, UiKit.MOTION_BASE)
+
+
+## 펫 이름 짓기 (PetDB 고양이). 지으면 사건을 마치고 이어지는 대사(after_lines)를 보여 준 뒤 들어간다
+func _ask_pet_name(ev: Dictionary, id: String, talk_only: bool) -> void:
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(layer)
+	layer.add_child(UiKit.scrim(0.5))
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var panel := UiKit.paper_panel(28)
+	panel.custom_minimum_size = Vector2(620, 0)
+	center.add_child(panel)
+	var v := UiKit.vbox(UiKit.SPACE_LG)
+	panel.add_child(v)
+	var slot := ArtSlot.make(PetDB.info("cat").art, "새끼 고양이", Vector2(0, 200))
+	v.add_child(slot)
+	v.add_child(UiKit.text("고양이 이름을 지어 줘요", "h2", UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var edit := UiKit.line_edit(GameState.DEFAULT_PET_NAME, 30, UiKit.INK, GameState.PET_NAME_MAX)
+	edit.custom_minimum_size = Vector2(0, 66)
+	v.add_child(edit)
+	var err := UiKit.text("비워 두면 %s예요" % GameState.DEFAULT_PET_NAME, "caption", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(err)
+	var ok := UiKit.action("이 이름으로 할게요", "primary")
+	ok.custom_minimum_size.y = 68
+	v.add_child(ok)
+	var done := func():
+		var problem := GameState.validate_pet_name(edit.text)
+		if not problem.is_empty():
+			err.text = problem
+			err.add_theme_color_override("font_color", UiKit.RED_BTN)
+			Sound.play_sfx("bad", 0.0, -6.0)
+			return
+		var t := edit.text.strip_edges()
+		GameState.pet_name = t if not t.is_empty() else GameState.DEFAULT_PET_NAME
+		layer.queue_free()
+		Sound.play_sfx("good")
+		Story.finish(ev, GameState)
+		_play_story(ev.get("after_lines", []), func():
+			if talk_only:
+				_refresh_hud()
+				_rebuild_pins()
+				_drawer.refresh_dot()
+			else:
+				_enter(id))
+	ok.pressed.connect(done)
+	edit.text_submitted.connect(func(_t): done.call())
+	layer.add_child(KeyboardLift.make(layer, edit))
 	UiKit.fade_in(layer, UiKit.MOTION_BASE)
 
 

@@ -68,6 +68,7 @@ func _init() -> void:
 	_test_ch3()
 	_test_places()
 	_test_1126()
+	_test_pets()
 	print("\n결과: %d 통과, %d 실패" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -3849,3 +3850,71 @@ func _test_freshness() -> void:
 	g.inventory = [{"id": "bolak", "size": 20.0, "day": 20}]
 	_eq(Vip.ready_fish(g).is_empty(), true, "오늘 밤 상할 고기는 준비로 안 침")
 	g.free()
+
+
+func _test_pets() -> void:
+	var gs = load("res://scripts/autoload/game_state.gd").new()
+	_eq(PetDB.ORDER.size(), 4, "펫은 네 마리")
+	_eq(PetDB.ORDER.map(func(id): return PetDB.info(id).role), ["낚시", "손님", "텃밭", "식당"], "펫마다 맡은 일")
+	_eq(gs.pet_name, "멸치", "고양이 기본 이름")
+	_eq(SaveGame.fields(gs).has("pets") and SaveGame.fields(gs).has("pet_day"), true, "펫 정은 저장됨")
+	# 처음엔 아무도 없고 효과도 없다
+	_eq(PetDB.owned(gs.flags), [], "처음엔 펫 없음")
+	_eq(PetDB.level(gs, "cat"), 0, "못 만난 펫은 0단계")
+	_eq(PetDB.pet(gs, "cat").is_empty(), false, "못 만난 펫은 못 쓰다듬음")
+	_eq(PetDB.extra_guests(gs) + PetDB.harvest_bonus(gs), 0, "펫 없으면 효과 없음")
+	# 이야기마다 펫 하나. 장소가 있고 대사 규칙(줄표 없음)을 지킨다
+	for ev in PetDB.EVENTS:
+		_eq(Locations.LIST.has(ev.place), true, "%s 장소 있음" % ev.id)
+		_eq(ev.set.size() == 1 and PetDB.info(str(ev.set[0]).trim_prefix("pet_")).size() > 0, true, "%s 펫 하나를 데려옴" % ev.id)
+		for l in ev.lines + ev.get("after_lines", []):
+			_eq(l.text.contains("—") or l.text.contains("ㅡ"), false, "%s 줄표 없음" % ev.id)
+	_eq(Story.all().any(func(e): return e.id == "pet_cat"), true, "펫 이야기는 Story에 들어감")
+	# 고양이: 해솔이 숙제 뒤 가게 앞에서. 숙제 전엔 안 나온다
+	_eq(Story.pending("shop", 7, 10 * 60, {}).get("id", ""), "", "숙제 전엔 고양이 없음")
+	_eq(Story.pending("shop", 7, 10 * 60, {"haesol_hw_done": true}).get("id", ""), "pet_cat", "숙제 뒤 가게 앞 고양이")
+	_eq(Story.pending("shop", 5, 10 * 60, {"haesol_hw_done": true}).get("id", ""), "", "고양이는 6일째부터")
+	gs.pet_name = "참치"
+	Story.finish(PetDB.EVENTS[0], gs)
+	_eq(PetDB.has_pet(gs.flags, "cat"), true, "고양이를 데려옴")
+	_eq(PetDB.name_of(gs, "cat"), "참치", "고양이 이름은 지은 이름")
+	_eq(PetDB.level(gs, "cat"), 1, "데려오면 1단계")
+	_eq(gs.notes_today.back().text.contains("참치"), true, "일지에 지은 이름")
+	# 쓰다듬기: 하루 한 번, 정이 쌓이면 단계가 오른다
+	gs.day = 10
+	_eq(PetDB.pet(gs, "cat"), "", "쓰다듬기")
+	_eq(PetDB.pet(gs, "cat").is_empty(), false, "하루 한 번만")
+	_eq(PetDB.bond(gs, "cat"), 1, "정 하나")
+	_eq(PetDB.bond_to_next(gs, "cat"), 4, "2단계까지 넷")
+	for d in range(11, 15):
+		gs.day = d
+		PetDB.pet(gs, "cat")
+	_eq(PetDB.level(gs, "cat"), 2, "정 다섯이면 2단계")
+	gs.pets["cat"] = 99
+	_eq(PetDB.level(gs, "cat"), 3, "끝 단계는 3")
+	_eq(PetDB.bond_to_next(gs, "cat"), 0, "끝 단계면 남은 정 없음")
+	# 낚시: 고양이가 있으면 입질이 빨라진다
+	var fl := FishingLogic.new()
+	fl.bite_mult = 1.0
+	PetDB.apply_fishing(fl, gs)
+	_eq(is_equal_approx(fl.bite_mult, 1.2), true, "고양이 3단계 입질 20% 빠름")
+	# 영업: 수달은 굽는 시간을 줄이고 갈매기는 손님을 부른다
+	var dl := DiningLogic.new()
+	dl.cook_mult = 1.0
+	PetDB.apply_service(dl, gs)
+	_eq(dl.cook_mult, 1.0, "수달 없으면 굽는 시간 그대로")
+	gs.flags["pet_otter"] = true
+	PetDB.apply_service(dl, gs)
+	_eq(is_equal_approx(dl.cook_mult, 0.94), true, "수달 1단계 굽는 시간 6% 줄어듦")
+	gs.flags["pet_gull"] = true
+	_eq(PetDB.extra_guests(gs), 1, "갈매기 1단계 손님 한 명 더")
+	# 텃밭: 백구가 있으면 거둘 때 더 나온다
+	gs.flags["pet_dog"] = true
+	gs.garden[0] = {"crop": "daepa", "day": 1, "water": [1, 2]}
+	gs.day = 20
+	var before := int(gs.produce.get("daepa", 0))
+	var need := CropDB.amount(gs.garden[0])
+	_eq(gs.harvest_crop(0), "daepa", "대파 거둠")
+	_eq(int(gs.produce.get("daepa", 0)) - before, need + 1, "백구 덕분에 하나 더")
+	_eq(gs.validate_pet_name("고양이고양이고"), "6자까지 쓸 수 있어요.", "펫 이름은 6자까지")
+	gs.free()

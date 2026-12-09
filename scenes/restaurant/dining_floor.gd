@@ -164,7 +164,7 @@ func start(day: int, inventory: Array) -> void:
 	logic.flags = GameState.flags
 	logic.patience_mult = 1.0
 	logic.regular_names = ServicePlan.regulars(GameState)
-	logic.setup(day, inventory, DayFlow.GUESTS, Bus.visitors(GameState.reputation, day, GameState.flags))
+	logic.setup(day, inventory, DayFlow.GUESTS, Bus.visitors(GameState.reputation, day, GameState.flags) + PetDB.extra_guests(GameState))
 	logic.place_staff()
 	logic.seat_bonus = ShopDecor.seat_comfort(GameState.shop_decor)
 	_staff.clear()
@@ -173,6 +173,7 @@ func start(day: int, inventory: Array) -> void:
 	logic.pantry = GameState.produce # 요리 재료는 GameState에서 바로 빠진다
 	logic.reserve = Pantry.reserve_for(GameState)
 	KitchenDB.apply(logic, GameState.kitchen)
+	PetDB.apply_service(logic, GameState) # 수달이 있으면 굽는 시간이 준다
 	logic.apply_staff(StaffDB.crew(GameState.staff, GameState.staff_days)) # 장비 뒤에 (참을성, 굽는 시간에 곱한다)
 	logic.place_staff()
 	_load_decor()

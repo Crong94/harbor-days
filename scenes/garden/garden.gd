@@ -267,7 +267,9 @@ func _row_card(index: int) -> PanelContainer:
 			fb.pressed.connect(_open_picker.bind(index, "fert"))
 			bv.add_child(fb)
 	else:
-		info.add_child(UiKit.text("다 자랐어요. %d개 거둘 수 있어요" % CropDB.amount(slot), "caption", UiKit.INK_SOFT))
+		var dog := PetDB.harvest_bonus(GameState)
+		var more := " (백구 덕분에 +%d)" % dog if dog > 0 else ""
+		info.add_child(UiKit.text("다 자랐어요. %d개 거둘 수 있어요%s" % [CropDB.amount(slot) + dog, more], "caption", UiKit.INK_SOFT))
 		var pick := UiKit.action("거두기", "primary", true)
 		pick.custom_minimum_size.x = 128
 		pick.pressed.connect(_harvest.bind(index))
