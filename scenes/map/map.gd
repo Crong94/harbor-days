@@ -1021,9 +1021,9 @@ func _fill_sheet_head(id: String, here: bool, travel: int, arrive: int) -> void:
 	if not Story.pending(id, GameState.day, arrive, GameState.flags).is_empty():
 		_sheet_chips.add_child(UiKit.info_chip("!", "이야기", "warn"))
 	var who := Friends.who_at(id, arrive, GameState.flags)
-	if not who.is_empty() and not Errands.finishable_for(GameState, who).is_empty():
+	if Errands.has_ready(GameState, who):
 		_sheet_chips.add_child(UiKit.info_chip("✓", "부탁 전하기", "good"))
-	elif not who.is_empty() and not Errands.offer_for(GameState, who).is_empty():
+	elif Errands.has_offer(GameState, who):
 		_sheet_chips.add_child(UiKit.info_chip("?", "부탁", "warn"))
 	for c in _sheet_note.get_children():
 		c.queue_free()
@@ -1249,6 +1249,9 @@ func _travel() -> void:
 			if ev.has("choice"):
 				_ask_choice(ev, id)
 				return
+			if ev.has("offer"):
+				_ask_offer(ev, id, talk_only)
+				return
 			if ev.get("name_pet", false):
 				_ask_pet_name(ev, id, talk_only)
 				return
@@ -1281,6 +1284,23 @@ func _enter(id: String) -> void:
 		_play_story(talk, Callable())
 	else:
 		_show_toast(GameState.line("%s에 왔어요." % loc.name))
+
+
+## 마을 사람 개인 이야기 (Story offer): 다른 부탁과 같은 창에서 받을지 고른다. 거절하면 오늘은 다시 묻지 않는다
+func _ask_offer(ev: Dictionary, id: String, talk_only: bool) -> void:
+	var then := func():
+		_refresh_hud()
+		_rebuild_pins()
+		_drawer.refresh_dot()
+		if not talk_only:
+			_enter(id)
+	ErrandPrompt.choose(self, ev.offer,
+		func():
+			Story.finish(ev, GameState)
+			_play_story(ev.yes_lines, then),
+		func():
+			Story.decline(ev, GameState)
+			_play_story(Errands.decline_by(ev.lines.filter(func(l): return Friends.PEOPLE.has(l.speaker)).back().speaker), then))
 
 
 ## 대사 뒤에 고르는 사건 (StoryCh3 choice). 고르면 이어지는 대사를 보여 주고 들어간다
@@ -1512,12 +1532,11 @@ func _person_card(id: String, who: String) -> PanelContainer:
 	var bv := UiKit.vbox(6)
 	bv.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(bv)
-	var ask := Errands.offer_for(GameState, who)
-	if not Errands.finishable_for(GameState, who).is_empty():
+	if Errands.has_ready(GameState, who):
 		var fb := UiKit.game_button("부탁 전하기", UiKit.SUN.darkened(0.25), Vector2(150, 50), 19)
 		fb.pressed.connect(_extra_go.bind(id, "errand_done", who))
 		bv.add_child(fb)
-	elif not ask.is_empty():
+	elif Errands.has_offer(GameState, who):
 		var qb := UiKit.game_button("? 말 걸기", UiKit.SUN.darkened(0.25), Vector2(150, 50), 19)
 		qb.pressed.connect(_extra_go.bind(id, "errand", who))
 		bv.add_child(qb)
@@ -1539,6 +1558,9 @@ func _extra_go(id: String, kind: String, data: String) -> void:
 	GameState.time_minutes += Locations.travel_minutes(GameState.current_location, id)
 	GameState.current_location = id
 	_refresh_hud()
+	if kind.begins_with("errand") and data == Coop.WHO and not GameState.has_flag("coop_open"):
+		_enter(id) # 닭장 부탁은 할머니 집에서 듣고 전한다
+		return
 	match kind:
 		"gift":
 			_open_gift(data)

@@ -6,6 +6,8 @@ extends RefCounted
 ##   place: 장소 id, day: 이 날부터, needs: 먼저 켜져 있어야 할 flags, time: [시작, 끝] 분 (없으면 아무 때나)
 ##   set: 끝나면 켤 flags, money: 받는 돈. 본 사건은 flags["ev_<id>"]로, 본 날은 flags["evday_<id>"]로 표시한다
 ##   after: 이 사건을 본 다음 날부터 (같은 날엔 안 나옴)
+##   offer: 마을 사람 개인 이야기는 lines를 듣고 부탁 창(ErrandPrompt)에서 받을지 고른다 {"title", "need", "reward"}.
+##     받으면 yes_lines가 이어지고, 거절하면 그날은 다시 묻지 않는다 (flags["no_<id>"] = 거절한 날). 메인 이야기에는 쓰지 않는다
 ## 잡담: 장소 화면이 아직 없는 곳에 가면 나오는 짧은 대화. 날짜마다 돌아가며 나온다 (지금까지 "준비 중" 토스트였던 자리)
 ##
 ## 대사 규칙 (CLAUDE.md): 자연스러운 구어체, 쉼표 남발과 줄표 금지. 이름은 {player}, {shop} 템플릿
@@ -15,9 +17,9 @@ const EVENTS := [
 		"id": "mansu_mend", "note": "방파제 노인은 박만수 할아버지였다. 견제하는 법을 배웠다.", "place": "breakwater", "day": 2, "needs": ["first_guest_done"], "time": [6 * 60, 17 * 60],
 		"set": ["met_mansu"],
 		"lines": [
-			{"speaker": "", "text": "방파제 끝에 어제 그 노인이 또 앉아 있다. 오늘은 혼자 막걸리 한 병을 옆에 두었다."},
+			{"speaker": "", "text": "방파제 끝에 첫날 본 그 노인이 또 앉아 있다. 오늘은 혼자 막걸리 한 병을 옆에 두었다."},
 			{"speaker": "박만수", "face": "smile", "text": "또 왔나. 서울 양반 생각보다 부지런하네."},
-			{"speaker": "{player}", "face": "smile", "text": "어제 말씀해 주신 대로 해 보려고요. 저는 {player|이에요/예요}."},
+			{"speaker": "{player}", "face": "smile", "text": "그날 말씀해 주신 대로 해 보려고요. 저는 {player|이에요/예요}."},
 			{"speaker": "박만수", "text": "박만수다. 이 동네서 고기 잡은 지 오십 년 됐다."},
 			{"speaker": "박만수", "text": "찌가 물살 따라 흘러가믄 고기 앞을 그냥 지나쳐 뿐다. 뒷줄을 살짝 잡아 줘라. 그게 견제다."},
 			{"speaker": "박만수", "text": "찌가 제자리에 서믄 고기가 금방 붙는다. 대신 너무 세게 잡지는 말고."},
@@ -64,7 +66,7 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "mansu_tide", "note": "만수 할아버지한테 물때를 배웠다. 감성돔 한 마리 올리면 갯바위에 데려가 준단다.", "place": "breakwater", "day": 5, "needs": ["met_mansu"], "time": [6 * 60, 17 * 60],
+		"id": "mansu_tide", "note": "만수 할아버지한테 물때를 배웠다. 감성돔 한 마리 올리면 검은여 가는 길을 알려 준단다.", "place": "breakwater", "day": 5, "needs": ["met_mansu"], "time": [6 * 60, 17 * 60],
 		"set": ["learned_tide_talk"],
 		"lines": [
 			{"speaker": "박만수", "text": "니 물때 볼 줄 아나."},
@@ -74,6 +76,10 @@ const EVENTS := [
 			{"speaker": "박만수", "text": "검은여 갯바위는 물이 빠져야 들어간다. 물때 모르고 들어가믄 바다가 길을 막아 뿐다."},
 			{"speaker": "{player}", "face": "smile", "text": "거기 데려가 주실 수 있어요?"},
 			{"speaker": "박만수", "face": "sad", "text": "...아직은 멀었다. 여기서 감성돔 한 마리 올리믄 그때 생각해 보자."},
+		],
+		"offer": {"title": "검은여 가는 길", "need": "방파제에서 감성돔 한 마리 올리기", "reward": "검은여 갯바위 출입"},
+		"yes_lines": [
+			{"speaker": "{player}", "face": "smile", "text": "해 볼게요. 꼭 올려서 올게요."},
 			{"speaker": "", "text": "위쪽 헤더에 '물때 좋음'이 뜨는 날은 입질이 빨라요."},
 		],
 	},
@@ -105,6 +111,9 @@ const EVENTS := [
 			{"speaker": "김해솔", "face": "smile", "text": "아저씨 진짜 왔네요! 고등어도 데려올 걸 그랬어요."},
 			{"speaker": "{player}", "text": "숙제는 좀 썼어?"},
 			{"speaker": "김해솔", "face": "sad", "text": "하나도 못 썼어요. 선생님은 마을 어른들한테 물어보래요. 근데 다들 이 동네엔 자랑할 게 없대요."},
+		],
+		"offer": {"title": "해솔이의 숙제", "need": "마을 자랑 세 가지 같이 찾기", "reward": "친밀도와 요리 비법"},
+		"yes_lines": [
 			{"speaker": "{player}", "face": "smile", "text": "그럼 같이 물어보러 다니자. 아저씨도 이 마을 아직 잘 몰라서 궁금하거든."},
 			{"speaker": "김해솔", "face": "smile", "text": "진짜요? 그럼 세 개만 찾아요. 세 개면 발표할 수 있어요!"},
 			{"speaker": "", "text": "해솔이와 마을 자랑 세 가지를 모아요. 오후에 뒷산 전망대, 수산시장, 경자상회에 가 보세요."},
@@ -163,7 +172,7 @@ const EVENTS := [
 	},
 	{
 		"id": "haesol_hw_done", "note": "해솔이가 마을 자랑 발표를 했다. 선생님이 참 잘했다고 했단다.", "place": "school", "day": 5, "needs": ["hw_fished"], "after": "hw_fishing", "time": [14 * 60, 19 * 60],
-		"set": ["haesol_hw_done"],
+		"set": ["haesol_hw_done"], "friend": {"김해솔": 8},
 		"lines": [
 			{"speaker": "", "text": "교실 뒤 게시판에 해솔이 숙제가 붙어 있다. 맨 위에 크게 '우리 마을 자랑 네 가지'라고 적혀 있다."},
 			{"speaker": "김해솔", "face": "smile", "text": "아저씨! 발표 했어요. 선생님이 박수를 엄청 크게 쳤어요. 학생이 저 하나라 박수 치는 사람도 선생님 하나지만요."},
@@ -175,14 +184,14 @@ const EVENTS := [
 		],
 	},
 	{
-		"id": "haesol_bokja_thanks", "note": "복자 할머니가 해솔이 숙제 고맙다며 생선튀김 비법을 알려 줬다.", "place": "diner", "day": 5, "needs": ["haesol_hw_done"],
+		"id": "haesol_bokja_thanks", "note": "복자 사장님이 해솔이 숙제 고맙다며 생선튀김 비법을 알려 줬다.", "place": "diner", "day": 5, "needs": ["haesol_hw_done"],
 		"set": ["recipe_fish_fry"],
 		"lines": [
 			{"speaker": "김복자", "face": "sad", "text": "니가 우리 해솔이 숙제 봐줬다매. 그 아가 저녁 내내 볼락 얘기만 하더라."},
 			{"speaker": "{player}", "face": "smile", "text": "해솔이가 다 했어요. 저는 따라다니기만 했고요."},
 			{"speaker": "김복자", "text": "그래도 고맙다. 엄마 아빠 멀리 있는 아가 그래 웃는 거 오랜만에 봤다."},
 			{"speaker": "김복자", "face": "smile", "text": "옛다. 우리 집 생선튀김 반죽 비법이다. 아무한테도 안 가르쳐 준 기다. 망하지 말라고 주는 거다."},
-			{"speaker": "", "text": "복자 할머니의 생선튀김 비법을 배웠어요. 이제 가게에서 생선튀김도 팔 수 있어요."},
+			{"speaker": "", "text": "복자 사장님의 생선튀김 비법을 배웠어요. 이제 가게에서 생선튀김도 팔 수 있어요."},
 		],
 	},
 	{
@@ -216,10 +225,10 @@ const EVENTS := [
 		"id": "bokja_flat", "note": "복자 사장님이 물 빠지면 아래 갯벌에서 바지락을 캐 보라고 했다.", "place": "diner", "day": 3, "needs": ["met_bokja"], "time": [9 * 60, 18 * 60],
 		"set": ["flat_open"],
 		"lines": [
-			{"speaker": "", "text": "밥집 앞 고무 대야에 바지락이 가득하다. 복자가 소금물을 붓고 있다."},
+			{"speaker": "", "text": "밥집 앞 고무 대야에 바지락이 가득하다. 복자 사장님이 소금물을 붓고 있다."},
 			{"speaker": "{player}", "text": "이거 다 어디서 났어요?"},
 			{"speaker": "김복자", "text": "어디긴. 해변 아래 갯벌이지. 물 빠지믄 호미 하나로 한 바가지다."},
-			{"speaker": "김복자", "face": "smile", "text": "니 고기만 잡지 말고 갯벌도 가 봐라. 숨구멍 뽕뽕 난 데를 파믄 나온다."},
+			{"speaker": "김복자", "face": "smile", "text": "니 고기만 잡지 말고 갯벌도 가 봐라. 물총 찍찍 쏘는 데를 살살 긁으믄 나온다."},
 			{"speaker": "김복자", "text": "물 들어오기 시작하믄 미련 두지 말고 나오고."},
 			{"speaker": "", "text": "갯벌이 열렸어요. 낮에 물이 빠졌을 때만 들어가요. 지도에서 갯벌을 누르면 오늘 물 빠지는 시간이 나와요."},
 		],
@@ -232,6 +241,9 @@ const EVENTS := [
 			{"speaker": "이준호", "face": "sad", "text": "형. 이번 달도 손님이 열 명이 안 돼요. 그냥 접고 도시 가야 하나 봐요."},
 			{"speaker": "{player}", "text": "다들 여기 낚시방이 있는 줄도 모르는 거 아니야?"},
 			{"speaker": "이준호", "face": "sad", "text": "그러니까요. 요즘은 다 휴대폰으로 조황 보고 예약하고 오잖아요."},
+		],
+		"offer": {"title": "낚시방 살리기", "need": "하루 한 단계씩 앱 세 단계 만들기", "reward": "낚시방 물건 10% 할인과 친밀도"},
+		"yes_lines": [
 			{"speaker": "{player}", "face": "smile", "text": "그거 내가 해 줄 수 있어. 서울에서 하던 일이 그거였거든."},
 			{"speaker": "이준호", "face": "smile", "text": "진짜요? 형 개발자였어요?"},
 			{"speaker": "", "text": "낚시방에서 하루 한 단계씩 앱을 만들어 줄 수 있어요. 한 번에 두 시간 걸려요."},
@@ -243,6 +255,9 @@ const EVENTS := [
 		"lines": [
 			{"speaker": "", "text": "경자상회 서랍이 다 열려 있다. 할머니가 돋보기를 쓰고 누런 장부를 넘긴다."},
 			{"speaker": "문경자", "face": "sad", "text": "이 집 외상이 얼마였는지 내가 못 읽겠다. 글씨가 다 날아갔어."},
+		],
+		"offer": {"title": "외상장부", "need": "하루 한 단계씩 장부 세 단계 옮기기", "reward": "100,000원과 친밀도"},
+		"yes_lines": [
 			{"speaker": "{player}", "text": "할머니, 그거 제가 사진 찍어서 컴퓨터에 옮겨 드릴까요?"},
 			{"speaker": "문경자", "text": "그런 것도 되나? 되믄 해 봐라. 공짜로는 안 시킨다."},
 			{"speaker": "", "text": "경자상회에서 하루 한 단계씩 장부를 옮길 수 있어요."},
@@ -254,6 +269,9 @@ const EVENTS := [
 		"lines": [
 			{"speaker": "", "text": "회관 컴퓨터 앞에서 이장이 한숨을 쉰다. 화면에 칸이 다 어긋난 표가 떠 있다."},
 			{"speaker": "정태식", "face": "sad", "text": "군청에 낼 서류인데 이게 왜 이렇게 되는지 모르겠어요."},
+		],
+		"offer": {"title": "이장님의 엑셀", "need": "하루 한 단계씩 앱 세 단계 만들기", "reward": "게시판 사례 20% 인상과 친밀도"},
+		"yes_lines": [
 			{"speaker": "{player}", "text": "보여 주세요. 이 정도면 금방 고쳐요."},
 			{"speaker": "정태식", "face": "smile", "text": "사장님이 그런 것도 하세요? 그럼 게시판도 종이 말고 휴대폰으로 볼 수 있게 될까요?"},
 			{"speaker": "", "text": "마을회관에서 하루 한 단계씩 앱을 만들 수 있어요. 다 만들면 게시판 의뢰 사례가 늘어요."},
@@ -327,6 +345,8 @@ static func pending(place: String, day: int, minutes: int, flags: Dictionary) ->
 	for ev in all():
 		if ev.place != place or day < ev.day or flags.get("ev_" + ev.id, false):
 			continue
+		if ev.has("offer") and int(flags.get("no_" + ev.id, -1)) == day:
+			continue # 오늘은 거절했다
 		var ok := true
 		for f in ev.needs:
 			if not flags.get(f, false):
@@ -348,6 +368,11 @@ static func finish(ev: Dictionary, gs: Object, pick := -1) -> void:
 	_apply(ev, gs)
 	if pick >= 0 and pick < ev.get("choice", []).size():
 		_apply(ev.choice[pick], gs)
+
+
+## 개인 이야기를 거절했다. 다음 날 그곳에 가면 다시 묻는다
+static func decline(ev: Dictionary, gs: Object) -> void:
+	gs.flags["no_" + ev.id] = int(gs.day)
 
 
 ## 켤 표시, 돈, 평판, 친밀도, 가져갈 생선, 일지 메모

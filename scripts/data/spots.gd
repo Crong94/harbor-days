@@ -2,7 +2,7 @@ class_name Spots
 extends RefCounted
 ## 낚시터 (2026-11-18). 북쪽 방파제와 검은여 갯바위.
 ##
-## 검은여 갯바위 (기획서: 물때를 알아야 들어가는 중급 낚시터, 만수 개인 퀘스트 〈묶어둔 배〉의 보상 "물때 읽기, 갯바위 출입"):
+## 검은여 갯바위 (기획서: 물때를 알아야 들어가는 중급 낚시터, 만수 개인 퀘스트 〈검은여 가는 길〉의 보상 "물때 읽기, 갯바위 출입"):
 ## - 방파제에서 감성돔을 한 번 잡으면(flags caught_gamseongdom) 만수가 데려가 준다(Story mansu_rocks → flags learned_tide)
 ## - 물이 빠질 때만 들어간다. 간조는 하루 두 번(TIDE_CYCLE 간격)이고 날마다 TIDE_SHIFT분씩 늦어진다.
 ##   간조 앞뒤 LOW_SPAN분 동안 열린다. 그 안에서도 낚시 시간대(DayFlow.FISHING_SLOTS)여야 한다

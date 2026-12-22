@@ -28,15 +28,15 @@ const LIST := [
 	{"id": "bokja", "name": "복자", "trips": [
 			{"hours": [5 * 60 + 30, 7 * 60], "nodes": ["d_diner", "d_market"]},
 			{"hours": [21 * 60, 22 * 60], "nodes": ["d_diner", "st_w2", "ring_w"]}],
-		"lines": ["어머 {player|아/야}! 밥은 먹고 다니니?", "우리 집 반찬 남으면 갖다줄게.", "손님 많았다며? 소문 다 났어."]},
+		"lines": ["{player|아/야}! 밥은 먹고 다니나?", "우리 집 반찬 남으믄 갖다주꾸마.", "손님 많았다매? 소문 다 났다."]},
 	{"id": "mansu", "name": "만수", "trips": [
 			{"hours": [5 * 60, 12 * 60], "nodes": ["bw0", "d_breakwater"]},
 			{"hours": [13 * 60, 18 * 60], "nodes": ["d_bus", "h1", "n1", "bw1"]}],
-		"lines": ["바다는 서두르는 사람한테 고기 안 준다.", "물 들어올 때 노 젓는 거여.", "흠. 오늘은 바람이 동쪽이구먼."]},
+		"lines": ["바다는 서두르는 사람한테 고기 안 준다.", "물 들어올 때 노 저어라.", "흠. 오늘은 바람이 동쪽이네."]},
 	{"id": "sundeok", "name": "순덕 할머니", "trips": [
 			{"hours": [8 * 60, 10 * 60], "nodes": ["d_grandma", "hs4", "st_m", "d_store"]},
 			{"hours": [16 * 60, 18 * 60], "nodes": ["d_grandma", "ring_w", "ring_n", "ring_e"]}],
-		"lines": ["아이고 우리 {player}. 오늘도 고생 많았제.", "천천히 해. 바다는 안 도망가.", "하루에 한 바퀴는 걸어야 무릎이 안 굳어."]},
+		"lines": ["아이고 우리 {player}. 오늘도 고생 많았어.", "천천히 해. 바다는 안 도망가.", "하루에 한 바퀴는 걸어야 무릎이 안 굳어."]},
 	# 해솔은 학교가 끝난 오후에 운동장에서 놀다가 저녁엔 밥집으로 간다. 밥집에서 처음 만난 뒤에 나온다 (Story haesol_first)
 	{"id": "haesol", "name": "해솔", "needs": ["met_haesol"], "trips": [
 			{"hours": [14 * 60, 17 * 60], "nodes": ["d_school", "yard", "yard_e"]},
@@ -50,7 +50,7 @@ const LIST := [
 	{"id": "guest_haenyeo", "name": "해녀 할머니", "trips": [
 			{"hours": [7 * 60, 13 * 60], "nodes": ["ring_nw", "ring_s", "d_beach", "rk2"]},
 			{"hours": [13 * 60, 18 * 60], "nodes": ["d_beach", "ring_s", "hs4", "st_m", "st_e", "d_market"]}],
-		"lines": ["물질은 욕심내면 못 써. 숨만큼만 하는 거여.", "물 빠지면 갯벌에 가 봐. 숨구멍이 뽕뽕 났더라.", "오늘 물속이 참 맑더라."]},
+		"lines": ["물질은 욕심내면 못 써. 숨만큼만 하는 거여.", "물 빠지면 갯벌에 가 봐. 조개가 물총을 찍찍 쏘더라.", "오늘 물속이 참 맑더라."]},
 	{"id": "guest_office", "name": "읍내 직장인", "trips": [
 			{"hours": [7 * 60, 9 * 60], "nodes": ["ring_w", "st_w2", "st_e", "d_bus"]},
 			{"hours": [12 * 60, 14 * 60], "nodes": ["d_hall", "d_diner"]},

@@ -13,7 +13,8 @@ var _card_title: Label
 var _card_desc: Label
 var _card_have: Label
 var _card_btn: Button
-var _card_action := "" # give(드리기), coop(닭장 가 보기), out(나가기)
+var _card_action := "" # ask(부탁 듣기), give(드리기), coop(닭장 가 보기), out(나가기)
+var _asking := false # 부탁을 들려주는 중. 대사가 끝나면 부탁 창을 띄운다
 var _just_opened := false
 
 
@@ -60,8 +61,7 @@ func _build_top_bar() -> void:
 	UiKit.outlined(title, 10)
 	row.add_child(title)
 	row.add_child(UiKit.spacer())
-	var out := UiKit.action("나가기", "secondary", true)
-	out.custom_minimum_size.x = 104
+	var out := UiKit.game_button("나가기", UiKit.GRAY_DARK)
 	out.pressed.connect(func(): UiKit.go_to(self, MAP_SCENE))
 	row.add_child(out)
 
@@ -95,14 +95,26 @@ func _build_card() -> void:
 ## 들어오면 듣는 말: 부탁이 있으면 부탁, 없으면 짧은 인사
 func _greeting() -> Array:
 	var q := Coop.current_quest(GameState)
+	if q >= 0 and Coop.took(GameState):
+		return [{"speaker": "최순덕", "face": "smile", "text": "왔어? 부탁한 건 구했고? 천천히 해도 돼."}]
 	if q >= 0:
+		_asking = true
 		return Coop.QUESTS[q].ask
 	if GameState.has_flag("coop_open"):
-		return [{"speaker": "순덕", "face": "smile", "text": "닭들은 잘 크고 있어? 알 낳으면 하나 갖다 줘."}]
-	return [{"speaker": "순덕", "text": "오늘은 됐어. 내일 또 와. 할 얘기 있으면 할게."}]
+		return [{"speaker": "최순덕", "face": "smile", "text": "닭들은 잘 크고 있어? 알 낳으면 하나 갖다 줘."}]
+	return [{"speaker": "최순덕", "text": "오늘은 됐어. 내일 또 와. 할 얘기 있으면 할게."}]
 
 
 func _on_dialogue_finished() -> void:
+	if _asking:
+		_asking = false
+		var q := Coop.current_quest(GameState)
+		ErrandPrompt.choose(self, {"title": Coop.QUESTS[q].title, "need": Coop.need_text(q), "reward": "친밀도"},
+			func():
+				Coop.take(GameState)
+				_dialogue.play([Errands.accept_line(Coop.WHO, Coop.need_text(q))]),
+			func(): _dialogue.play(Errands.decline_by(Coop.WHO)))
+		return
 	_show_card()
 
 
@@ -116,14 +128,20 @@ func _show_card() -> void:
 		_card_have.text = ""
 		_card_btn.text = "닭장 가 보기"
 		_card_action = "coop"
+	elif q >= 0 and not Coop.took(GameState):
+		_card_title.text = "부탁 · %s" % Coop.QUESTS[q].title
+		_card_desc.text = "아직 받지 않은 부탁이에요."
+		_card_have.text = ""
+		_card_btn.text = "부탁 다시 듣기"
+		_card_action = "ask"
 	elif q >= 0:
 		var quest: Dictionary = Coop.QUESTS[q]
 		var need: Dictionary = quest.need
 		var have := Coop.have_count(GameState, need)
-		_card_title.text = "부탁 %d/%d  ·  %s" % [q + 1, Coop.QUESTS.size(), quest.title]
-		_card_desc.text = "필요한 것: %s %d%s" % [_need_name(need), need.count, _unit(need)]
-		_card_have.text = "가진 것 %d%s" % [have, _unit(need)]
-		_card_btn.text = "드리기" if have >= int(need.count) else "아직 모자라요"
+		_card_title.text = "부탁 · %s" % quest.title
+		_card_desc.text = Coop.need_text(q)
+		_card_have.text = "가진 것 %d/%d" % [mini(have, int(need.count)), int(need.count)]
+		_card_btn.text = "부탁 전하기" if have >= int(need.count) else "아직 모자라요"
 		_card_btn.disabled = have < int(need.count)
 		_card_action = "give"
 	else:
@@ -138,6 +156,9 @@ func _show_card() -> void:
 
 func _on_card_pressed() -> void:
 	match _card_action:
+		"ask":
+			_card.hide()
+			_dialogue.play(_greeting())
 		"give":
 			var was_open := GameState.has_flag("coop_open")
 			var q := Coop.current_quest(GameState)
@@ -148,7 +169,9 @@ func _on_card_pressed() -> void:
 				return
 			Sound.play_sfx("good")
 			_card.hide()
-			var lines: Array = Coop.QUESTS[q].thanks.duplicate()
+			var lines: Array = [{"speaker": "{player}", "text": "부탁하신 %s 가져왔어요." % Coop.need_text(q)}]
+			lines.append_array(Coop.QUESTS[q].thanks)
+			lines.append({"speaker": "", "text": "부탁을 들어드렸다. 순덕 할머니와 조금 더 친해졌다."})
 			if GameState.has_flag("coop_open") and not was_open:
 				_just_opened = true
 				lines.append_array(Coop.GIFT_LINES)
@@ -159,15 +182,3 @@ func _on_card_pressed() -> void:
 			UiKit.go_to(self, COOP_SCENE)
 		_:
 			UiKit.go_to(self, MAP_SCENE)
-
-
-func _need_name(need: Dictionary) -> String:
-	if need.kind == "produce":
-		return CropDB.crop(need.id).name
-	return "생선" if str(need.id).is_empty() else FishDB.get_fish(need.id).name
-
-
-func _unit(need: Dictionary) -> String:
-	if need.kind == "produce":
-		return "단" if need.id == "daepa" else "개"
-	return "마리"

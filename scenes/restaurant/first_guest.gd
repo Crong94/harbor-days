@@ -225,7 +225,7 @@ func _guest_arrives() -> void:
 	}
 	var cooked := {
 		"good": "",
-		"raw": "속은 쪼매 덜 익었고.",
+		"raw": "속은 조금 덜 익었고.",
 		"burnt": "껍데기는 좀 탔고.",
 	}
 	var lines := [
@@ -235,9 +235,9 @@ func _guest_arrives() -> void:
 		{"speaker": "최순덕", "face": "smile" if cook.stars() >= 3 else "sad", "text": (taste.get(cook.seasoning, "") + " " + cooked.get(cook.cooking, "")).strip_edges()},
 		{"speaker": "최순덕", "face": "smile", "text": "따뜻한 밥 먹으니 좋구먼." if cook.stars() >= 3 else "그래도 따뜻한 밥 먹으니 좋구먼."},
 		{"speaker": "", "text": "첫 매출 %s." % GameState.format_won(FIRST_SALE)},
-		{"speaker": "", "text": "순덕은 계산을 마치고 나가다 간판을 올려다봤다."},
+		{"speaker": "", "text": "할머니는 계산을 마치고 나가다 간판을 올려다봤다."},
 		{"speaker": "최순덕", "face": "smile", "text": "{shop|이/가}라... 이름 좋네. 오래 가라고."},
-		{"speaker": "최순덕", "text": "근데 총각. 생선은 잡는 사람 굽는 사람 따로 있는 기라."},
+		{"speaker": "최순덕", "text": "근데 총각. 생선은 잡는 사람 굽는 사람 따로 있는 거여."},
 		{"speaker": "{player}", "face": "sad", "text": "저는 잡는 쪽인가 봐요. 굽는 건 영 소질이 없네요."},
 		{"speaker": "최세라", "text": "낚시는 잘해요? 이 볼락 눈 보니까 새벽에 바로 잡은 거던데."},
 		{"speaker": "{player}", "face": "smile", "text": "그건 자신 있어요. 매일 방파제에 나가요."},
@@ -246,7 +246,7 @@ func _guest_arrives() -> void:
 		{"speaker": "최세라", "text": "알아요. 장사 되면 그때 나눠요. 저도 바다 보면서 불 앞에 서 보고 싶었어요."},
 		{"speaker": "최순덕", "face": "smile", "text": "잘 됐네. 둘이 손발 맞춰 봐."},
 		# 맥락 (11-19): 다음 날부터 붙는 주문 쪽지와 메인 이야기 〈마을에 인사하기〉가 여기서 시작된다
-		{"speaker": "최순덕", "text": "그라고 먹고 싶은 거 생기믄 가게 문에 쪽지 붙여 둘게. 잡아 오믄 저녁에 먹으러 오꾸마."},
+		{"speaker": "최순덕", "text": "그리고 먹고 싶은 거 생기면 가게 문에 쪽지 붙여 둘게. 잡아 오면 저녁에 먹으러 올게."},
 		{"speaker": "최순덕", "face": "smile", "text": "내일부턴 마을 사람들한테 얼굴도 좀 비추고. 장사는 인심이여."},
 	]
 	GameState.earn(FIRST_SALE)

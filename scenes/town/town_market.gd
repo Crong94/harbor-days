@@ -38,7 +38,7 @@ func _ready() -> void:
 	bubble.offset_right = -22
 	bubble.offset_top = GameHeader.BOTTOM + 80.0
 	add_child(bubble)
-	_talk = UiKit.paragraph(GameState.line("오일장이 섰다. 도매상은 생선을 마을 시장보다 조금 더 쳐 주고, 미끼 가게는 묶음을 싸게 판다."), "body", UiKit.FOAM)
+	_talk = UiKit.paragraph(GameState.line("읍내 장터다. 도매상은 생선을 수산시장보다 조금 더 쳐 주고 미끼 가게는 묶음을 싸게 판다."), "body", UiKit.FOAM)
 	_talk.add_theme_font_size_override("font_size", 20)
 	bubble.add_child(_talk)
 

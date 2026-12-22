@@ -1526,9 +1526,32 @@ func _test_story() -> void:
 		_eq(ids.has(ev.id), false, "사건 이름 겹침 없음 %s" % ev.id)
 		ids[ev.id] = true
 		_eq(Locations.LIST.has(ev.place), true, "%s 장소가 있음" % ev.id)
-		_eq(ev.lines.size() >= 3, true, "%s 대사" % ev.id)
-		for l in ev.lines:
+		_eq(ev.lines.size() + ev.get("yes_lines", []).size() >= 3, true, "%s 대사" % ev.id)
+		if ev.has("offer"):
+			for k in ["title", "need", "reward"]:
+				_eq(str(ev.offer.get(k, "")).is_empty(), false, "%s 부탁 창 %s" % [ev.id, k])
+			_eq(ev.yes_lines.size() >= 2, true, "%s 받은 뒤 대사" % ev.id)
+			_eq(ev.lines.any(func(l): return Errands.DECLINE.has(l.speaker)), true, "%s 부탁하는 사람" % ev.id)
+		for l in ev.lines + ev.get("yes_lines", []) + ev.get("after_lines", []):
+			_eq(str(l.speaker) in ["", "{player}", "은행 직원", "최세라"] or Friends.PEOPLE.has(l.speaker), true, "%s 말하는 사람 이름 통일 %s" % [ev.id, l.speaker])
 			_eq(l.text.contains("—") or l.text.contains("ㅡ"), false, "줄표 없음 %s" % ev.id)
+	# 개인 이야기는 모두 받을지 고른다. 거절하면 오늘은 안 묻고 내일 다시 묻는다 (12-22)
+	for oid in ["haesol_hw_start", "mansu_tide", "junho_app_ask", "kyungja_ledger_ask", "taesik_excel_ask"]:
+		_eq(Story.all().filter(func(e): return e.id == oid)[0].has("offer"), true, "%s 받을지 고름" % oid)
+	var og = load("res://scripts/autoload/game_state.gd").new()
+	og.day = 5
+	og.flags = {"met_haesol": true}
+	var oe: Dictionary = Story.pending("school", 5, 15 * 60, og.flags)
+	Story.decline(oe, og)
+	_eq(og.flags.get("hw_haesol", false), false, "거절하면 시작 안 함")
+	_eq(Story.pending("school", 5, 15 * 60, og.flags), {}, "오늘은 다시 안 물음")
+	_eq(Story.pending("school", 6, 15 * 60, og.flags).get("id", ""), "haesol_hw_start", "내일 다시 물음")
+	og.free()
+	for eid in Errands.LIST:
+		_eq(Errands.DECLINE.has(Errands.LIST[eid].who), true, "%s 거절 대답" % eid)
+	for q in Coop.QUESTS:
+		for l in q.ask + q.thanks:
+			_eq(l.speaker, "최순덕", "순덕 할머니 이름 통일")
 	for place in Story.SMALL_TALK:
 		_eq(Locations.LIST.has(place), true, "잡담 장소 %s" % place)
 		_eq(Story.small_talk(place, 3).is_empty(), false, "%s 잡담" % place)
@@ -2878,7 +2901,7 @@ func _test_quests() -> void:
 	_eq(Orders.of(7).is_empty(), false, "flags 없이 부르면 예전처럼 아무나")
 	for d in range(9, 30):
 		for p in Board.posted_on(d, false, {"met_taesik": true}):
-			_eq(p.who, "정태식 이장", "%d일: 모르는 사람 자리는 이장이 붙임" % d)
+			_eq(p.who, "이장님", "%d일: 모르는 사람 자리는 이장이 붙임" % d)
 	var gs = load("res://scripts/autoload/game_state.gd").new()
 	gs.day = 1
 	_eq(Quests.main_quest(gs).id, "main_first_guest", "첫날 메인: 첫 번째 손님")
@@ -2912,7 +2935,16 @@ func _test_quests() -> void:
 	gs.arrears = 0
 	# 서브: 부탁을 들은 뒤에만
 	var subs: Array = Quests.sub_quests(gs).map(func(q): return q.id)
-	_eq(subs, ["sub_sundeok"], "순덕 할머니 부탁만 (만수, 해솔은 아직 부탁 전)")
+	_eq(subs, [], "아직 받은 부탁 없음 (12-22: 모두 듣고 받은 뒤에만 보인다)")
+	_eq(Errands.mark_at(gs, "grandma", 10 * 60), "?", "순덕 할머니 부탁도 핀에 ?")
+	Coop.take(gs)
+	var sq: Dictionary = Quests.sub_quests(gs)[0]
+	_eq(sq.id, "sub_sundeok", "받으면 목록에 생김")
+	_eq(sq.progress, "0/1", "가진 것/필요한 것")
+	_eq(Errands.mark_at(gs, "grandma", 10 * 60), "", "받고 물건이 없으면 표시 없음")
+	gs.inventory = [{"id": "bolak", "size": 20.0, "day": gs.day}]
+	_eq(Errands.mark_at(gs, "grandma", 10 * 60), "✓", "생선이 있으면 ✓")
+	gs.inventory = []
 	gs.flags["learned_tide_talk"] = true
 	gs.flags["hw_haesol"] = true
 	gs.flags["hw_lookout"] = true
@@ -3562,6 +3594,8 @@ func _test_1126() -> void:
 	sg.day = 4
 	sg.flags[Friends.person("최순덕").met] = true
 	_eq(Errands.offer_for(sg, "최순덕").is_empty(), true, "닭장 열기 전엔 순덕 마을 사람 부탁 없음")
+	_eq(Quests.sub_quests(sg).size(), 0, "받기 전엔 목록에 없음")
+	Coop.take(sg)
 	_eq(Quests.sub_quests(sg).filter(func(q): return q.who == "순덕 할머니" or q.who == "최순덕").size(), 1, "순덕 이야기는 하나만")
 	sg.flags["coop_open"] = true
 	_eq(Errands.offer_for(sg, "최순덕").get("id", ""), "sundeok_jesa", "닭장이 열리면 다음 부탁")

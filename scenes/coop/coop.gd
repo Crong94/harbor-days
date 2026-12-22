@@ -64,8 +64,7 @@ func _build_top_bar() -> void:
 	UiKit.outlined(title, 10)
 	row.add_child(title)
 	row.add_child(UiKit.spacer())
-	var out := UiKit.action("나가기", "secondary", true)
-	out.custom_minimum_size.x = 104
+	var out := UiKit.game_button("나가기", UiKit.GRAY_DARK)
 	out.pressed.connect(func(): UiKit.go_to(self, MAP_SCENE))
 	row.add_child(out)
 

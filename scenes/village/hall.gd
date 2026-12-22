@@ -73,7 +73,7 @@ func _build_taesik() -> void:
 	holder.add_child(bubble)
 	var bv := UiKit.vbox(UiKit.SPACE_SM)
 	bubble.add_child(bv)
-	var tag := UiKit.name_label("정태식 이장", Color(0, 0, 0, 0), 28)
+	var tag := UiKit.name_label("정태식", Color(0, 0, 0, 0), 28)
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	bv.add_child(tag)
 	_talk = UiKit.paragraph(GameState.line(GREETINGS.pick_random()), "body", UiKit.FOAM)

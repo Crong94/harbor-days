@@ -316,27 +316,27 @@ const EVENTS := [
 
 ## 메인 이야기 줄: done(끝 표시), ev(그 사건 id, after를 기다릴 때 씀), title, who, why, goal, target, pre([표시, 할 일, 장소] 먼저 할 일)
 const STEPS := [
-	{"done": "act1_done", "ev": "month_end", "title": "한 달", "who": "나", "why": "네 번의 월요일이 지났다. 집에서 숨 좀 돌리자.", "goal": "낮에 우리 집에 들르기", "target": "home"},
-	{"done": "mansu_month", "ev": "mansu_month", "title": "한 달", "who": "만수 할아버지", "why": "방파제에서 할아버지가 기다린다.", "goal": "아침에 북쪽 방파제 가기 · ~12:00", "target": "breakwater"},
-	{"done": "met_seoyun", "ev": "seoyun_first", "title": "물빛의 정체", "who": "이장님", "why": "\"이장이 니 찾더라. 배운 사람이 필요하단다.\"", "goal": "마을회관 들르기 · 9:00~18:00", "target": "hall",
+	{"done": "act1_done", "ev": "month_end", "title": "한 달", "who": "나", "why": "네 번의 월요일이 지났다. 집에서 숨 좀 돌리자.", "goal": "우리 집에 들르기", "target": "home"},
+	{"done": "mansu_month", "ev": "mansu_month", "title": "한 달", "who": "만수 할아버지", "why": "방파제에서 할아버지가 기다린다.", "goal": "만수 할아버지 만나기 · 북쪽 방파제 · 6:00~12:00", "target": "breakwater"},
+	{"done": "met_seoyun", "ev": "seoyun_first", "title": "물빛의 정체", "who": "만수 할아버지", "why": "\"이장이 니 찾더라. 배운 사람이 필요하단다.\"", "goal": "마을회관 들르기 · 9:00~18:00", "target": "hall",
 		"pre": ["hall_open", "경자상회에서 이장님 만나기 · 9:00~19:00", "store"]},
 	{"done": "lab_started", "ev": "seoyun_lab", "title": "물빛의 정체", "who": "서윤", "why": "\"이 해역에선 기록이 없는 체색이에요.\"", "goal": "해양생태 연구소 가 보기", "target": "lab"},
 	{"done": "lab_data", "ev": "seoyun_data", "title": "물빛의 정체", "who": "서윤", "why": "이 바다가 특별하다는 자료가 있어야 연구소가 남는다.", "goal": "연구소에 서로 다른 고기 기록하기", "target": "lab"},
 	{"done": "geonwoo_choice", "ev": "geonwoo_ledger", "title": "지우지 않은 외상", "who": "경자 할머니", "why": "할머니가 요즘 장부 한 권을 펴 놓고 앉아 계신다.", "goal": "경자상회 들르기", "target": "store"},
-	{"done": "geonwoo_given", "ev": "mansu_geonwoo", "only": "geonwoo_told", "title": "지우지 않은 외상", "who": "경자 할머니", "why": "\"나는 못 하겠더라. 니가 해 다오.\"", "goal": "만수 할아버지께 봉투 전하기 · 아침 방파제", "target": "breakwater"},
+	{"done": "geonwoo_given", "ev": "mansu_geonwoo", "only": "geonwoo_told", "title": "지우지 않은 외상", "who": "경자 할머니", "why": "\"나는 못 하겠더라. 니가 해 다오.\"", "goal": "만수 할아버지께 봉투 전하기 · 북쪽 방파제 · 6:00~12:00", "target": "breakwater"},
 	{"done": "feast_open", "ev": "bokja_feast", "title": "두 식당", "who": "복자 사장님", "why": "밥집 벽에 마을 잔치 종이가 붙었다.", "goal": "복자네 밥집 들르기", "target": "diner"},
 	{"done": "feast_done", "ev": "bokja_battle", "title": "두 식당", "who": "복자 사장님", "why": "\"생선은 니가 잡고 요리는 세라가 하고. 공평하제?\"", "goal": "서로 다른 고기 세 가지 들고 회관 가기 · 9:00~18:00", "target": "hall"},
 	{"done": "wrist_asked", "ev": "bokja_wrist", "title": "두 식당", "who": "복자 사장님", "why": "잔치가 끝나고 밥집이 조용하다.", "goal": "복자네 밥집 들르기", "target": "diner"},
 	{"done": "lunch_done", "ev": "bokja_lunch", "title": "두 식당", "who": "복자 사장님", "why": "\"내가 안 하믄 다들 찬물에 밥 말아 드신다.\"", "goal": "생선 세 마리 들고 회관 가기 · 11:00~14:00", "target": "hall"},
 	{"done": "met_jiwoo", "ev": "jiwoo_first", "title": "한 달 더", "who": "나", "why": "버스에서 누가 내린다는 소문이다.", "goal": "버스 정류장 가 보기 · 8:00~17:00", "target": "bus"},
 	{"done": "inn_open", "ev": "mija_house", "title": "한 달 더", "who": "지우", "why": "지우를 데려다준 등대민박에 인사하러 가자.", "goal": "등대민박 들르기", "target": "guesthouse"},
-	{"done": "jiwoo_menu", "ev": "jiwoo_menu", "title": "한 달 더", "who": "지우", "why": "지우가 평상에서 무언가를 그리고 있다고 한다.", "goal": "오후에 등대민박 가기 · 14:00~19:00", "target": "guesthouse"},
+	{"done": "jiwoo_menu", "ev": "jiwoo_menu", "title": "한 달 더", "who": "지우", "why": "지우가 평상에서 무언가를 그리고 있다고 한다.", "goal": "등대민박 가기 · 14:00~19:00", "target": "guesthouse"},
 	{"done": "sports_ask", "ev": "minhyuk_ask", "title": "한 명을 위한 운동회", "who": "민혁 선생님", "why": "분교 운동장에 누가 하얀 줄을 긋고 있다.", "goal": "물빛분교 들르기", "target": "school",
-		"pre": ["met_haesol", "오후에 복자네 밥집에서 해솔이 만나기 · 14:00~19:00", "diner"]},
+		"pre": ["met_haesol", "복자네 밥집에서 해솔이 만나기 · 14:00~19:00", "diner"]},
 	{"done": "sp_all", "ev": "", "title": "한 명을 위한 운동회", "who": "민혁 선생님", "why": "\"이어달리기를 하려면 이어받을 사람이 있어야 하는데.\"", "goal": "운동회에 와 달라고 하기", "target": ""},
 	{"done": "ch3_done", "ev": "sports_day", "title": "한 명을 위한 운동회", "who": "민혁 선생님", "why": "\"학생 한 명도 학생이잖아요. 운동회는 해야죠.\"", "goal": "운동회 날 분교 가기 · 9:00~17:00", "target": "school"},
 ]
-const INVITE_NAMES := {"sp_market": ["수산시장", "market"], "sp_diner": ["복자네 밥집", "diner"], "sp_breakwater": ["아침 방파제", "breakwater"], "sp_store": ["경자상회", "store"]}
+const INVITE_NAMES := {"sp_market": ["수산시장", "market"], "sp_diner": ["복자네 밥집", "diner"], "sp_breakwater": ["북쪽 방파제 · 6:00~12:00", "breakwater"], "sp_store": ["경자상회", "store"]}
 
 
 static func event(id: String) -> Dictionary:
@@ -372,7 +372,7 @@ static func step(gs: Object) -> Dictionary:
 			return out
 		var ev := event(s.ev)
 		if ev.has("after") and int(f.get("evday_" + str(ev.after), 0)) >= int(gs.day):
-			out.goal = "오늘은 여기까지. 내일 이어져요"
+			out.goal = Quests.REST
 			out.target = ""
 			return out
 		match s.done:

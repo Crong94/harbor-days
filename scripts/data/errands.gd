@@ -16,12 +16,12 @@ const REWARD_RATE := 1.25 # 보상 = 게시판 의뢰 값(Board.reward_of) × �
 ## 사람마다 차례로 듣는 부탁. need: [종류(fish, produce), id, 몇 개]. needs_flag: 이게 켜져야 나온다
 const LIST := {
 	# 순덕 할머니는 닭장으로 이어지는 〈할머니의 부탁〉(Coop.QUESTS)을 다 들어준 뒤부터 (12-03 사용자: 할머니 부탁이 두 개씩 나온다)
-	"sundeok_jesa": {"who": "최순덕", "title": "영감 제삿날", "need": ["fish", "bolak", 2], "needs_flag": "coop_open",
-		"ask": ["다음 주가 영감 제사여.", "볼락 두 마리만 구해 줄 수 있겄나? 영감이 볼락을 그리 좋아했제."],
-		"done": ["아이고 실하네. 영감이 좋아하겠다.", "이거 들고 가. 내 맘이여."]},
+	"sundeok_jesa": {"who": "최순덕", "title": "아들네 오는 날", "need": ["fish", "bolak", 2], "needs_flag": "coop_open",
+		"ask": ["부산 사는 아들네가 내려온다는구먼.", "볼락 두 마리만 구해 줄 수 있겄어? 지 아버지 닮아서 볼락을 좋아해."],
+		"done": ["아이고 실하네. 아들이 좋아하겄다.", "이거 들고 가. 내 맘이여."]},
 	"sundeok_kkakdugi": {"who": "최순덕", "title": "깍두기 담그기", "need": ["produce", "mu", 2], "needs_flag": "coop_open",
-		"ask": ["무 두 개만 있으면 깍두기를 담글 텐데.", "니 텃밭 무가 그리 잘 컸다며?"],
-		"done": ["봐라 이 무 때깔. 니 몫도 한 통 담가 줄게."]},
+		"ask": ["무 두 개만 있으면 깍두기를 담글 텐데.", "텃밭 무가 그렇게 잘 컸다며?"],
+		"done": ["이 무 때깔 좀 봐. {player} 몫도 한 통 담가 줄게."]},
 	"mansu_anju": {"who": "박만수", "title": "저녁 술안주", "need": ["fish", "noraemi", 2],
 		"ask": ["노래미 두 마리.", "저녁에 한잔할 거다. 바위틈 노래미가 맛이 좋지."],
 		"done": ["...고맙다.", "니도 언제 한잔하러 와라."]},
@@ -37,15 +37,15 @@ const LIST := {
 	"gyeongja_daepa": {"who": "문경자", "title": "가게에 놓을 대파", "need": ["produce", "daepa", 3],
 		"ask": ["대파 세 단만 가져와 봐.", "장 서기 전에 가게 앞에 좀 놓게. 값은 섭섭지 않게 쳐 주마."],
 		"done": ["옳지. 이 정도면 오늘 장사 되겠다."]},
-	"gyeongja_oesang": {"who": "문경자", "title": "외상 한 줄", "need": ["fish", "bolak", 3],
-		"ask": ["볼락 세 마리 가져오면 니 외상 한 줄 지워 주지.", "농담 아니다. 장부 펴 놨다."],
-		"done": ["자, 한 줄 지웠다. 봐라.", "니는 장부에 이름 남기는 것도 깔끔하다."]},
+	"gyeongja_oesang": {"who": "문경자", "title": "장부 덮는 날", "need": ["fish", "bolak", 3],
+		"ask": ["오늘은 장부 일찍 덮고 저녁을 제대로 먹을란다.", "볼락 세 마리만 구해 와라."],
+		"done": ["실하네. 값은 바로 준다.", "니 이름은 내 장부에 적을 일이 없어서 좋다."]},
 	"bokja_maeuntang": {"who": "김복자", "title": "점심 매운탕", "need": ["fish", "noraemi", 1],
-		"ask": ["노래미 한 마리만 구해 줘.", "점심에 매운탕을 끓이려는데 고기가 똑 떨어졌네."],
-		"done": ["어머 싱싱해라. 점심 먹고 가.", "니 몫은 따로 떠 놓을게."]},
+		"ask": ["노래미 한 마리만 구해 온나.", "점심에 매운탕을 끓일라 카는데 고기가 똑 떨어졌다."],
+		"done": ["하이고 싱싱하네. 점심 먹고 가라.", "니 몫은 따로 떠 놓으꾸마."]},
 	"bokja_dadaegi": {"who": "김복자", "title": "다대기 고추", "need": ["produce", "gochu", 3],
-		"ask": ["고추 세 개만 있으면 다대기를 만들 텐데.", "읍내 고추는 맛이 영 밍밍해서."],
-		"done": ["이 정도면 한 달은 쓰겠다. 고마워."]},
+		"ask": ["고추 세 개만 있으믄 다대기를 만들 낀데.", "읍내 고추는 맛이 영 밍밍하다."],
+		"done": ["이 정도믄 한 달은 쓰겠다. 고맙다."]},
 	"yongpal_city": {"who": "오용팔", "title": "도시 횟집 주문", "need": ["fish", "ureok", 1],
 		"ask": ["도시 횟집에서 우럭을 찾는다.", "한 마리만 구해 와. 값은 제대로 쳐 줄게."],
 		"done": ["오 물건 좋네.", "이런 건 도시 사람들이 먼저 알아봐."]},
@@ -128,6 +128,16 @@ static func offer_for(gs: Object, who: String) -> Dictionary:
 static func offer_at(gs: Object, place: String, minutes: int) -> Dictionary:
 	var who := Friends.who_at(place, minutes, gs.flags)
 	return {} if who.is_empty() else offer_for(gs, who)
+
+
+## 그 사람에게 들을 부탁이 있나. 순덕 할머니의 닭장 부탁(Coop)도 함께 본다 (핀 표시, 사람 카드)
+static func has_offer(gs: Object, who: String) -> bool:
+	return not offer_for(gs, who).is_empty() or (who == Coop.WHO and Coop.can_ask(gs))
+
+
+## 그 사람에게 지금 전할 것이 있나 (Coop 부탁 포함)
+static func has_ready(gs: Object, who: String) -> bool:
+	return not finishable_for(gs, who).is_empty() or (who == Coop.WHO and Coop.can_give(gs))
 
 
 ## 부탁을 받는다
@@ -216,15 +226,43 @@ static func request_lines(id: String) -> Array:
 
 
 static func accept_lines(id: String) -> Array:
-	return [{"speaker": "{player}", "text": "알겠어요. %s 구해 볼게요." % Josa.attach(need_text(id), "을/를")}]
+	return [accept_line(get_errand(id).who, need_text(id))]
+
+
+## 주인공이 말을 놓는 사이 (준호, 해솔이)
+const CASUAL := ["이준호", "김해솔"]
+
+
+## 받을 때 주인공 대답. 순덕 할머니 부탁(Coop)도 같이 쓴다
+static func accept_line(who: String, need: String) -> Dictionary:
+	return {"speaker": "{player}", "text": ("알았어. %s 구해 볼게." if who in CASUAL else "알겠어요. %s 구해 볼게요.") % Josa.attach(need, "을/를")}
+
+
+## 거절했을 때 그 사람이 하는 말. 말투를 사람마다 맞춘다 (12-22: 해솔이와 이장님까지 똑같은 반말이었다)
+const DECLINE := {
+	"최순덕": "그려. 바쁠 때는 괜찮아. 생각나면 또 와.",
+	"박만수": "...됐다. 바쁘믄 할 수 없지.",
+	"이준호": "괜찮아요 형. 시간 될 때 말해 줘요.",
+	"문경자": "그래. 급한 거 아니다. 나중에 들러라.",
+	"김복자": "바쁘믄 할 수 없지. 나중에 또 온나.",
+	"오용팔": "그래. 물건 생기면 그때 보자.",
+	"정태식": "괜찮습니다. 편하실 때 말씀해 주세요.",
+	"김해솔": "알겠어요. 그럼 다음에 꼭이에요!",
+	"한서윤": "괜찮아요. 시간 날 때 들러 주세요.",
+	"윤미자": "아유 괜찮아. 바쁜데 붙잡았네!",
+	"서지우": "괜찮아요. 저 어디 안 가요.",
+}
 
 
 ## 거절해도 손해는 없다. 그날 다시 말을 걸면 또 부탁한다
 static func decline_lines(id: String) -> Array:
-	var e := get_errand(id)
+	return decline_by(get_errand(id).who)
+
+
+static func decline_by(who: String) -> Array:
 	return [
-		{"speaker": "{player}", "text": "지금은 좀 어렵겠어요. 다음에 꼭 도와드릴게요."},
-		{"speaker": e.who, "text": "그래, 바쁠 때는 괜찮다. 생각나면 또 와."},
+		{"speaker": "{player}", "text": "지금은 좀 어려운데. 다음에 꼭 도와줄게." if who in CASUAL else "지금은 좀 어렵겠어요. 다음에 꼭 도와드릴게요."},
+		{"speaker": who, "text": str(DECLINE[who])},
 	]
 
 
@@ -234,9 +272,9 @@ static func mark_at(gs: Object, place: String, minutes: int) -> String:
 	var who := Friends.who_at(place, minutes, gs.flags)
 	if who.is_empty():
 		return ""
-	if not finishable_for(gs, who).is_empty():
+	if has_ready(gs, who):
 		return "✓"
-	if not offer_for(gs, who).is_empty():
+	if has_offer(gs, who):
 		return "?"
 	return ""
 
@@ -244,10 +282,13 @@ static func mark_at(gs: Object, place: String, minutes: int) -> String:
 ## 끝낼 때 대사
 static func done_lines(id: String, got: int) -> Array:
 	var e := get_errand(id)
-	var out: Array = [{"speaker": "{player}", "text": "부탁하신 %s 가져왔어요." % need_text(id)}]
+	var out: Array = [{"speaker": "{player}", "text": ("부탁한 %s 가져왔어." if e.who in CASUAL else "부탁하신 %s 가져왔어요.") % need_text(id)}]
 	for t in e.done:
 		out.append({"speaker": e.who, "text": t, "face": "smile"})
-	out.append({"speaker": "", "text": "부탁을 들어드렸다. %s 받았고 %s 조금 더 친해졌다." % [_won(got), Josa.attach(str(Friends.person(e.who).get("call", e.who)), "과/와")]})
+	if e.who == "김해솔": # 아이에게 돈을 받지 않는다
+		out.append({"speaker": "", "text": "나중에 복자 사장님이 고맙다며 %s을 챙겨 주셨다. 해솔이와 조금 더 친해졌다." % _won(got)})
+		return out
+	out.append({"speaker": "", "text": "부탁을 들어주고 %s을 받았다. %s 조금 더 친해졌다." % [_won(got), Josa.attach(str(Friends.person(e.who).get("call", e.who)), "과/와")]})
 	return out
 
 
