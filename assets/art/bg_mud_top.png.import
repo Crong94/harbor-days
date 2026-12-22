@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c42ynp57olag8"
-path="res://.godot/imported/pit.png-46b584440d87ac80407b6936233da614.ctex"
+uid="uid://n3e8i6q13snr"
+path="res://.godot/imported/bg_mud_top.png-1eed7a3d70c0270f6f8423057b2d39bb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/flat/pit.png"
-dest_files=["res://.godot/imported/pit.png-46b584440d87ac80407b6936233da614.ctex"]
+source_file="res://assets/art/bg_mud_top.png"
+dest_files=["res://.godot/imported/bg_mud_top.png-1eed7a3d70c0270f6f8423057b2d39bb.ctex"]
 
 [params]
 

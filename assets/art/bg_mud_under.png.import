@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://daspytgt86spb"
-path="res://.godot/imported/hole_nakji.png-c94dd5b76deae35369b209cf02ba9ba9.ctex"
+uid="uid://i8eptic0uol1"
+path="res://.godot/imported/bg_mud_under.png-4443e213868d3fea30416fffcd97b84c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/flat/hole_nakji.png"
-dest_files=["res://.godot/imported/hole_nakji.png-c94dd5b76deae35369b209cf02ba9ba9.ctex"]
+source_file="res://assets/art/bg_mud_under.png"
+dest_files=["res://.godot/imported/bg_mud_under.png-4443e213868d3fea30416fffcd97b84c.ctex"]
 
 [params]
 

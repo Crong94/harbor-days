@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dm8culfymmykd"
-path="res://.godot/imported/nakji_arms.png-5d56641ef1253bf538df5d14a1936452.ctex"
+uid="uid://cq4twlfqt32pg"
+path="res://.godot/imported/nakji_baby.png-c4da35d3a3e7205d0cd4a56014b56778.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/flat/nakji_arms.png"
-dest_files=["res://.godot/imported/nakji_arms.png-5d56641ef1253bf538df5d14a1936452.ctex"]
+source_file="res://assets/art/flat/nakji_baby.png"
+dest_files=["res://.godot/imported/nakji_baby.png-c4da35d3a3e7205d0cd4a56014b56778.ctex"]
 
 [params]
 

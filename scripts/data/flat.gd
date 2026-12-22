@@ -4,28 +4,30 @@ extends RefCounted
 ##
 ## - 복자 할머니가 알려 준 뒤에 열린다 (Story bokja_flat → flags.flat_open, 지도 "flat")
 ## - 물이 빠졌을 때(간조 앞뒤, Spots.rocks_windows)이면서 낮(OPEN~CLOSE)에만 들어간다. 물이 들어오면 나와야 한다
-## - 12-10 사용자: 클릭 몇 번에 해루질이 끝나 허무하다 → 갯벌 그림 위 구멍(SPOTS)을 살펴보고, 무엇이 숨었는지에 따라 다르게 캔다
-##   조개: 진짜 숨구멍은 가끔 물총을 쏜다. 호미질 STROKES번, 도는 바늘이 초록 칸에 올 때 누른다. 다 맞히면 두 개
-##   칠게: 구멍에서 고개를 내밀 때 낚아챈다. 숨었을 때 건드리면 달아난다
-##   낙지: 다리가 꿈틀대는 구멍. 꾹 눌러 당기고 버틸 때는 놓는다 (Pull)
-##   아무 기척도 없는 구멍은 빈 구멍이다
-## - 한 번 들어가면 구멍 DIGS개까지. 구멍 하나에 DIG_MIN분이 들고, 살펴보는 동안에도 REAL_SEC초마다 1분씩 물이 들어온다
+## - 12-22 사용자: 구멍을 골라 파는 방식은 징그럽다 → 펄을 손가락으로 긁어 묻힌 것을 찾는다 (구멍 없음)
+##   물총이 솟는 곳 아래에 무언가 묻혀 있다. 긁으면(Patch.scrape) 펄이 벗겨지고 드러난다
+##   조개: READY만큼 드러나면 톡 눌러 담는다. 보이는데 세게(FAST) 긁으면 놀라 숨는다. 두 번 놀라면 사라진다
+##   칠게: 드러나면 옆으로 달아난다. CRAB_SEC 안에 톡
+##   낙지: 드러나면 꾹 눌러 당기고 버틸 때는 놓는다 (Pull)
+## - 긁을 수 있는 길이가 POWER만큼이다. 긁은 만큼, 그리고 REAL_SEC초마다 물이 들어온다
 ## - 캔 것은 GameState.seafood {id: 개수}. 새 메뉴 재료(Menu), 선물(Friends)로 쓴다. 이틀 뒤 밤에 상하지 않는다(조개는 해감해 둔다)
 ## 장면이 아닌 규칙만 담아 헤드리스로 시험한다.
 
 const OPEN := 6 * 60 # 11-25: 9시면 첫 주에 물 빠진 아침을 거의 놓쳐서 당겼다
 const CLOSE := 18 * 60
-const DIG_MIN := 6
-const DIGS := 8 # 다 맞히면 열셋쯤, 보통 여덟쯤 (예전 판 열 번과 비슷하게)
 const REAL_SEC := 2.0 # 이만큼 지날 때마다 게임 1분
+const POWER := 3600.0 # 긁을 수 있는 길이(px). 묻힌 것 하나에 3백쯤, 헤매면 더 든다
+const POWER_MIN := 48.0 # 힘을 다 쓰면 흐르는 게임 분
 
-## 구멍 자리 (갯벌 그림 bg_flat 위 0~1 비율). 그림에 그려진 구멍 자리는 덮고, 물웅덩이와 물길은 피한다
-const SPOTS := [
-	Vector2(0.733, 0.573), Vector2(0.556, 0.602), Vector2(0.203, 0.628), Vector2(0.936, 0.660), Vector2(0.403, 0.672),
-	Vector2(0.117, 0.708), Vector2(0.611, 0.703), Vector2(0.299, 0.754), Vector2(0.925, 0.768), Vector2(0.472, 0.770),
-	Vector2(0.660, 0.786), Vector2(0.132, 0.826), Vector2(0.347, 0.846), Vector2(0.556, 0.858), Vector2(0.778, 0.857),
-	Vector2(0.930, 0.868),
-]
+const COUNT := 12 # 묻힌 것
+const GAP := 118.0 # 묻힌 것끼리 떨어진 거리
+const BODY := 34.0 # 드러난 정도를 재는 반지름
+const SEEN := 0.3
+const READY := 0.7
+const CRAB_SEEN := 0.45
+const CRAB_SEC := 2.6
+const FAST := 1500.0 # px/초. 이보다 빠르면 세게 긁는 것
+const ALARM_LEN := 320.0 # 보이는 조개 위를 세게 이만큼 긁으면 놀란다
 
 ## id: 이름, 무게(나오는 정도), 값(시장 값 기준, 선물과 메뉴 계산용)
 const ITEMS := {
@@ -35,15 +37,10 @@ const ITEMS := {
 	"ge": {"name": "칠게", "weight": 2.5, "value": 300},
 	"nakji": {"name": "낙지", "weight": 0.9, "value": 4000},
 }
-const ITEM_CHANCE := 0.62
 
-## 조개 캐기: 호미질 번수, 바늘이 한 바퀴 도는 초, 초록 칸 너비(라디안, 갈수록 좁다)
-const STROKES := 3
-const NEEDLE_SEC := 1.7
-const ZONES := [1.5, 1.2, 0.95]
-
-## 낌새: 되풀이되는 초(구멍마다 조금씩 다르다)와 그중 보이는 초
-const TELLS := {"shell": [3.6, 0.8], "crab": [3.0, 1.25], "nakji": [4.4, 1.3]}
+## 물총: 되풀이되는 초(자리마다 조금씩 다르다)와 그중 보이는 초
+const TELL_SEC := 4.2
+const TELL_ON := 0.9
 
 
 static func item(id: String) -> Dictionary:
@@ -80,48 +77,97 @@ static func kind_of(id: String) -> String:
 	return {"ge": "crab", "nakji": "nakji"}.get(id, "shell")
 
 
-## 그날 갯벌. 구멍마다 {"item": id 또는 "", "small": 작은 구멍 둘(조개 모양)인지, "phase": 낌새가 시작되는 때(0~1), "dug"}
-## 빈 구멍도 모양은 똑같다. 낌새(tell_on)로만 가려낸다. visit: 그날 몇 번째로 들어왔나
-static func board(day: int, visit := 0) -> Array:
+## 그날 갯벌에 묻힌 것들. area 안에 서로 GAP 넘게 떨어져 있다. visit: 그날 몇 번째로 들어왔나
+## {"item", "pos", "phase": 물총이 시작되는 때(0~1), "alarm": 놀란 정도, "scared": 놀라 숨은 번수, "gone"}
+static func board(day: int, visit: int, area: Rect2) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("갯벌-%d-%d" % [day, visit])
 	var total := 0.0
 	for id in ITEMS:
 		total += float(ITEMS[id].weight)
 	var out := []
-	for i in SPOTS.size():
-		var it := ""
-		if rng.randf() < ITEM_CHANCE:
-			var r := rng.randf() * total
-			for id in ITEMS:
-				r -= float(ITEMS[id].weight)
-				if r <= 0.0:
-					it = id
-					break
-		var small := kind_of(it) == "shell" if it != "" else rng.randf() < 0.6
-		out.append({"item": it, "small": small, "phase": rng.randf(), "dug": false})
+	for tries in 2000:
+		if out.size() >= COUNT:
+			break
+		var p := area.position + Vector2(rng.randf(), rng.randf()) * area.size
+		if out.any(func(b): return p.distance_to(b.pos) < GAP):
+			continue
+		var it: String = ITEMS.keys()[0]
+		var r := rng.randf() * total
+		for id in ITEMS:
+			r -= float(ITEMS[id].weight)
+			if r <= 0.0:
+				it = id
+				break
+		out.append({"item": it, "pos": p, "phase": rng.randf(), "alarm": 0.0, "scared": 0, "gone": false})
 	return out
 
 
-## t초에 낌새가 보이나 (물총, 고개 내민 게, 낙지 다리). 빈 구멍과 판 구멍은 늘 조용하다
-static func tell_on(spot: Dictionary, t: float) -> bool:
-	var k := kind_of(spot.item)
-	if k.is_empty() or spot.dug:
+## t초에 물총이 솟나. 캔 자리는 조용하다
+static func tell_on(b: Dictionary, t: float) -> bool:
+	if b.gone:
 		return false
-	var period: float = TELLS[k][0] * (0.85 + 0.4 * float(spot.phase))
-	return fposmod(t + float(spot.phase) * period, period) >= period - float(TELLS[k][1])
+	var period := TELL_SEC * (0.85 + 0.4 * float(b.phase))
+	return fposmod(t + float(b.phase) * period, period) >= period - TELL_ON
 
 
-## 바늘 각도(라디안)가 zone에서 시작하는 너비 width 칸 안인지
-static func in_zone(needle: float, zone: float, width: float) -> bool:
-	return fposmod(needle - zone, TAU) <= width
+## 보이는 조개 위를 speed로 dist만큼 긁었다. 놀라 숨으면 "hide", 두 번째면 "gone"
+static func startle(b: Dictionary, dist: float, speed: float) -> String:
+	if speed <= FAST:
+		return ""
+	b.alarm += dist / ALARM_LEN
+	if b.alarm < 1.0:
+		return ""
+	b.alarm = 0.0
+	b.scared += 1
+	if b.scared >= 2:
+		b.gone = true
+		return "gone"
+	return "hide"
 
 
-## 호미질 맞힌 번수 → 조개 개수. 다 맞히면 두 개, 하나만 빗나가면 한 개, 그 아래는 펄 속으로 숨는다
-static func shell_count(hits: int) -> int:
-	if hits >= STROKES:
-		return 2
-	return 1 if hits == STROKES - 1 else 0
+## 펄 바닥. 칸마다 벗겨진 정도(0 그대로 ~ 255 다 벗겨짐)를 담는다. 화면에서는 이 값으로 윗면을 지운다
+class Patch:
+	const CELL := 10.0
+	const BRUSH := 42.0
+	const BITE := 26.0 # 한 번 스칠 때마다 가운데가 벗겨지는 양
+	var w: int
+	var h: int
+	var data := PackedByteArray()
+
+	func _init(size: Vector2) -> void:
+		w = ceili(size.x / CELL)
+		h = ceili(size.y / CELL)
+		data.resize(w * h)
+
+	## a에서 b까지 긁는다
+	func scrape(a: Vector2, b: Vector2) -> void:
+		var n := maxi(1, roundi(a.distance_to(b) / CELL))
+		var bite := BITE * a.distance_to(b) / CELL / n
+		for k in n:
+			_add(a.lerp(b, (k + 1.0) / n), BRUSH, bite)
+
+	## 펄이 다시 덮인다. amount가 작으면 조금씩
+	func refill(p: Vector2, r: float, amount := 900.0) -> void:
+		_add(p, r, -amount)
+
+	func _add(p: Vector2, r: float, v: float) -> void:
+		for y in range(maxi(0, int((p.y - r) / CELL)), mini(h, int((p.y + r) / CELL) + 1)):
+			for x in range(maxi(0, int((p.x - r) / CELL)), mini(w, int((p.x + r) / CELL) + 1)):
+				var d := Vector2((x + 0.5) * CELL, (y + 0.5) * CELL).distance_squared_to(p) / (r * r)
+				if d < 1.0:
+					data[y * w + x] = clampi(data[y * w + x] + int(v * (1.0 - d)), 0, 255)
+
+	## p 둘레가 얼마나 드러났나 (0~1)
+	func exposed(p: Vector2) -> float:
+		var sum := 0
+		var n := 0
+		for y in range(maxi(0, int((p.y - BODY) / CELL)), mini(h, int((p.y + BODY) / CELL) + 1)):
+			for x in range(maxi(0, int((p.x - BODY) / CELL)), mini(w, int((p.x + BODY) / CELL) + 1)):
+				if Vector2((x + 0.5) * CELL, (y + 0.5) * CELL).distance_to(p) < BODY:
+					sum += data[y * w + x]
+					n += 1
+		return sum / 255.0 / n if n > 0 else 0.0
 
 
 ## 낙지 당기기. 꾹 누르면 끌려 나오고, 버틸 때(tense) 누르고 있으면 손힘(grip)이 빠진다

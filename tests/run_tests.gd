@@ -2365,26 +2365,49 @@ func _test_sides() -> void:
 
 ## 해루질 (Flat, 12-22)
 func _test_flat() -> void:
-	var total := 0
+	# 짧은 화면에서도 묻힌 것이 다 들어가고 서로 떨어져 있다
+	var area := Rect2(60, 190, 600, 640)
 	var nakji := 0
 	for d in range(1, 201):
-		for sp in Flat.board(d):
-			total += 0 if sp.item == "" else 1
-			nakji += 1 if sp.item == "nakji" else 0
-			if Flat.kind_of(sp.item) in ["crab", "nakji"]:
-				_eq(sp.small, false, "게와 낙지는 큰 구멍")
-	_eq(total / 200.0 > 8.0 and total / 200.0 < 12.0, true, "한 번에 숨은 것 열 개쯤")
-	_eq(nakji / 200.0 > 0.3 and nakji / 200.0 < 1.2, true, "낙지는 가끔")
-	_eq(Flat.board(3, 1), Flat.board(3, 1), "같은 날 같은 번째는 같은 갯벌")
-	# 낌새: 숨은 것은 6초 안에 꼭 보이고 늘 보이지는 않는다. 빈 구멍은 끝까지 조용하다
-	for sp in Flat.board(5):
+		var bd := Flat.board(d, 0, area)
+		_eq(bd.size(), Flat.COUNT, "%d일 묻힌 것 수" % d)
+		nakji += bd.filter(func(b): return b.item == "nakji").size()
+		for i in bd.size():
+			_eq(area.has_point(bd[i].pos), true, "%d일 %d번이 화면 안" % [d, i])
+			for k in i:
+				_eq(bd[i].pos.distance_to(bd[k].pos) >= Flat.GAP, true, "%d일 %d, %d번이 겹치지 않음" % [d, i, k])
+	_eq(nakji / 200.0 > 0.3 and nakji / 200.0 < 1.3, true, "낙지는 가끔 (%.2f)" % (nakji / 200.0))
+	_eq(Flat.board(3, 1, area), Flat.board(3, 1, area), "같은 날 같은 번째는 같은 갯벌")
+	for b in Flat.board(5, 0, area):
 		var on := 0
 		for k in 60:
-			on += 1 if Flat.tell_on(sp, k * 0.1) else 0
-		_eq(on > 0 and on < 60, sp.item != "", "낌새 %s" % sp.item)
-	_eq(Flat.tell_on({"item": "ge", "small": false, "phase": 0.0, "dug": true}, 2.9), false, "판 구멍은 조용")
-	_eq([Flat.in_zone(0.1, TAU - 0.2, 0.5), Flat.in_zone(1.0, TAU - 0.2, 0.5)], [true, false], "초록 칸은 한 바퀴를 넘어도 맞음")
-	_eq(range(4).map(func(h): return Flat.shell_count(h)), [0, 0, 1, 2], "호미질 맞힌 수와 조개")
+			on += 1 if Flat.tell_on(b, k * 0.1) else 0
+		_eq(on > 0 and on < 30, true, "물총은 6초 안에 가끔 솟음")
+		b.gone = true
+		_eq(range(60).any(func(k): return Flat.tell_on(b, k * 0.1)), false, "캔 자리는 조용")
+	# 긁기: 두세 번 오가면 드러나고, 떨어진 곳은 그대로, 다시 덮으면 가려진다
+	var patch := Flat.Patch.new(Vector2(720, 1061))
+	var at := Vector2(300, 400)
+	var used := 0.0
+	while patch.exposed(at) < Flat.READY and used < 3000.0:
+		var y: float = at.y + [-22.0, 0.0, 22.0][int(used / 100.0) % 3]
+		patch.scrape(Vector2(at.x - 50, y), Vector2(at.x + 50, y))
+		used += 100.0
+	_eq(used >= 200.0 and used <= 700.0, true, "하나 드러내는 데 드는 길이 (%d)" % used)
+	_eq(Flat.POWER / used >= 9.0, true, "헤매지 않으면 아홉 개는 캘 힘")
+	_eq(patch.exposed(at + Vector2(Flat.GAP + 60, 0)), 0.0, "옆자리는 그대로")
+	patch.scrape(Vector2(-30, -30), Vector2(740, 1090)) # 화면 밖까지 긁어도 멈추지 않는다
+	patch.refill(at, 90.0)
+	_eq(patch.exposed(at) < Flat.SEEN, true, "놀라면 다시 덮임")
+	patch.scrape(at - Vector2(60, 0), at + Vector2(60, 0))
+	for k in 75: # 캔 자리는 2.5초에 걸쳐 조금씩 메워진다
+		patch.refill(at, 130.0, 900.0 / 75.0)
+	_eq(patch.exposed(at), 0.0, "캔 자리는 남지 않음")
+	# 놀라기: 살살은 괜찮고 세게 긁으면 한 번 숨고 두 번째엔 사라진다
+	var sh: Dictionary = Flat.board(5, 0, area)[0]
+	_eq(Flat.startle(sh, 5000.0, Flat.FAST - 1.0), "", "살살 긁으면 안 놀람")
+	_eq([Flat.startle(sh, 200.0, 3000.0), Flat.startle(sh, 200.0, 3000.0)], ["", "hide"], "세게 긁으면 숨음")
+	_eq([Flat.startle(sh, 400.0, 3000.0), sh.gone], ["gone", true], "두 번째엔 사라짐")
 	# 낙지: 버틸 때 놓으면 잡고, 내내 누르고 있으면 놓치고, 손을 안 대면 안 잡힌다
 	var caught := 0
 	var greedy := 0
@@ -2401,12 +2424,10 @@ func _test_flat() -> void:
 			greedy += 1 if not smart and r == "catch" else 0
 	_eq(caught, 30, "버틸 때 놓으면 낙지를 잡음")
 	_eq(greedy < 15, true, "내내 당기면 자주 놓침 (%d/30)" % greedy)
-	for a in Flat.SPOTS.size():
-		for b in a:
-			var gap: Vector2 = ((Flat.SPOTS[a] - Flat.SPOTS[b]) as Vector2) * Vector2(720, 1280)
-			_eq(absf(gap.x) >= 96.0 or absf(gap.y) >= 64.0, true, "구멍 %d, %d가 겹쳐 눌리지 않음" % [a, b])
-	for art in ["hole_shell", "hole_nakji", "ge_peek", "pit", "squirt", "homi", "nakji_arms", "splash"]:
-		_eq(ArtSlot.has_art("flat/" + art), true, "갯벌 소품 그림 " + art)
+	for art in ["bg_mud_top", "bg_mud_under", "flat/nakji_baby", "flat/squirt", "flat/homi", "flat/splash"]:
+		_eq(ArtSlot.has_art(art), true, "갯벌 그림 " + art)
+	for id in Flat.ITEMS:
+		_eq(ArtSlot.has_art("flat/" + id), true, "캔 것 그림 " + id)
 
 
 ## 지도 위 걷는 주민 (Walkers)
