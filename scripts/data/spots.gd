@@ -67,9 +67,9 @@ static func weather_schedule(sched: Array, weather: String) -> Array:
 	return out
 
 
-## 물결 세기 (바다 물결 셰이더 strength). 바람 세기(m/s)에 비례: 1m/s 0.5배, 13m/s 2배
+## 물결 세기 (바다 물결 셰이더 strength). 바람 세기(m/s)에 비례: 1m/s 0.9배, 13m/s 2.4배 (12-22 사용자: 파도가 조금 더 있으면)
 static func wave_strength(wind: float) -> float:
-	return lerpf(0.5, 2.0, clampf((wind - 1.0) / 12.0, 0.0, 1.0))
+	return lerpf(0.9, 2.4, clampf((wind - 1.0) / 12.0, 0.0, 1.0))
 
 
 ## 물결 셰이더가 쓰는 물 마스크 (tools/make_water_mask.py로 맑은 아침 그림에서 만든다). 그 낚시터 배경을 쓸 때만

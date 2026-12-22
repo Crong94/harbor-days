@@ -1673,24 +1673,49 @@ func _test_fishing_depth() -> void:
 				bl.update(1.0 / 60.0, bl.tension < 0.5)
 		beats[id] = bl.beat_ticks
 	_eq(beats.bolak > beats.mangsang, true, "볼락 박자 %d > 망상어 %d" % [beats.bolak, beats.mangsang])
-	# 쏨뱅이: 발밑에 오면 지쳤어도 한 번 바위틈으로 처박는다
+	# 쏨뱅이: 힘이 다 빠지기 전에 한 번 바위틈으로 처박고, 한번 지치면 체력이 되살아나지 않는다 (12-22)
 	var sb := _new_logic(91)
 	sb.forgiving = false
 	sb.force_first_fish = "ssombaengi"
 	_cast(sb)
 	_run_until(sb, [S.BITE], func(_x): return false, 20.0)
 	sb.press()
-	sb.fish_hp = 0.0
+	sb.move = ""
+	sb.fish_hp = FishingLogic.HOLE_HP
 	sb.update(1.0 / 60.0, true)
-	_eq(sb.exhausted, true, "쏨뱅이 지침")
-	sb.distance = FishingLogic.HOLE_AT - 0.01
-	sb.update(1.0 / 60.0, true)
-	_eq(sb.hole_dived and not sb.exhausted and sb.move == "dive", true, "쏨뱅이 발밑 처박기")
+	_eq(sb.move_incoming(), "dive", "쏨뱅이 마지막 처박기 예고")
+	for i in 40:
+		if sb.move != "dive":
+			sb.update(1.0 / 60.0, true)
+	_eq(sb.hole_dived and not sb.exhausted and sb.move == "dive", true, "쏨뱅이 마지막 처박기")
 	var runs := sb.run_count
 	sb._end_move()
 	sb.moves_left = 0
 	sb.update(1.0 / 60.0, true)
 	_eq(sb.run_count, runs, "처박기는 한 번만")
+	# 어느 고기든 싸우는 동안 체력은 줄기만 한다 (손을 떼도, 발밑까지 와도)
+	for id in FishDB.FISH:
+		var hpl := _new_logic(700 + hash(id) % 50)
+		hpl.forgiving = false
+		hpl.force_first_fish = id
+		_cast(hpl)
+		_run_until(hpl, [S.BITE], func(_x): return false, 20.0)
+		hpl.press()
+		var hp_last := hpl.fish_hp
+		var grew := false
+		var revived := false
+		var was_tired := false
+		for i in 1800:
+			if hpl.state != S.REELING:
+				break
+			hpl.steer = -hpl.run_dir
+			hpl.steer_y = 1.0 if hpl.move == "dive" else 0.0
+			hpl.update(1.0 / 60.0, hpl.move != "run" and hpl.tension < 0.7)
+			grew = grew or hpl.fish_hp > hp_last
+			revived = revived or (was_tired and hpl.state == S.REELING and not hpl.exhausted)
+			was_tired = hpl.exhausted
+			hp_last = hpl.fish_hp
+		_eq(grew or revived, false, "%s 체력은 다시 차지 않는다" % id)
 	# 망상어: 거의 늘 같은 쪽으로 차고 나간다
 	var same := 0
 	var total := 0
@@ -1725,7 +1750,7 @@ func _test_fishing_depth() -> void:
 	_run_until(u, [S.BITE], func(_x): return false, 20.0)
 	u.press()
 	_eq(u.fish_id, "ureok", "우럭")
-	for i in 50: # 11-26: 예고(WARN_TIME)를 보여 준 뒤 곧바로
+	for i in 65: # 챔질 판정 글자를 읽을 틈(1초)과 예고(WARN_TIME)를 준 뒤 곧바로
 		u.update(1.0 / 60.0, true)
 	_eq(u.run_count >= 1, true, "우럭은 물자마자 차고 나감")
 	# 학공치는 가볍고 바늘털이를 하지 않는다 (실제 습성)
@@ -2482,7 +2507,43 @@ func _test_walkers() -> void:
 	var dp := Walkers.pose(path, walk + Walkers.INDOOR_PAUSE / 2.0, 0.0, [false, true])
 	_eq(dp.alpha, 0.0, "문 앞이 끝이면 안에 들어가 안 보임")
 	_eq(Walkers.pose(path, walk + Walkers.INDOOR_PAUSE + 0.1, 0.0, [false, true]).alpha, 1.0, "다시 나와 걷는다")
-	_eq(Walkers.active(23 * 60).is_empty(), true, "밤엔 아무도 없음")
+	_eq(Walkers.active(23 * 60).is_empty(), true, "깊은 밤엔 아무도 없음")
+	# 영업 뒤 밤 산책 (12-22): 길에 이웃이 나와 있고 하룻밤에 한 번 정이 쌓인다
+	for m in range(21 * 60, 23 * 60, 30):
+		_eq(Walkers.active(m, wf).size() >= 4, true, "%s 밤 산책하는 이웃" % Bus.clock(m))
+	var ngs = load("res://scripts/autoload/game_state.gd").new()
+	ngs.time_minutes = 21 * 60
+	_eq(Walkers.night_greet(ngs, "bokja", "김복자"), true, "밤에 만나면 정이 쌓임")
+	_eq(int(ngs.friendship.get("김복자", 0)), 1, "정 1")
+	_eq(Walkers.night_greet(ngs, "bokja", "김복자"), false, "하룻밤에 한 번만")
+	ngs.time_minutes = 12 * 60
+	ngs.day += 1
+	_eq(Walkers.night_greet(ngs, "mansu", "박만수"), false, "낮에는 그냥 인사")
+	ngs.free()
+	# 밤에 잡은 고기는 다음 날 저녁까지 활어, 수조는 오늘 낮 고기부터 (12-22)
+	var fgs = load("res://scripts/autoload/game_state.gd").new()
+	fgs.day = 5
+	fgs.tank_level = 1
+	for k in 2:
+		fgs.inventory.append({"id": "bolak", "size": 18.0 + k, "day": DayFlow.catch_day(5, false)})
+	fgs.inventory.append({"id": "gamseongdom", "size": 45.0, "day": DayFlow.catch_day(5, true)})
+	fgs.end_day()
+	_eq(fgs.tank.map(func(e): return e.id), ["bolak", "bolak"], "수조는 낮에 잡은 활어부터")
+	_eq(Freshness.of(fgs.inventory[0], fgs.day), Freshness.LIVE, "밤 고기는 다음 날도 활어")
+	fgs.tank_level = 0
+	fgs.end_day()
+	_eq(Freshness.of(fgs.inventory[0], fgs.day), Freshness.FRESH, "하루 더 지나면 선어")
+	fgs.free()
+	# 이름 없는 손님은 가게에 없는 얼굴부터, 마을 사람은 자기 얼굴 (12-22)
+	var faces_in: Array = []
+	for i in 5:
+		faces_in.append(GuestSD.fresh_face("물질 마친 해녀", "guest_haenyeo", faces_in))
+	_eq(GuestSD.NAMELESS.all(func(id): return faces_in.count(id) == 1), true, "다섯 손님이 모두 다른 얼굴")
+	_eq(GuestSD.fresh_face("최순덕", "sundeok", ["sundeok"]), "sundeok", "마을 사람은 자기 얼굴")
+	# 손님 몸집 (12-22): 앉은 그림과 걷는 그림마다 배율이 다 있다
+	for kind in GuestSD.FIT:
+		for gid in ["bokja", "gyeongja", "junho", "mansu", "sundeok", "haesol"] + GuestSD.NAMELESS:
+			_eq((GuestSD.FIT[kind] as Dictionary).has(gid), true, "%s %s 몸집 배율" % [gid, kind])
 	var all_have := true
 	for w in Walkers.LIST:
 		if not ResourceLoader.exists("res://assets/art/sd_guest/%s_walk.png" % w.id):

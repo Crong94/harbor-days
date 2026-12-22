@@ -40,7 +40,8 @@ const STAND_SHEET := "sd/stand"
 ## 서 있을 때 쓰는 걷기 시트 칸. 0번은 앞으로 한 발을 든 칸이라 늘 한 발을 들고 서 있는 것처럼 보였다 (11-19 사용자). 1번은 두 발이 땅에 닿는다
 const STAND_CELL := 1
 ## 앉은 시트 px → 배경 px (그림 세션 확인 그림의 K. 바른 자세 시트를 이 배율로 놓으면 의자 크기와 맞는다)
-const SEAT_K := 0.46
+const SEAT_K := 0.44 # 12-22 0.46에서 줄임: 앉은 손님 머리가 서 있는 직원보다 커 보였다
+const GUEST_WALK := 0.93 # 걷는 손님 키 (BODY 대비). 앉았을 때와 머리 크기가 같아지는 값
 ## 시트 칸 아래 빈 여백 (칸 높이 비율). 발끝이 자리에 닿게 이만큼 내려 그린다
 const FOOT := {"sd/walk": 0.146, "sd/stand": 0.146, "sd/serve_walk": 0.146, "staff/yeoul_sd_walk": 0.098, "staff/yeoul_sd_react": 0.012, "staff/sera_sd_react": 0.031,
 	# 새 알바 넷 (12-01 그림 세션, 시트에서 잰 발밑 빈 여백)
@@ -554,9 +555,10 @@ func _handle_events() -> void:
 				var gi: int = e.guest
 				var g: Dictionary = logic.guests[gi]
 				var sd := GuestSD.new()
-				sd.guest_id = _faces.get(g.name, GuestSD.TEMP_FACES[0])
+				var here: Array = _guests.values().map(func(o): return o.guest_id)
+				sd.guest_id = GuestSD.fresh_face(g.name, _faces.get(g.name, GuestSD.TEMP_FACES[0]), here)
 				sd.size = Vector2(char_h * 0.75, char_h)
-				sd.body_h = char_h
+				sd.body_h = char_h * GUEST_WALK
 				sd.walk = "back"
 				sd.flip = false
 				if night:

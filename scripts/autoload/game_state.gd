@@ -577,7 +577,11 @@ func end_day(wake_minutes := -1) -> void:
 		_news(t)
 	# 수조에 빈자리가 있으면 아직 살아 있는 오늘 고기(활어)를 값진 것부터 옮겨 살려 둔다. 죽은 고기는 수조에 못 넣는다
 	var live := inventory.filter(func(e): return Freshness.can_tank(e, day))
-	live.sort_custom(func(a, b): return FishDB.value_of(a.id, a.size) > FishDB.value_of(b.id, b.size))
+	# 밤에 잡은 고기는 내일도 활어라 오늘 낮에 잡은 것부터 자리를 준다
+	live.sort_custom(func(a, b):
+		var la := int(a.get("day", day)) > day
+		var lb := int(b.get("day", day)) > day
+		return FishDB.value_of(a.id, a.size) > FishDB.value_of(b.id, b.size) if la == lb else lb)
 	var moved := 0
 	for e in live:
 		if tank_put(e):

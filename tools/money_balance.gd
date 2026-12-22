@@ -155,7 +155,7 @@ func _fish_session(day: int, slot_id: String, sea: Dictionary) -> Array:
 			var f := _fight(id)
 			spent += f.t
 			if f.ok and spent <= real_left:
-				out.append({"id": id, "size": FishDB.roll_size(rng, id), "day": day})
+				out.append({"id": id, "size": FishDB.roll_size(rng, id), "day": DayFlow.catch_day(day, slot_id == "night")})
 		real_left -= spent
 		minute += spent / REAL_SEC_PER_GAME_MIN
 	return out

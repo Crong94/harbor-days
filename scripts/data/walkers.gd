@@ -19,7 +19,8 @@ const INDOOR := ["d_tackle", "d_store", "d_diner", "d_hall", "d_market", "d_gran
 const LIST := [
 	{"id": "junho", "name": "준호", "trips": [
 			{"hours": [6 * 60, 7 * 60 + 30], "nodes": ["d_tackle", "d_breakwater"]},
-			{"hours": [19 * 60 + 30, 21 * 60], "nodes": ["d_tackle", "h1", "n1"]}],
+			{"hours": [19 * 60 + 30, 21 * 60], "nodes": ["d_tackle", "h1", "n1"]},
+			{"hours": [21 * 60, 23 * 60], "nodes": ["d_tackle", "h1", "n1", "d_breakwater"], "night": ["밤엔 볼락이죠. 집어등 켜 놓은 것 보이죠?", "가게 닫고 걷는 이 시간이 제일 좋아요."]}],
 		"lines": ["형, 물색 보러 나왔어요. 오늘 물때 좋대요!", "가게 비운 거 아니에요. 바람만 쐬고 들어가요.", "방파제 끝 테트라포드는 미끄러우니까 조심해요."]},
 	{"id": "gyeongja", "name": "경자", "trips": [
 			{"hours": [6 * 60, 7 * 60 + 30], "nodes": ["d_store", "d_market"]},
@@ -27,15 +28,17 @@ const LIST := [
 		"lines": ["모이 떨어지면 말만 해. 바로 갖다줄게.", "물건은 새벽에 봐야 싱싱하다.", "가게 문 닫았으니 나도 밥 좀 먹자."]},
 	{"id": "bokja", "name": "복자", "trips": [
 			{"hours": [5 * 60 + 30, 7 * 60], "nodes": ["d_diner", "d_market"]},
-			{"hours": [21 * 60, 22 * 60], "nodes": ["d_diner", "st_w2", "ring_w"]}],
+			{"hours": [21 * 60, 23 * 60], "nodes": ["d_diner", "st_w2", "ring_w"], "night": ["니도 이제 끝났나. 욕봤다.", "오늘 손님 많던데? 우리 집까지 냄새가 나더라."]}],
 		"lines": ["{player|아/야}! 밥은 먹고 다니나?", "우리 집 반찬 남으믄 갖다주꾸마.", "손님 많았다매? 소문 다 났다."]},
 	{"id": "mansu", "name": "만수", "trips": [
 			{"hours": [5 * 60, 12 * 60], "nodes": ["bw0", "d_breakwater"]},
-			{"hours": [13 * 60, 18 * 60], "nodes": ["d_bus", "h1", "n1", "bw1"]}],
+			{"hours": [13 * 60, 18 * 60], "nodes": ["d_bus", "h1", "n1", "bw1"]},
+			{"hours": [21 * 60, 23 * 60], "nodes": ["d_bus", "h1", "n1", "bw1"], "night": ["밤바다는 귀로 보는 기다. 가만히 들어 봐라.", "달이 밝으면 볼락이 뜬다. 채비를 얕게 해 봐라."]}],
 		"lines": ["바다는 서두르는 사람한테 고기 안 준다.", "물 들어올 때 노 저어라.", "흠. 오늘은 바람이 동쪽이네."]},
 	{"id": "sundeok", "name": "순덕 할머니", "trips": [
 			{"hours": [8 * 60, 10 * 60], "nodes": ["d_grandma", "hs4", "st_m", "d_store"]},
-			{"hours": [16 * 60, 18 * 60], "nodes": ["d_grandma", "ring_w", "ring_n", "ring_e"]}],
+			{"hours": [16 * 60, 18 * 60], "nodes": ["d_grandma", "ring_w", "ring_n", "ring_e"]},
+			{"hours": [21 * 60, 22 * 60], "nodes": ["d_grandma", "hs4", "st_m"], "night": ["아이고 늦게까지 고생혔네. 밥은 먹었는가?", "잠이 안 와서 별 보러 나왔어."]}],
 		"lines": ["아이고 우리 {player}. 오늘도 고생 많았어.", "천천히 해. 바다는 안 도망가.", "하루에 한 바퀴는 걸어야 무릎이 안 굳어."]},
 	# 해솔은 학교가 끝난 오후에 운동장에서 놀다가 저녁엔 밥집으로 간다. 밥집에서 처음 만난 뒤에 나온다 (Story haesol_first)
 	{"id": "haesol", "name": "해솔", "needs": ["met_haesol"], "trips": [
@@ -45,7 +48,8 @@ const LIST := [
 	# 이름 없는 마을 사람들 (식당 손님 그림을 같이 쓴다)
 	{"id": "guest_fisher", "name": "낚시꾼", "trips": [
 			{"hours": [5 * 60 + 30, 13 * 60], "nodes": ["d_bus", "h1", "n1", "d_breakwater"]},
-			{"hours": [14 * 60, 20 * 60], "nodes": ["d_breakwater", "n1", "h0", "st_w", "d_tackle"]}],
+			{"hours": [14 * 60, 20 * 60], "nodes": ["d_breakwater", "n1", "h0", "st_w", "d_tackle"]},
+			{"hours": [21 * 60, 23 * 60], "nodes": ["d_bus", "h1", "n1", "d_breakwater"], "night": ["낮엔 꽝이었는데 밤엔 다를 거예요.", "막차 놓쳤어요. 이왕 이렇게 된 거 밤낚시죠."]}],
 		"lines": ["첫차 타고 왔는데 벌써 자리가 없네요.", "여기 볼락이 그렇게 잘 나온다면서요?", "오늘은 꽝이에요. 그래도 바다 봤으니 됐죠."]},
 	{"id": "guest_haenyeo", "name": "해녀 할머니", "trips": [
 			{"hours": [7 * 60, 13 * 60], "nodes": ["ring_nw", "ring_s", "d_beach", "rk2"]},
@@ -62,7 +66,8 @@ const LIST := [
 		"lines": ["학교가 읍내라서 맨날 버스 타요.", "경자상회 아이스크림이 제일 싸요.", "시험 끝나면 저도 낚시해 볼래요."]},
 	{"id": "guest_tourist", "name": "여행객", "needs": ["first_guest_done"], "trips": [
 			{"hours": [9 * 60, 13 * 60], "nodes": ["d_bus", "h1", "n1", "d_lookout"]},
-			{"hours": [13 * 60, 19 * 60], "nodes": ["d_lookout", "n1", "h0", "st_w", "st_m", "hs4", "ring_s", "d_beach"]}],
+			{"hours": [13 * 60, 19 * 60], "nodes": ["d_lookout", "n1", "h0", "st_w", "st_m", "hs4", "ring_s", "d_beach"]},
+			{"hours": [21 * 60, 23 * 60], "nodes": ["d_guesthouse", "n1", "h0", "st_w"], "night": ["도시에선 이런 별 못 봐요.", "가게 불빛이 바다에 비쳐서 예뻤어요."]}],
 		"lines": ["전망대에서 본 바다가 정말 예뻤어요.", "이 마을은 지도에도 잘 안 나오던데요.", "여기 맛있는 집 있어요? 생선구이 먹고 싶어요."]},
 ]
 
@@ -93,6 +98,20 @@ static func trip_at(w: Dictionary, minutes: int) -> Dictionary:
 		if minutes >= int(t.hours[0]) and minutes < int(t.hours[1]):
 			return t
 	return {}
+
+
+## 그 시각에 할 말. 밤 산책(night)이 있으면 밤에 맞는 말을 한다
+static func lines_at(w: Dictionary, minutes: int) -> Array:
+	return trip_at(w, minutes).get("night", w.lines)
+
+
+## 밤 산책에서 이웃과 인사 (12-22 영업 뒤 마을 둘러보기). 이름 있는 이웃은 하룻밤에 한 번 정이 1 쌓인다. 쌓였으면 true
+static func night_greet(gs: Object, id: String, who: String) -> bool:
+	if who.is_empty() or not trip_at(get_walker(id), gs.time_minutes).has("night") or int(gs.flags.get("night_met_" + id, 0)) == int(gs.day):
+		return false
+	gs.flags["night_met_" + id] = int(gs.day)
+	Places._add_friend(gs, who, 1)
+	return true
 
 
 ## 일과의 길: 갈림점 이름들

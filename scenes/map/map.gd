@@ -435,9 +435,10 @@ func _on_walker_tapped(id: String) -> void:
 			return
 	var n: int = _talk_i.get(id, 0)
 	_talk_i[id] = n + 1
-	var lines: Array = w.lines
+	var lines: Array = Walkers.lines_at(w, GameState.time_minutes)
 	Sound.play_sfx("tap", 0.05, -6.0)
-	_show_toast("%s: %s" % [w.name, GameState.line(lines[n % lines.size()])])
+	var closer := Walkers.night_greet(GameState, id, who)
+	_show_toast("%s: %s%s" % [w.name, GameState.line(lines[n % lines.size()]), "  ♥ +1" if closer else ""])
 
 
 # ─── 핀 ─────────────────────────────────────────────

@@ -1,7 +1,7 @@
 extends Control
 ## 전체 점검용. 장면 하나를 초반(early)이나 중반(mid) 상태로 띄워 한 장 찍고 끝낸다.
 ## 저장 기록을 덮지 않게 APPDATA를 임시 폴더로 바꿔 실행한다.
-## 실행: APPDATA=<임시 폴더> Godot_v4.4.1-stable_win64.exe --path . res://tools/shots/tour_shot.tscn --fixed-fps 30 --resolution 720x1280 -- <장면 경로> <early|mid> <저장할 png> [tap]
+## 실행: APPDATA=<임시 폴더> Godot_v4.4.1-stable_win64.exe --path . res://tools/shots/tour_shot.tscn --fixed-fps 30 --resolution 720x1280 -- <장면 경로> <early|mid|night(영업 끝난 21시)> <저장할 png> [tap]
 ## tap: 대사를 넘기며 부탁 창이 뜰 때까지 가서 찍는다
 
 var _n := 0
@@ -17,7 +17,7 @@ func _ready() -> void:
 	gs.time_minutes = 10 * 60
 	gs.flags["first_guest_done"] = true
 	gs.flags["met_sundeok"] = true
-	if a[1] == "mid":
+	if a[1] != "early":
 		gs.day = 24
 		gs.time_minutes = 16 * 60 + 30
 		gs.money = 12_345_678
@@ -36,6 +36,10 @@ func _ready() -> void:
 		gs.staff = {"serve": "yeoul"}
 		for k in 10:
 			gs.inventory.append({"id": ["bolak", "mangsang", "noraemi"][k % 3], "size": 18.0 + k, "day": 24 - k % 3})
+	if a[1] == "night":
+		gs.time_minutes = 21 * 60
+		gs.opened_today = true
+		gs.current_location = "shop"
 	get_tree().root.child_entered_tree.connect(func(n): print("장면 바뀜: ", n.name))
 	add_child(load(a[0]).instantiate())
 

@@ -44,6 +44,25 @@ const HIP_UP := {
 		"guest_tourist": 0.19, "guest_fisher": 0.16, "guest_student": 0.21, "guest_office": 0.24, "guest_haenyeo": 0.14, "haesol": 0.24},
 }
 const HIP_DEFAULT := {"back": 0.18, "side": 0.18, "front": 0.15}
+## 손님마다 몸집 맞추기 배율 (12-22 사용자: 손님 크기가 다 달라 조잡하다). 시트마다 앉은키와 머리 폭이 달라서
+## 둘을 재어(앉은키 6, 머리 폭 4) 어른 열 명의 평균에 맞춘 값이다. 해솔은 아이라 0.84배
+const FIT := {
+	"back": {"bokja": 0.970, "gyeongja": 0.998, "junho": 1.007, "mansu": 0.953, "sundeok": 0.945, "haesol": 1.055,
+		"guest_fisher": 1.038, "guest_haenyeo": 0.971, "guest_office": 1.055, "guest_student": 1.020, "guest_tourist": 1.062},
+	"front": {"bokja": 0.988, "gyeongja": 1.006, "junho": 1.037, "mansu": 1.066, "sundeok": 1.004, "haesol": 1.013,
+		"guest_fisher": 0.970, "guest_haenyeo": 0.924, "guest_office": 1.019, "guest_student": 0.990, "guest_tourist": 1.011},
+	"side": {"bokja": 0.976, "gyeongja": 1.032, "junho": 1.006, "mansu": 0.946, "sundeok": 0.984, "haesol": 1.043,
+		"guest_fisher": 1.015, "guest_haenyeo": 0.960, "guest_office": 1.032, "guest_student": 1.008, "guest_tourist": 1.055},
+	"walk": {"bokja": 1.059, "gyeongja": 0.967, "junho": 0.949, "mansu": 1.013, "sundeok": 1.061, "haesol": 1.003,
+		"guest_fisher": 1.006, "guest_haenyeo": 1.001, "guest_office": 0.978, "guest_student": 0.973, "guest_tourist": 1.008},
+}
+const WALK_BODY := 451.0 # 걷기 시트 어른 평균 키 (시트 px)
+
+
+static func fit(id: String, kind: String) -> float:
+	return float((FIT.get(kind, {}) as Dictionary).get(id, 1.0))
+
+
 var body_h := 0.0 # 걷는 그림의 키 (발끝에서 머리끝, 화면 px). 0이면 칸 높이로 맞춘다
 var seat_k := 0.0 # 시트 px → 화면 px (홀 식당). 0이면 예전처럼 노드 아래 가운데가 발
 
@@ -148,7 +167,7 @@ func seated_top() -> float:
 		return 0.0
 	var e := seat_cells(guest_id, seat_kind())
 	var r: Rect2 = e.cells[SEAT_POSES.get(pose, 0)]
-	return (r.size.y - float(e.hip) * float(e.h0)) * seat_k
+	return (r.size.y - float(e.hip) * float(e.h0)) * seat_k * fit(guest_id, seat_kind())
 
 
 func _draw_hall_seat() -> void:
@@ -156,7 +175,7 @@ func _draw_hall_seat() -> void:
 	var e := seat_cells(guest_id, kind)
 	var i: int = SEAT_POSES.get(pose, 0)
 	var src: Rect2 = e.cells[i]
-	var k := seat_k
+	var k := seat_k * fit(guest_id, kind)
 	var bounce := 1.0 + 0.06 * sin(_pop * PI) * (1.0 - _pop * 0.5)
 	var breathe := 1.0 + 0.012 * sin(_t * 2.4)
 	var dw := src.size.x * k
@@ -276,9 +295,9 @@ func _draw_walk() -> void:
 	var f := walk_frame(walk, _t)
 	var src := Rect2(e.cuts[f], 0, e.cuts[f + 1] - e.cuts[f], tex.get_height())
 	if body_h > 0.0:
-		# 사람마다 시트 여백이 달라서 그림이 있는 높이를 재서 모두 같은 키로. 발끝이 노드 아래에 온다 (해솔은 아이라 조금 작게)
+		# 발끝이 노드 아래에 온다. 몸집은 앉은 그림과 같은 기준(FIT)으로 맞춘다
 		var b := _walk_body(guest_id, e)
-		var kk := body_h * (0.82 if guest_id == "haesol" else 1.0) / b.y
+		var kk := body_h / WALK_BODY * fit(guest_id, "walk")
 		if flip:
 			draw_set_transform(Vector2(size.x, 0), 0.0, Vector2(-1, 1))
 		draw_texture_rect_region(tex, Rect2(size.x / 2.0 - src.size.x * kk / 2.0, size.y - (b.x + b.y) * kk, src.size.x * kk, src.size.y * kk), src)
@@ -332,6 +351,17 @@ static func face_for(name: String, i := 0) -> String:
 	if GuestSD.has_sheet(id):
 		return id
 	return TEMP_FACES[absi(hash(name) + i) % TEMP_FACES.size()]
+
+
+## 이름 없는 손님은 지금 가게에 가장 적은 얼굴로 (12-22: 같은 해녀가 셋씩 붙어 앉았다). 마을 사람은 늘 자기 얼굴
+static func fresh_face(name: String, face: String, here: Array) -> String:
+	if not NAMELESS.has(face) or has_sheet(id_for(name)):
+		return face
+	var best := face
+	for id in NAMELESS:
+		if here.count(id) < here.count(best):
+			best = id
+	return best
 
 
 ## 걷는 방향 → 걷기 시트 칸 (앞 0·1, 뒤 2·3, 옆 4~7). 왼쪽으로 걸으면 그리는 쪽에서 뒤집는다

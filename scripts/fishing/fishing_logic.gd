@@ -60,8 +60,7 @@ const HABIT_MOVES := {
 }
 const SIDE_KEEP := 0.8 # side: 앞서 간 쪽으로 다시 차고 나갈 확률
 const SIDE_REEL := 0.7 # side: 몸을 눕혀 버티는 동안 덜 끌려온다
-const HOLE_AT := 0.3 # hole: 이 거리 안으로 들어오면 한 번 바위틈으로 처박는다
-const HOLE_HP := 0.3 # hole: 처박을 때 되살아나는 체력
+const HOLE_HP := 0.4 # hole: 체력이 이만큼 남으면 마지막 힘으로 한 번 바위틈에 처박는다 (12-22: 지친 뒤에 체력이 되살아나던 것을 없앰)
 const LONG_POWER := 1.2 # long(감성돔): 차고 나가는 힘
 const REST_MULT := 1.7 # 차고 나간 뒤 쉬는 시간 배율 (2026-11-19 사용자: 힘겨루기가 너무 자주 나온다)
 const BEAT_BASE := 3.1 # 당기는 힘이 오르내리는 박자 (FishDB beat가 없을 때)
@@ -136,7 +135,7 @@ var bite_depth := 0.0 # 입질 때 찌가 잠긴 진행도 0~1
 var jumps := 0
 var jump_t := 0.0
 var run_count := 0
-var hole_dived := false # hole: 발밑 처박기를 했는지
+var hole_dived := false # hole: 마지막 처박기를 했는지
 var run_dir_last := 0 # side: 앞서 차고 나간 쪽
 var rock_dir := 1 # 바위가 있는 쪽 (걸릴 때마다 정한다. 바위 고기가 그쪽으로 파고든다)
 var next_dir := 0 # 다음에 차고 나갈 쪽 (쉬는 동안 미리 정해 둔다)
@@ -417,7 +416,7 @@ func _hook() -> void:
 		_rest_time = maxf(_rest_time, 1.6)
 	_plan_next()
 	if habit() == "dive" and tutor_script.is_empty() and next_move == "dive":
-		_rest_time = WARN_TIME + 0.1 # 우럭: 물자마자 바위로 파고든다 (예고는 보여 준다)
+		_rest_time = WARN_TIME + 0.45 # 우럭: 물자마자 바위로 파고든다 (예고는 보여 준다)
 	_over_time = 0.0
 	_slack_time = 0.0
 	drag_slip = false
@@ -635,14 +634,13 @@ func _update_reel(dt: float, held: bool) -> void:
 
 	# 물고기 움직임: 쉬다가 동작을 하나 한다. 어종마다 섞이는 동작이 다르다 (HABIT_MOVES)
 	var hb := habit()
-	# 쏨뱅이: 다 끌려왔다 싶을 때(지친 뒤라도) 발밑 바위틈으로 한 번 세게 처박는다
-	if hb == "hole" and not hole_dived and distance < HOLE_AT and move != "jump":
+	# 쏨뱅이: 힘이 다 빠지기 전에 남은 힘으로 한 번 바위틈에 처박는다. 다른 동작처럼 예고하고, 한번 지치면 다시 살아나지 않는다
+	if hb == "hole" and not hole_dived and not exhausted and move == "" and fish_hp <= HOLE_HP:
 		hole_dived = true
-		exhausted = false
-		fish_hp = maxf(fish_hp, HOLE_HP)
-		_start_move("dive", easy)
-		_run_time = 1.1
-		_run_power = (0.8 + s * 0.6) * easy
+		moves_left += 1
+		next_move = "dive"
+		next_dir = 0
+		_rest_time = WARN_TIME
 	if not exhausted:
 		if move == "":
 			_rest_time -= dt
@@ -730,14 +728,12 @@ func _update_reel(dt: float, held: bool) -> void:
 	if drag_slip:
 		distance += DRAG_PAYOUT * dt
 
-	# 물고기 체력
+	# 물고기 체력: 줄기만 하고 다시 차지 않는다 (12-22 사용자: 지친 고기의 체력이 차면 오류 같다)
 	var drain := 0.0
 	if held and tension > 0.1:
 		drain += HP_DRAIN / (0.5 + s)
 	if countering:
 		drain += HP_COUNTER / (0.5 + s)
-	if not held and move == "":
-		drain -= 0.02
 	# 끈질긴 고기(감성돔)는 쉽게 지치지 않는다: 체력 깎이는 속도를 stamina로 나눈다 (2026-11-12 사용자: 감성돔 너무 쉬움)
 	drain /= float(FishDB.get_fish(fish_id).get("stamina", 1.0))
 	fish_hp = clampf(fish_hp - drain * dt, 0.0, 1.0)

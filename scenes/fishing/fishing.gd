@@ -73,6 +73,8 @@ var tutorial := true
 ## 자유 낚시가 끝나는 시각 (DayFlow 시간대 끝)
 var session_end := float(LATE_MIN)
 var night := false
+var _judge_pops: Array = [] # 챔질 판정 글자 (PERFECT, 연속). 동작 글이 뜨면 치운다
+var _sea_card: SeaCard # 들어올 때 뜨는 오늘의 바다 카드. 던지면 닫는다
 var spot := "breakwater" # 낚시터 (Spots). 지도에서 온 장소로 정한다
 var sea := {}
 var order := {}
@@ -335,6 +337,7 @@ func _ready() -> void:
 		card.offset_top = GameHeader.BOTTOM + 12.0
 		card.offset_bottom = card.offset_top # 높이는 내용만큼
 		add_child(card)
+		_sea_card = card
 		# 카드는 대사가 아니라 멈추지 않는다. _in_story는 처음에 true라서 예전엔 시작 대사가 끝날 때 풀었다.
 		# 대사 대신 카드를 띄우면 여기서 바로 풀어야 한다 (11-29: 안 풀어서 카드 뒤로 입력이 다 막혔다)
 		_in_story = false
@@ -624,9 +627,9 @@ func _watch_fight_events(delta: float) -> void:
 	if logic.exhausted and not _was_exhausted:
 		Sound.play_sfx("pop")
 		Haptics.play("exhausted")
-		# 오래 싸운 고기만 알린다. 잔챙이는 힘 막대가 연두로 바뀌는 것으로 충분하다
-		if logic.run_count >= 2:
-			_fight_pop("지쳤어요!", UiKit.LEAF, _above_fish_mark(44), 44)
+		# 글은 힘 막대 자리의 이름표가 맡는다. 앞서 뜬 동작 글은 지운다
+		if is_instance_valid(_last_fight_pop):
+			_last_fight_pop.queue_free()
 	_was_exhausted = logic.exhausted
 
 	# 장력 위험: 들어가는 순간 소리, 있는 동안 짧은 진동을 빠르게 반복
@@ -686,6 +689,9 @@ func _on_state_changed() -> void:
 		_set_hint("", UiKit.INK)
 	_play_state_sound(s)
 	match s:
+		FishingLogic.State.CASTING:
+			if is_instance_valid(_sea_card):
+				_sea_card.close() # 찌와 판정 글자를 가리지 않게
 		FishingLogic.State.WAITING:
 			_slack = 1.0
 			Haptics.play("plop")
@@ -752,14 +758,16 @@ func _on_hooked() -> void:
 		c.queue_free()
 	var at := _to_screen(_float_pos())
 	if perfect:
-		_pop_text("PERFECT!", UiKit.SUN, at + Vector2(0, -80), 60, true)
+		# 연속 표시는 PERFECT 위에 한 줄로. 물 위 힘 막대와 겹치지 않게 (12-22)
+		var py := maxf(at.y - 132.0, GameHeader.TOP_PAD + 150.0)
+		_judge_pops.append(_pop_text("PERFECT!", UiKit.SUN, Vector2(at.x, py), 60, true))
 		Sound.play_sfx("good")
-		if logic.perfect_streak >= 2:
-			_pop_text("%d연속" % logic.perfect_streak, UiKit.CORAL, at + Vector2(0, -20), 30)
+		if logic.is_hot() and logic.perfect_streak == FishingLogic.STREAK_HOT:
+			_judge_pops.append(_pop_text("물 오름! 희귀한 고기가 잘 물어요", UiKit.CORAL, Vector2(size.x / 2.0, py - 66.0), 30))
+		elif logic.perfect_streak >= 2:
+			_judge_pops.append(_pop_text("%d연속" % logic.perfect_streak, UiKit.CORAL, Vector2(at.x, py - 62.0), 30))
 	else:
-		_pop_text("GOOD", UiKit.SKY, at + Vector2(0, -64), 40, true)
-	if logic.is_hot() and logic.perfect_streak == FishingLogic.STREAK_HOT:
-		_pop_text("물 오름! 희귀한 고기가 잘 물어요", UiKit.CORAL, Vector2(size.x / 2.0, 380), 30)
+		_judge_pops.append(_pop_text("GOOD", UiKit.SKY, at + Vector2(0, -100), 40, true))
 
 
 ## 화면 흔들기 (설정에서 끄면 흔들지 않는다)
@@ -818,7 +826,7 @@ func _play_state_sound(s: int) -> void:
 
 
 func _record_catch() -> void:
-	var entry := {"id": logic.fish_id, "size": logic.fish_size, "perfect": logic.hook_grade == "perfect", "day": GameState.day}
+	var entry := {"id": logic.fish_id, "size": logic.fish_size, "perfect": logic.hook_grade == "perfect", "day": DayFlow.catch_day(GameState.day, night)}
 	GameState.caught_today.append(entry)
 	_card_entry = entry # 쿨러에 넣을지 놓아줄지는 카드에서 고른다 (_keep_catch, _free_catch)
 	var best: float = GameState.dex.get(logic.fish_id, 0.0)
@@ -1196,6 +1204,10 @@ func _coach_resume() -> void:
 func _fight_pop(t: String, color: Color, at: Vector2, px := 40, big := false) -> void:
 	if is_instance_valid(_last_fight_pop):
 		_last_fight_pop.queue_free()
+	for p in _judge_pops: # 챔질 판정 글자와도 겹치지 않게
+		if is_instance_valid(p):
+			p.queue_free()
+	_judge_pops.clear()
 	_last_fight_pop = _pop_text(t, color, at, px, big)
 
 
@@ -1731,6 +1743,8 @@ func _show_summary() -> void:
 	if GameState.best_streak >= 2:
 		extra = "  ·  최고 PERFECT %d연속" % GameState.best_streak
 	_summary_total.text = "모두 %s어치%s" % [GameState.format_won(total), extra] if rows > 0 else ""
+	if night and GameState.caught_today.any(func(e): return int(e.get("day", 0)) > GameState.day and not e.get("released", false)):
+		_summary_total.text += "\n밤에 잡은 고기는 내일까지 활어예요"
 	_summary_btn.text = "식당으로" if tutorial else ("잠자리에 들기" if night else "마을 지도로")
 	_summary.show()
 	UiKit.fade_in(_summary, UiKit.MOTION_BASE)
@@ -1899,7 +1913,7 @@ func _float_pos() -> Vector2:
 			p.y -= sin(k * PI) * 220.0 * (0.4 + logic.cast_power)
 			return p
 		FishingLogic.State.WAITING:
-			return target + Vector2(_drift_px(), (sin(_t * 2.2) * 2.0 + logic.nibble * 8.0) * sc)
+			return target + Vector2(_drift_px(), (sin(_t * 1.6) * minf(2.0 + _bg.water_strength * 1.5, 5.0) + logic.nibble * 8.0) * sc) # 찌가 너울을 탄다. 입질(8px, 15px)보다는 작게
 		FishingLogic.State.BITE:
 			# 입질 순간 쏙 끌려 들어갔다가 조금 올라와 천천히 잠긴다
 			return target + Vector2(_drift_px(), (6.0 * logic.bite_depth + sin(_bite_dip * PI * 0.5) * 9.0) * sc)
@@ -2111,7 +2125,7 @@ func _draw_line_layer(ci: Control) -> void:
 
 ## 물 위 물고기 표시 (T2): 줄이 들어가는 자리 위에 작은 힘 막대(분홍, 지치면 연두), 그 위에 남은 줄 숫자,
 ## 버티는 법은 화면 아래 반투명 안내(_draw_move_guide)로만 보여 준다
-const MARK_W := 96.0 # 물 위 힘 막대
+const MARK_W := 120.0 # 물 위 힘 막대
 const MARK_H := 16.0
 const MARK_SIDE := 46.0 # 갈매기표 자리
 const MARK_NUM_PX := 26 # 남은 줄 숫자 글자 크기
@@ -2142,7 +2156,15 @@ func _draw_fish_mark(ci: Control, c: Vector2) -> void:
 	var side := MARK_SIDE
 	var top := _fish_mark_top(c)
 	var x := clampf(c.x - w / 2.0, 16.0 + side, size.x - 16.0 - side - w)
-	UiKit.draw_bar(ci, Rect2(x, top, w, h), logic.fish_hp, UiKit.LEAF if logic.exhausted else UiKit.PINK, true)
+	if logic.exhausted:
+		# 지치면 빈 막대 대신 이름표로 (12-22: 빈 막대만 보여서 지친 줄 몰랐다)
+		var tag := Rect2(x + 14.0, top - 6.0, w - 28.0, h + 12.0)
+		ci.draw_style_box(UiKit.box(UiKit.LEAF, 14, UiKit.OUTLINE, 3, 0), tag)
+		var tf := UiKit.font("cute")
+		var ts := tf.get_string_size("지쳤어요", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		ci.draw_string(tf, Vector2(tag.get_center().x - ts / 2.0, tag.get_center().y + 7.0), "지쳤어요", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, UiKit.INK)
+	else:
+		UiKit.draw_bar(ci, Rect2(x, top, w, h), logic.fish_hp, UiKit.PINK, true)
 	# 남은 줄
 	var font := UiKit.font("number")
 	var t := "%dm" % FightView.line_meters(logic.distance, logic.cast_power)

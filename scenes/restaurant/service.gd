@@ -3,7 +3,7 @@ extends Control
 ##   1. 문을 연다 (18:00). 특별 손님 몫 생선을 먼저 하나 빼 둔다
 ##   2. 보통 손님: 아이스박스 생선으로 알아서 구워 팔린다. 손님 줄이 하나씩 차오른다
 ##   3. 특별 손님(예약한 사람, 문 열고 첫 손님): 생선과 요리를 골라 세라에게 주문한다 (SpecialGuest). 별만큼 팁과 평판
-##   4. 장부: 매출, 지출, 순이익, 평판. 밤 낚시를 갈지 집에 가서 잘지 고른다
+##   4. 장부: 매출, 지출, 순이익, 평판. 밤 낚시, 마을 둘러보기, 집에 가서 자기 가운데 고른다
 ## 재료는 직접 낚은 생선만 쓴다. 생선이 모자라면 손님이 그냥 돌아간다.
 ## 그림: 식당 내부 저녁 DiningFloor.BG (오픈키친 빈 바탕 밤, 없으면 식당 외관을 어둡게 깐다)
 
@@ -423,6 +423,13 @@ func _go_night_fishing() -> void:
 	UiKit.go_to(self, FISHING_SCENE, 0.8)
 
 
+## 밤마을 둘러보기 (12-22 사용자: 영업이 끝나면 마을을 볼 수 없다). 지도에서 밤 낚시나 집으로 이어 간다
+func _go_town() -> void:
+	GameState.time_minutes = maxi(GameState.time_minutes, DayFlow.SHOP_CLOSE)
+	GameState.current_location = "shop"
+	UiKit.go_to(self, MAP_SCENE, 0.8)
+
+
 func _go_sleep() -> void:
 	GameState.current_location = "home"
 	GameState.end_day()
@@ -511,11 +518,14 @@ func _build_ledger() -> void:
 	sleep_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sleep_btn.pressed.connect(_go_sleep)
 	row.add_child(sleep_btn)
-	_night_btn = UiKit.action("밤 낚시 가기")
-	_night_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_night_btn.pressed.connect(_go_night_fishing)
-	row.add_child(_night_btn)
+	var town_btn := UiKit.action("마을 둘러보기", "secondary")
+	town_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_btn.pressed.connect(_go_town)
+	row.add_child(town_btn)
 	v.add_child(row)
+	_night_btn = UiKit.action("밤 낚시 가기")
+	_night_btn.pressed.connect(_go_night_fishing)
+	v.add_child(_night_btn)
 	var late := UiKit.text("밤 낚시를 가면 내일 8시에 일어나요", "caption", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
 	late.add_theme_font_size_override("font_size", LEDGER_NOTE_PX)
 	v.add_child(late)

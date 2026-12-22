@@ -103,12 +103,17 @@ static func next_hint(minutes: int, opened_today: bool, day_fished := false, bes
 			return "마을을 돌아보거나 집에서 쉬어요. 가게는 저녁 6시"
 		return "가게 열 시간이에요. 식당으로 가요"
 	if not s.is_empty():
-		return "밤 낚시를 하면 내일은 늦잠을 자요"
+		return "밤마을을 둘러보거나 밤 낚시를 가요. 낚시하면 내일은 늦잠" if opened_today else "밤 낚시를 하면 내일은 늦잠을 자요"
 	if minutes < FISHING_SLOTS[DAY][2]:
 		return "아침 6시부터 방파제에서 낚시할 수 있어요"
 	if minutes >= SHOP_CLOSE and minutes < FISHING_SLOTS[NIGHT][2]:
 		return "밤 9시부터 밤 낚시를 할 수 있어요. 아니면 집에서 쉬어요"
 	return "오늘은 푹 쉬어요"
+
+
+## 잡은 날. 밤에 잡은 고기는 물칸에 살려 두고 자므로 다음 날 잡은 것으로 친다 (12-22 사용자: 밤 고기가 무조건 선어가 됐다. 통발과 같은 규칙)
+static func catch_day(day: int, night: bool) -> int:
+	return day + 1 if night else day
 
 
 ## 다음 날 일어나는 시각

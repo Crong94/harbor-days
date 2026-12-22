@@ -97,8 +97,8 @@ assets/fonts      폰트
 docs              기획 문서
 scenes/title      타이틀
 scenes/prologue   사직서(플레이어명 입력), 간판(가게명 입력)
-scenes/fishing    방파제 찌낚시. 첫날은 새벽 튜토리얼(첫 물고기 볼락), 그 뒤는 낮 낚시 하루 한 번(06~17시 사이 아무 때나 세 시간)과 밤 21~23:30(선택). scripts/data/day_flow.gd. 캐스팅 포인트, 챔질 PERFECT, 힘겨루기 다섯 동작(반투명 화살표와 고리로 안내), 채비 수심, 미끼, 물때·날씨, 주문
-scenes/restaurant 〈첫 번째 손님〉 식당 장면 (볼락구이, 최순덕), 저녁 영업 service (몰림, 주문 받기, 오늘 목표 별 셋, 알바. docs/식당_영업_재미_개편_2026-12-01.md)
+scenes/fishing    방파제 찌낚시. 첫날은 새벽 튜토리얼(첫 물고기 볼락), 그 뒤는 낮 낚시 하루 한 번(06~17시 사이 아무 때나 세 시간)과 밤 21~23:30(선택). scripts/data/day_flow.gd. 캐스팅 포인트, 챔질 PERFECT, 힘겨루기 다섯 동작(반투명 화살표와 고리로 안내, 물고기 체력은 줄기만 한다), 밤에 잡은 고기는 다음 날까지 활어(DayFlow.catch_day), 채비 수심, 미끼, 물때·날씨, 주문
+scenes/restaurant 〈첫 번째 손님〉 식당 장면 (볼락구이, 최순덕), 저녁 영업 service (끝나면 밤마을 둘러보기, 밤 낚시, 자기 가운데 고른다. 몰림, 주문 받기, 오늘 목표 별 셋, 알바. docs/식당_영업_재미_개편_2026-12-01.md)
 scenes/shop       준호네 낚시방 (장비 구매, 장착). 경자상회 store.gd (식재료, 선물, 주방 장비, 살림 탭. 규칙은 Store, KitchenDB, Tank)
 scenes/flat       물빛 갯벌 해루질. 물총이 솟는 곳을 손가락으로 긁어 펄을 벗기고 묻힌 것을 찾는다. 조개는 살살, 게는 달아나기 전에 톡, 낙지는 당기고 놓기. 구멍 고르기는 징그러워서 버렸다 (scripts/data/flat.gd, 긁는 셰이더 scripts/ui/mud_scratch.gdshader)
 scenes/garden     우리 텃밭. 이랑 네 줄에 심고 거두기 (CropDB)
