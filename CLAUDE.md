@@ -98,6 +98,7 @@ scenes/prologue   사직서(플레이어명 입력), 간판(가게명 입력)
 scenes/fishing    방파제 찌낚시. 첫날은 새벽 튜토리얼(첫 물고기 볼락), 그 뒤는 낮 낚시 하루 한 번(06~17시 사이 아무 때나 세 시간)과 밤 21~23:30(선택). scripts/data/day_flow.gd. 캐스팅 포인트, 챔질 PERFECT, 힘겨루기 다섯 동작(반투명 화살표와 고리로 안내), 채비 수심, 미끼, 물때·날씨, 주문
 scenes/restaurant 〈첫 번째 손님〉 식당 장면 (볼락구이, 최순덕), 저녁 영업 service (몰림, 주문 받기, 오늘 목표 별 셋, 알바. docs/식당_영업_재미_개편_2026-12-01.md)
 scenes/shop       준호네 낚시방 (장비 구매, 장착). 경자상회 store.gd (식재료, 선물, 주방 장비, 살림 탭. 규칙은 Store, KitchenDB, Tank)
+scenes/flat       물빛 갯벌 해루질. 낌새(물총, 고개 내민 게, 낙지 다리)를 보고 구멍을 골라 캔다. 조개는 호미 박자, 게는 낚아채기, 낙지는 당기고 놓기 (scripts/data/flat.gd)
 scenes/garden     우리 텃밭. 이랑 네 줄에 심고 거두기 (CropDB)
 scenes/village    순덕 할머니 집 (부탁 세 가지, 다 들어주면 닭장 열림)
 scenes/coop       닭장 (모이 주기, 달걀 줍기, 모이 사기). 규칙은 scripts/data/coop.gd

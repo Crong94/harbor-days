@@ -2,35 +2,68 @@ class_name Walkers
 extends RefCounted
 ## 마을 지도 위를 걷는 주민 (2026-11-11 사용자 선택: 지도 위 주민 걷기).
 ## 그림: assets/art/sd_guest/<id>_walk.png 한 줄 8칸 (1, 2 앞 / 3, 4 뒤 / 5~8 오른쪽 옆 한 걸음. 왼쪽은 좌우 뒤집기)
-## 길: 지도 그림 비율 좌표 꺾은선. 끝까지 가면 잠깐 서 있다가 되돌아온다.
-## 나오는 시간: hours [시작 분, 끝 분). needs: 켜져 있어야 나오는 flags (없으면 늘). 누르면 lines 중 하나를 말한다 (지도 아래 알림).
-## 길은 세로 지도 그림(map_village.png, 12-02)의 가게 앞 보도(y 0.411), 가게 거리 큰길(y 0.415), 방파제 둑길(y 0.19), 분교 운동장, 한옥 둘레길을 따른다.
-## 12-03 사용자: 사람은 길로만 다닌다. 지붕이나 건물 위를 지나지 않게 Locations.ROAD_NODES와 같은 길 위에 둔다
+## 12-10 사용자: 돌아다니는 주민이 적고 반경도 좁고, 가게 안에 있어야 할 사람이 밖에 있어 어색하다
+##   → 하루 일과(trips)대로 다닌다. 가게 주인은 문 연 동안 안에 있고(핀을 눌러 만난다) 새벽 장보기와 퇴근길에만 나온다.
+##     대신 낚시꾼, 해녀, 직장인, 학생, 여행객이 마을 끝에서 끝까지 오간다
+## trips: hours [시작 분, 끝 분), nodes: 들르는 길 갈림점(Locations.ROAD_NODES). 사이는 가장 짧은 길로 잇는다. 그래서 길로만 다닌다 (12-03)
+##   길 끝이 건물 문 앞(INDOOR)이면 들어갔다가 잠시 뒤 다시 나온다. needs: 켜져 있어야 나오는 flags (없으면 늘)
+## 누르면 lines 중 하나를 말한다 (지도 아래 알림)
 
 const SPEED := 0.012 # 걷는 빠르기 (지도 너비 비율 / 초)
 const PAUSE := 1.6 # 길 끝에서 서 있는 시간 (초)
+const INDOOR_PAUSE := 5.0 # 길 끝이 건물이면 안에 머무는 시간 (초)
+const FADE := 0.5 # 문으로 들어가고 나올 때 흐려지는 시간 (초)
 const STEP_FPS := 6.0 # 걸음 그림 넘기는 빠르기
+const INDOOR := ["d_tackle", "d_store", "d_diner", "d_hall", "d_market", "d_grandma", "d_school", "d_guesthouse", "d_lab"]
 
 const LIST := [
-	{"id": "junho", "name": "준호", "hours": [8 * 60, 19 * 60],
-		"path": [Vector2(0.39, 0.411), Vector2(0.47, 0.411)],
-		"lines": ["형님, 오늘 물때 좋대요! 찌 하나 더 챙겨 가요.", "새 릴 들어왔어요. 구경만 해도 돼요.", "방파제 끝 테트라포드는 미끄러우니까 조심해요."]},
-	{"id": "gyeongja", "name": "경자", "hours": [7 * 60, 20 * 60],
-		"path": [Vector2(0.51, 0.411), Vector2(0.60, 0.411)],
-		"lines": ["모이 떨어지면 말만 해. 바로 갖다줄게.", "오늘은 배추가 싱싱하네.", "장부는 내가 봐 줄 수도 있어. 공짜는 아니고."]},
-	{"id": "bokja", "name": "복자", "hours": [9 * 60, 21 * 60],
-		"path": [Vector2(0.18, 0.415), Vector2(0.30, 0.415), Vector2(0.42, 0.415)],
+	{"id": "junho", "name": "준호", "trips": [
+			{"hours": [6 * 60, 7 * 60 + 30], "nodes": ["d_tackle", "d_breakwater"]},
+			{"hours": [19 * 60 + 30, 21 * 60], "nodes": ["d_tackle", "h1", "n1"]}],
+		"lines": ["형, 물색 보러 나왔어요. 오늘 물때 좋대요!", "가게 비운 거 아니에요. 바람만 쐬고 들어가요.", "방파제 끝 테트라포드는 미끄러우니까 조심해요."]},
+	{"id": "gyeongja", "name": "경자", "trips": [
+			{"hours": [6 * 60, 7 * 60 + 30], "nodes": ["d_store", "d_market"]},
+			{"hours": [19 * 60, 20 * 60 + 30], "nodes": ["d_store", "d_diner"]}],
+		"lines": ["모이 떨어지면 말만 해. 바로 갖다줄게.", "물건은 새벽에 봐야 싱싱하다.", "가게 문 닫았으니 나도 밥 좀 먹자."]},
+	{"id": "bokja", "name": "복자", "trips": [
+			{"hours": [5 * 60 + 30, 7 * 60], "nodes": ["d_diner", "d_market"]},
+			{"hours": [21 * 60, 22 * 60], "nodes": ["d_diner", "st_w2", "ring_w"]}],
 		"lines": ["어머 {player|아/야}! 밥은 먹고 다니니?", "우리 집 반찬 남으면 갖다줄게.", "손님 많았다며? 소문 다 났어."]},
-	{"id": "mansu", "name": "만수", "hours": [5 * 60, 12 * 60],
-		"path": [Vector2(0.47, 0.193), Vector2(0.62, 0.186), Vector2(0.76, 0.178)],
+	{"id": "mansu", "name": "만수", "trips": [
+			{"hours": [5 * 60, 12 * 60], "nodes": ["bw0", "d_breakwater"]},
+			{"hours": [13 * 60, 18 * 60], "nodes": ["d_bus", "h1", "n1", "bw1"]}],
 		"lines": ["바다는 서두르는 사람한테 고기 안 준다.", "물 들어올 때 노 젓는 거여.", "흠. 오늘은 바람이 동쪽이구먼."]},
-	{"id": "sundeok", "name": "순덕 할머니", "hours": [8 * 60, 18 * 60],
-		"path": [Vector2(0.352, 0.655), Vector2(0.275, 0.664), Vector2(0.178, 0.655)],
-		"lines": ["아이고 우리 {player}. 오늘도 고생 많았제.", "천천히 해. 바다는 안 도망가.", "영감도 이맘때면 저 둑길을 걸었어."]},
-	# 해솔은 학교 끝난 오후에 밥집과 분교 사이를 오간다. 밥집에서 처음 만난 뒤에 나온다 (Story haesol_first)
-	{"id": "haesol", "name": "해솔", "hours": [14 * 60, 19 * 60], "needs": ["met_haesol"],
-		"path": [Vector2(0.469, 0.548), Vector2(0.598, 0.518)],
+	{"id": "sundeok", "name": "순덕 할머니", "trips": [
+			{"hours": [8 * 60, 10 * 60], "nodes": ["d_grandma", "hs4", "st_m", "d_store"]},
+			{"hours": [16 * 60, 18 * 60], "nodes": ["d_grandma", "ring_w", "ring_n", "ring_e"]}],
+		"lines": ["아이고 우리 {player}. 오늘도 고생 많았제.", "천천히 해. 바다는 안 도망가.", "하루에 한 바퀴는 걸어야 무릎이 안 굳어."]},
+	# 해솔은 학교가 끝난 오후에 운동장에서 놀다가 저녁엔 밥집으로 간다. 밥집에서 처음 만난 뒤에 나온다 (Story haesol_first)
+	{"id": "haesol", "name": "해솔", "needs": ["met_haesol"], "trips": [
+			{"hours": [14 * 60, 17 * 60], "nodes": ["d_school", "yard", "yard_e"]},
+			{"hours": [17 * 60, 19 * 60], "nodes": ["d_school", "st_m", "d_diner"]}],
 		"lines": ["아저씨! 물고기는 잠잘 때 눈 감아요?", "고등어가 오늘 쥐 잡았어요. 할머니는 칭찬 안 해 줬어요.", "숙제 다 하면 저도 낚시 가르쳐 줘요."]},
+	# 이름 없는 마을 사람들 (식당 손님 그림을 같이 쓴다)
+	{"id": "guest_fisher", "name": "낚시꾼", "trips": [
+			{"hours": [5 * 60 + 30, 13 * 60], "nodes": ["d_bus", "h1", "n1", "d_breakwater"]},
+			{"hours": [14 * 60, 20 * 60], "nodes": ["d_breakwater", "n1", "h0", "st_w", "d_tackle"]}],
+		"lines": ["첫차 타고 왔는데 벌써 자리가 없네요.", "여기 볼락이 그렇게 잘 나온다면서요?", "오늘은 꽝이에요. 그래도 바다 봤으니 됐죠."]},
+	{"id": "guest_haenyeo", "name": "해녀 할머니", "trips": [
+			{"hours": [7 * 60, 13 * 60], "nodes": ["ring_nw", "ring_s", "d_beach", "rk2"]},
+			{"hours": [13 * 60, 18 * 60], "nodes": ["d_beach", "ring_s", "hs4", "st_m", "st_e", "d_market"]}],
+		"lines": ["물질은 욕심내면 못 써. 숨만큼만 하는 거여.", "물 빠지면 갯벌에 가 봐. 숨구멍이 뽕뽕 났더라.", "오늘 물속이 참 맑더라."]},
+	{"id": "guest_office", "name": "읍내 직장인", "trips": [
+			{"hours": [7 * 60, 9 * 60], "nodes": ["ring_w", "st_w2", "st_e", "d_bus"]},
+			{"hours": [12 * 60, 14 * 60], "nodes": ["d_hall", "d_diner"]},
+			{"hours": [18 * 60, 21 * 60], "nodes": ["d_bus", "st_e", "st_w2", "ring_w"]}],
+		"lines": ["버스 놓치면 한 시간을 기다려야 해요.", "퇴근하고 바다 냄새 맡으면 좀 살 것 같아요.", "저녁은 사장님 가게에서 먹을까 봐요."]},
+	{"id": "guest_student", "name": "읍내 고등학생", "trips": [
+			{"hours": [7 * 60, 8 * 60 + 30], "nodes": ["hm1", "hs4", "st_m", "st_e", "d_bus"]},
+			{"hours": [16 * 60 + 30, 20 * 60], "nodes": ["d_bus", "st_e", "d_store", "st_m", "hs4", "hm1"]}],
+		"lines": ["학교가 읍내라서 맨날 버스 타요.", "경자상회 아이스크림이 제일 싸요.", "시험 끝나면 저도 낚시해 볼래요."]},
+	{"id": "guest_tourist", "name": "여행객", "needs": ["first_guest_done"], "trips": [
+			{"hours": [9 * 60, 13 * 60], "nodes": ["d_bus", "h1", "n1", "d_lookout"]},
+			{"hours": [13 * 60, 19 * 60], "nodes": ["d_lookout", "n1", "h0", "st_w", "st_m", "hs4", "ring_s", "d_beach"]}],
+		"lines": ["전망대에서 본 바다가 정말 예뻤어요.", "이 마을은 지도에도 잘 안 나오던데요.", "여기 맛있는 집 있어요? 생선구이 먹고 싶어요."]},
 ]
 
 
@@ -41,9 +74,10 @@ static func step_fps(speed_px: float, body_h: float) -> float:
 	return clampf(4.0 * speed_px / maxf(2.0 * STRIDE * body_h, 1.0), 2.0, 8.0)
 
 
-## 지금 시각에 나와 있는 주민들
+## 지금 시각에 나와 있는 주민들 (지금 일과가 있고 needs가 켜진 사람)
 static func active(minutes: int, flags := {}) -> Array:
-	return LIST.filter(func(w): return minutes >= int(w.hours[0]) and minutes < int(w.hours[1]) 		and (w.get("needs", []) as Array).all(func(f): return flags.get(f, false)))
+	return LIST.filter(func(w): return not trip_at(w, minutes).is_empty() \
+		and (w.get("needs", []) as Array).all(func(f): return flags.get(f, false)))
 
 
 static func get_walker(id: String) -> Dictionary:
@@ -51,6 +85,33 @@ static func get_walker(id: String) -> Dictionary:
 		if w.id == id:
 			return w
 	return {}
+
+
+## 그 시각의 일과. 집이나 가게 안에 있으면 {}
+static func trip_at(w: Dictionary, minutes: int) -> Dictionary:
+	for t in w.get("trips", []):
+		if minutes >= int(t.hours[0]) and minutes < int(t.hours[1]):
+			return t
+	return {}
+
+
+## 일과의 길: 갈림점 이름들
+static func trip_nodes(trip: Dictionary) -> Array:
+	var stops: Array = trip.nodes
+	var out: Array = [stops[0]]
+	for i in range(1, stops.size()):
+		out.append_array(Locations.road_path(stops[i - 1], stops[i]).slice(1))
+	return out
+
+
+## 일과의 길: 지도 너비를 1로 본 좌표 (세로도 너비로 나눈다. 그래야 가로 길과 세로 길의 걷는 빠르기가 같다)
+static func trip_path(trip: Dictionary) -> Array:
+	return trip_nodes(trip).map(func(n): return (Locations.ROAD_NODES[n] as Vector2) / Locations.MAP_PX.x)
+
+
+## 길 두 끝이 건물 문 앞인지 [시작, 끝]
+static func trip_doors(trip: Dictionary) -> Array:
+	return [trip.nodes[0] in INDOOR, trip.nodes[trip.nodes.size() - 1] in INDOOR]
 
 
 static func path_length(path: Array) -> float:
@@ -72,23 +133,32 @@ static func point_on(path: Array, d: float) -> Array:
 	return [path[0], Vector2.RIGHT]
 
 
-## t초 때의 자리: {pos, dir(걷는 방향, 서 있으면 ZERO), phase(0~1 왕복 위치)}. offset으로 주민마다 출발을 엇갈린다
-static func pose(path: Array, t: float, offset := 0.0) -> Dictionary:
+## t초 때의 자리: {pos, dir(걷는 방향, 서 있으면 ZERO), alpha(건물 안이면 0)}. offset으로 주민마다 출발을 엇갈린다
+## doors: 길 [시작, 끝]이 건물 문 앞인지. 문이면 더 오래 머물고 그동안 보이지 않는다
+static func pose(path: Array, t: float, offset := 0.0, doors := [false, false]) -> Dictionary:
 	var l := path_length(path)
 	var walk := l / SPEED
-	var cycle := 2.0 * (walk + PAUSE)
+	var rest_a := INDOOR_PAUSE if doors[0] else PAUSE
+	var rest_b := INDOOR_PAUSE if doors[1] else PAUSE
+	var cycle := 2.0 * walk + rest_a + rest_b
 	var c := fposmod(t + offset * cycle, cycle)
 	if c < walk:
 		var p: Array = point_on(path, c * SPEED)
-		return {"pos": p[0], "dir": p[1]}
+		return {"pos": p[0], "dir": p[1], "alpha": 1.0}
 	c -= walk
-	if c < PAUSE:
-		return {"pos": path[path.size() - 1], "dir": Vector2.ZERO}
-	c -= PAUSE
+	if c < rest_b:
+		return {"pos": path[path.size() - 1], "dir": Vector2.ZERO, "alpha": _door_alpha(c, rest_b) if doors[1] else 1.0}
+	c -= rest_b
 	if c < walk:
 		var p2: Array = point_on(path, l - c * SPEED)
-		return {"pos": p2[0], "dir": -(p2[1] as Vector2)}
-	return {"pos": path[0], "dir": Vector2.ZERO}
+		return {"pos": p2[0], "dir": -(p2[1] as Vector2), "alpha": 1.0}
+	c -= walk
+	return {"pos": path[0], "dir": Vector2.ZERO, "alpha": _door_alpha(c, rest_a) if doors[0] else 1.0}
+
+
+## 문 앞에서 흐려지며 들어가고, 나올 때 다시 또렷해진다
+static func _door_alpha(c: float, rest: float) -> float:
+	return clampf(maxf(1.0 - c / FADE, 1.0 - (rest - c) / FADE), 0.0, 1.0)
 
 
 ## 방향과 시간 → 걷기 시트 칸 (0부터)과 좌우 뒤집기. 서 있으면 앞모습 첫 칸

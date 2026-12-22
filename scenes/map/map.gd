@@ -392,6 +392,9 @@ func _rebuild_walkers() -> void:
 		var m := MapWalker.new()
 		m.walker_id = w.id
 		m.tapped.connect(_on_walker_tapped)
+		var trip := Walkers.trip_at(w, GameState.time_minutes)
+		m.set_meta("path", Walkers.trip_path(trip))
+		m.set_meta("doors", Walkers.trip_doors(trip))
 		_walker_layer.add_child(m)
 		_walkers[w.id] = m
 
@@ -403,11 +406,12 @@ func _update_walkers(delta: float) -> void:
 	var i := 0
 	for id in _walkers:
 		var m: MapWalker = _walkers[id]
-		var w := Walkers.get_walker(id)
-		var p := Walkers.pose(w.path, _walk_t, i * 0.37)
+		var p := Walkers.pose(m.get_meta("path"), _walk_t, i * 0.37, m.get_meta("doors"))
 		var f := Walkers.frame(p.dir, _walk_t, Walkers.step_fps(Walkers.SPEED * ms.x, h))
 		m.size = Vector2(h * 0.8, h)
-		m.position = (p.pos as Vector2) * ms - Vector2(m.size.x / 2.0, m.size.y)
+		m.position = (p.pos as Vector2) * ms.x - Vector2(m.size.x / 2.0, m.size.y)
+		m.modulate.a = p.alpha
+		m.visible = p.alpha > 0.0
 		if m.cell != f[0] or m.flip != f[1]:
 			m.cell = f[0]
 			m.flip = f[1]

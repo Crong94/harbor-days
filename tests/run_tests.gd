@@ -48,6 +48,7 @@ func _init() -> void:
 	_test_gear_help()
 	_test_sides()
 	_test_walkers()
+	_test_flat()
 	_test_kitchen()
 	_test_serving_flow()
 	_test_staff()
@@ -2362,6 +2363,52 @@ func _test_sides() -> void:
 	gs.free()
 
 
+## 해루질 (Flat, 12-22)
+func _test_flat() -> void:
+	var total := 0
+	var nakji := 0
+	for d in range(1, 201):
+		for sp in Flat.board(d):
+			total += 0 if sp.item == "" else 1
+			nakji += 1 if sp.item == "nakji" else 0
+			if Flat.kind_of(sp.item) in ["crab", "nakji"]:
+				_eq(sp.small, false, "게와 낙지는 큰 구멍")
+	_eq(total / 200.0 > 8.0 and total / 200.0 < 12.0, true, "한 번에 숨은 것 열 개쯤")
+	_eq(nakji / 200.0 > 0.3 and nakji / 200.0 < 1.2, true, "낙지는 가끔")
+	_eq(Flat.board(3, 1), Flat.board(3, 1), "같은 날 같은 번째는 같은 갯벌")
+	# 낌새: 숨은 것은 6초 안에 꼭 보이고 늘 보이지는 않는다. 빈 구멍은 끝까지 조용하다
+	for sp in Flat.board(5):
+		var on := 0
+		for k in 60:
+			on += 1 if Flat.tell_on(sp, k * 0.1) else 0
+		_eq(on > 0 and on < 60, sp.item != "", "낌새 %s" % sp.item)
+	_eq(Flat.tell_on({"item": "ge", "small": false, "phase": 0.0, "dug": true}, 2.9), false, "판 구멍은 조용")
+	_eq([Flat.in_zone(0.1, TAU - 0.2, 0.5), Flat.in_zone(1.0, TAU - 0.2, 0.5)], [true, false], "초록 칸은 한 바퀴를 넘어도 맞음")
+	_eq(range(4).map(func(h): return Flat.shell_count(h)), [0, 0, 1, 2], "호미질 맞힌 수와 조개")
+	# 낙지: 버틸 때 놓으면 잡고, 내내 누르고 있으면 놓치고, 손을 안 대면 안 잡힌다
+	var caught := 0
+	var greedy := 0
+	for k in 30:
+		for smart in [true, false]:
+			var pull := Flat.Pull.new()
+			pull.rng.seed = k
+			var r := ""
+			var n := 0
+			while r == "" and n < 900:
+				r = pull.step(1.0 / 30.0, not pull.tense if smart else true)
+				n += 1
+			caught += 1 if smart and r == "catch" else 0
+			greedy += 1 if not smart and r == "catch" else 0
+	_eq(caught, 30, "버틸 때 놓으면 낙지를 잡음")
+	_eq(greedy < 15, true, "내내 당기면 자주 놓침 (%d/30)" % greedy)
+	for a in Flat.SPOTS.size():
+		for b in a:
+			var gap: Vector2 = ((Flat.SPOTS[a] - Flat.SPOTS[b]) as Vector2) * Vector2(720, 1280)
+			_eq(absf(gap.x) >= 96.0 or absf(gap.y) >= 64.0, true, "구멍 %d, %d가 겹쳐 눌리지 않음" % [a, b])
+	for art in ["hole_shell", "hole_nakji", "ge_peek", "pit", "squirt", "homi", "nakji_arms", "splash"]:
+		_eq(ArtSlot.has_art("flat/" + art), true, "갯벌 소품 그림 " + art)
+
+
 ## 지도 위 걷는 주민 (Walkers)
 func _test_walkers() -> void:
 	var path := [Vector2(0.0, 0.0), Vector2(0.06, 0.0)]
@@ -2377,7 +2424,20 @@ func _test_walkers() -> void:
 	_eq(Walkers.frame(Vector2.ZERO, 3.0), [0, false], "서 있으면 앞모습")
 	_eq(Walkers.frame(Vector2.LEFT, 0.0), [4, true], "왼쪽은 옆모습 뒤집기")
 	_eq(Walkers.frame(Vector2.UP, 0.0)[0] in [2, 3], true, "위로 가면 뒷모습")
-	_eq(Walkers.active(6 * 60).map(func(w): return w.id), ["mansu"], "새벽엔 만수만")
+	_eq(Walkers.active(5 * 60).map(func(w): return w.id), ["mansu"], "이른 새벽엔 만수만")
+	# 12-22: 가게 주인은 문 연 동안 안에, 거리는 늘 북적이고 멀리까지 다닌다
+	var wf := {"first_guest_done": true, "met_haesol": true}
+	for m in range(8 * 60, 19 * 60, 30):
+		_eq(Walkers.active(m, wf).any(func(w): return w.id in ["junho", "gyeongja", "bokja"]), false, "%s 가게 주인은 가게 안" % Bus.clock(m))
+	for m in range(7 * 60, 20 * 60, 30):
+		_eq(Walkers.active(m, wf).size() >= 4, true, "%s 길에 네 명 넘게" % Bus.clock(m))
+	for w in Walkers.LIST:
+		for tr in w.trips:
+			_eq((tr.nodes as Array).all(func(n): return Locations.ROAD_NODES.has(n)), true, "%s 들르는 곳은 길 갈림점" % w.id)
+			_eq(Walkers.path_length(Walkers.trip_path(tr)) > 0.2, true, "%s 걷는 반경이 넓음 %s" % [w.id, tr.nodes])
+	var dp := Walkers.pose(path, walk + Walkers.INDOOR_PAUSE / 2.0, 0.0, [false, true])
+	_eq(dp.alpha, 0.0, "문 앞이 끝이면 안에 들어가 안 보임")
+	_eq(Walkers.pose(path, walk + Walkers.INDOOR_PAUSE + 0.1, 0.0, [false, true]).alpha, 1.0, "다시 나와 걷는다")
 	_eq(Walkers.active(23 * 60).is_empty(), true, "밤엔 아무도 없음")
 	var all_have := true
 	for w in Walkers.LIST:
@@ -3474,7 +3534,8 @@ func _test_1126() -> void:
 	var road_pts := Locations.ROAD_NODES.values().map(func(v): return (v as Vector2) / Locations.MAP_PX)
 	_eq(Locations.route("lookout", "cave").all(func(p): return p in road_pts), true, "걷는 길의 점은 모두 길 갈림점")
 	for wk in Walkers.LIST:
-		_eq((wk.path as Array).all(func(p): return p.x > 0.0 and p.x < 1.0 and p.y > 0.0 and p.y < 1.0), true, "%s 걷는 길은 지도 안" % wk.id)
+		for tr in wk.trips:
+			_eq(Walkers.trip_nodes(tr).all(func(n): return Locations.ROAD_NODES.has(n)), true, "%s 걷는 길은 길 위" % wk.id)
 	# 순덕 할머니: 닭장 부탁(Coop.QUESTS)과 마을 사람 부탁이 겹치지 않는다 (12-03)
 	var sg = load("res://scripts/autoload/game_state.gd").new()
 	sg.day = 4
