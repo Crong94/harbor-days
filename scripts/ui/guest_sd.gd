@@ -324,6 +324,10 @@ func _draw() -> void:
 
 ## 손님 이름 → 그림 id. 이름 없는 손님 그림이 있으면 그것, 없으면 주민 그림으로 대신
 static func face_for(name: String, i := 0) -> String:
+	# 단골로 온 마을 사람은 자기 얼굴로 (12-22: 순덕 할머니 이름표가 청년 머리 위에 떴다)
+	var own := id_for(name)
+	if has_sheet(own):
+		return own
 	var id: String = GUEST_FACES.get(name, NAMELESS[absi(hash(name) + i) % NAMELESS.size()])
 	if GuestSD.has_sheet(id):
 		return id

@@ -5,7 +5,7 @@ extends Control
 
 const NEXT_SCENE := "res://scenes/prologue/resignation.tscn"
 const MAP_SCENE := "res://scenes/map/map.tscn"
-const VERSION := "v0.5"
+const VERSION := "v0.6"
 
 var _bg: TextureRect
 var _bottom: VBoxContainer

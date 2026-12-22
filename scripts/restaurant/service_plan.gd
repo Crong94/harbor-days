@@ -147,7 +147,9 @@ static func auto_plan(gs: Object, plan: Dictionary) -> void:
 
 ## 오늘 단골로 올 사람들 (친밀도 하트 하나 이상, 날짜로 정해진다)
 static func regulars(gs: Object) -> Array:
-	var cands: Array = Friends.PEOPLE.keys().filter(func(n): return Friends.hearts(Friends.points(gs, n)) >= 1)
+	# 오늘 특별 손님으로 오는 사람은 단골로 또 오지 않는다 (12-22)
+	var vip := str(Vip.on_day(gs.flags, int(gs.day)).get("name", ""))
+	var cands: Array = Friends.PEOPLE.keys().filter(func(n): return n != vip and Friends.hearts(Friends.points(gs, n)) >= 1)
 	if cands.is_empty():
 		return []
 	var rng := RandomNumberGenerator.new()
@@ -236,9 +238,25 @@ static func settle(kind: String, base_price: int, quality: String, quick: bool, 
 ## 단골이 앉을 때와 먹고 갈 때 하는 말
 static func regular_line(name: String, served: bool) -> String:
 	var call: String = Friends.person(name).get("call", name)
-	if served:
-		return "%s: 역시 여기가 제일이네." % call
-	return "%s: 오늘은 좀 바쁘네." % call
+	var says: Array = REGULAR_SAYS.get(name, ["잘 먹고 가요.", "오늘은 바쁜가 봐요. 다음에 올게요."])
+	return "%s: %s" % [call, says[0 if served else 1]]
+
+
+## 단골이 가면서 하는 말 [잘 먹었을 때, 기다리다 갈 때] (12-22: 모두 똑같은 말을 해서 사람마다 자기 말투로)
+const REGULAR_SAYS := {
+	"최순덕": ["간이 딱 맞네. 잘 먹고 가네여.", "오늘은 손이 모자라는갑네. 나중에 오겄어."],
+	"박만수": ["...묵을 만하네. 또 오께.", "...바쁜갑네. 고마 간다."],
+	"이준호": ["형, 오늘도 최고였어요!", "형 바쁘네요. 다음에 올게요."],
+	"문경자": ["밥값이 안 아깝네. 또 올게.", "기다리다 배 다 꺼졌네. 다음에 올게."],
+	"김복자": ["맛 좋네. 우리 집 손님 다 뺏기겠다.", "손님은 기다리게 하모 안 된다. 내 간다."],
+	"오용팔": ["캬, 생선이 살아 있네. 또 온다!", "어이쿠, 경매 시간 다 됐네. 간다!"],
+	"정태식": ["오늘도 잘 먹었습니다. 마을 자랑이에요.", "바쁘신가 봅니다. 다음에 오겠습니다."],
+	"김해솔": ["아저씨, 배 터질 것 같아요!", "아저씨, 저 숙제하러 갈게요."],
+	"정민혁": ["하루 피로가 다 풀리네요.", "수업 준비가 있어서 먼저 가 볼게요."],
+	"한서윤": ["생선 상태가 정말 좋네요. 잘 먹었어요.", "연구소에 다시 들어가 봐야 해서요."],
+	"윤미자": ["아유, 잘 먹었어. 민박 손님들도 보낼게.", "민박 비워 두고 와서 이만 가야겠네."],
+	"서지우": ["여기 오길 잘했어요. 잘 먹었어요.", "오늘은 자리가 바쁘네요. 또 올게요."],
+}
 
 
 ## 영업 중 할 일 안내 (화면 위 한 줄). logic은 DiningLogic
@@ -247,17 +265,17 @@ static func hint(logic) -> String:
 		return "그 요리를 시킨 손님을 눌러요"
 	for gi in logic.guests.size():
 		if logic.wants_order(gi) and not logic.order_reserved(gi):
-			return "\"주문\" 말풍선을 눌러 주문을 받아요"
+			return "\"주문\" 말풍선을 눌러요"
 	if not logic.pass_dishes.is_empty():
-		return "픽업대 접시를 눌러 날라요"
+		return "노란 카드를 눌러 음식을 날라요"
 	if not logic.dirty.is_empty() and not logic.schedule.is_empty():
-		return "동전을 눌러 계산하고 치워야 손님이 앉아요"
+		return "동전을 눌러 자리를 치워요"
 	for g in logic.guests:
 		if g.state == DiningLogic.GuestState.SEATED:
-			return "세라가 만드는 중이에요. 다 되면 픽업대에 나와요"
+			return "세라가 요리하고 있어요"
 	if not logic.schedule.is_empty():
-		return "잠시 한가해요. 곧 다음 손님들이 와요"
-	return "손님을 기다려요"
+		return "곧 다음 손님들이 와요"
+	return "손님이 다 먹으면 문을 닫아요"
 
 
 ## 정산에 덧붙일 줄: 하트와 화남(이유별), 인기 요리, 손님 종류, 단골 한마디
@@ -270,7 +288,7 @@ static func ledger_lines(result: Dictionary) -> Array:
 	if not angry.is_empty():
 		var p := angry.filter(func(a): return a.reason == "pass").size()
 		var o := angry.filter(func(a): return a.reason == "order").size()
-		line += " · 화나서 간 손님 %d (주문을 늦게 받아서 %d, 접시를 안 날라서 %d, 굽기가 늦어서 %d)" % [angry.size(), o, p, angry.size() - p - o]
+		line += ", 화나서 간 손님 %d (주문이 늦어서 %d, 접시를 안 날라서 %d, 요리가 늦어서 %d)" % [angry.size(), o, p, angry.size() - p - o]
 	out.append(line)
 	var count := {}
 	for x in served:

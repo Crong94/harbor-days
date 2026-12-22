@@ -7,15 +7,15 @@ extends RefCounted
 
 const REP := 1
 const ALL_BONUS := 5000
-const FAST_ORDER := 10.0 # "주문을 빨리 받기": 앉고 이 초 안에
+const FAST_ORDER := 8.0 # "주문을 빨리 받기": 앉고 이 초 안에. 12-22에 목표를 모두 조임 (tools/goal_balance.gd: 알아채는 데 2.5초 걸려도 사흘에 이틀은 별 셋이었다)
 
 ## 화면 위 칩에 쓰는 짧은 이름 (진행은 옆에 숫자로)
 const SHORT := {
 	"hearts": "하트",
 	"combo": "하트 잇기",
-	"no_angry": "화난 손님 없이",
+	"no_angry": "화난 손님 0",
 	"perfect": "노릇노릇",
-	"fast_order": "주문 10초 안에",
+	"fast_order": "주문 8초 안",
 	"gourmet": "미식가 하트",
 	"regular": "단골 하트",
 }
@@ -25,7 +25,7 @@ const TEXTS := {
 	"combo": "하트 %d번 잇기",
 	"no_angry": "화난 손님 없이",
 	"perfect": "노릇노릇 %d접시",
-	"fast_order": "주문은 10초 안에",
+	"fast_order": "주문은 8초 안에",
 	"gourmet": "미식가 모두 하트",
 	"regular": "단골 모두 하트",
 }
@@ -42,11 +42,11 @@ static func pick(day: int, schedule: Array) -> Array:
 	for s in schedule:
 		kinds[s.get("kind", "normal")] = true
 	var week := clampi((day - 1) / 7, 0, 3) # 주마다 조금씩 어렵게
-	var out := [_make("hearts", maxi(3, int(roundf(n * (0.45 + 0.04 * week)))))]
+	var out := [_make("hearts", maxi(3, int(roundf(n * (0.55 + 0.04 * week)))))]
 	var pool := [
-		_make("combo", mini(3 + week, maxi(2, n / 2))),
+		_make("combo", mini(4 + week, maxi(2, int(n * 0.6)))),
 		_make("no_angry", 0),
-		_make("perfect", maxi(2, int(roundf(n * 0.6)))),
+		_make("perfect", maxi(2, int(roundf(n * 0.75)))),
 		_make("fast_order", 0),
 	]
 	for k in ["gourmet", "regular"]:

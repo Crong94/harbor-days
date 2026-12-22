@@ -68,9 +68,9 @@ static func recipe_open(grade: int, recipe_id: String) -> bool:
 	return grade >= int(RECIPE_GRADE.get(recipe_id, 1))
 
 
-## 이 등급에서 새로 열리는 것 (장부와 이야기 끝 안내에 쓴다). ["메뉴 구이 + 2가지", "연구: 마늘양념구이, 깻잎말이 튀김", "특별 손님: 도윤재"]
+## 이 등급에서 새로 열리는 것 (장부와 이야기 끝 안내에 쓴다). ["구이 말고 메뉴 2가지", "연구: 마늘양념구이, 깻잎말이 튀김", "특별 손님: 도윤재"]
 static func perks(grade: int) -> Array:
-	var out := ["메뉴 구이 + %d가지" % menu_cap(grade)]
+	var out := ["구이 말고 메뉴 %d가지" % menu_cap(grade)]
 	var rec := PackedStringArray()
 	for id in RECIPE_GRADE:
 		if int(RECIPE_GRADE[id]) == grade and grade > 1:

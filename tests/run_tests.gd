@@ -3276,6 +3276,35 @@ func _test_dining_fun() -> void:
 	_run_dining(lazy, false)
 	_eq(ServiceGoals.stars(lazy.goals, lazy), 0, "가만히 있으면 별 없음")
 	_eq(ServiceGoals.progress({"id": "no_angry", "goal": 0}, lazy).failed, true, "화난 손님이 있으면 그 목표는 실패")
+	# 12-22 목표 조임: 빠른 손은 별이 많고 느린 손은 적다 (열두 날)
+	var star := {}
+	for react in [0.4, 3.5]:
+		star[react] = 0
+		for day in range(3, 15):
+			var q := DiningLogic.new()
+			q.setup(day, _fish_box(14), ["손님"])
+			var qt := 0.0
+			while not q.is_over() and qt < 300.0:
+				q.autoplay(1.0 / 20.0, 0.35, react < 1.0, react)
+				q.update(1.0 / 20.0)
+				qt += 1.0 / 20.0
+			star[react] += ServiceGoals.stars(q.goals, q)
+	_eq(star[0.4] >= star[3.5] + 10, true, "빠르면 별이 훨씬 많음 (%d vs %d)" % [star[0.4], star[3.5]])
+	# 단골은 저마다 다른 말을 하고, 오늘 특별 손님은 단골로 또 오지 않는다
+	var said := {}
+	for who in Friends.PEOPLE:
+		_eq(ServicePlan.REGULAR_SAYS.has(who), true, "%s 단골 말" % who)
+		said[ServicePlan.REGULAR_SAYS.get(who, [""])[0]] = true
+	_eq(said.size(), Friends.PEOPLE.size(), "단골 말이 겹치지 않음")
+	var rg = load("res://scripts/autoload/game_state.gd").new()
+	rg.day = 24
+	rg.friendship = {"최순덕": 60, "박만수": 60}
+	rg.flags["vip_plan"] = {"day": 24, "name": "박만수", "fish": "bolak"}
+	_eq(ServicePlan.regulars(rg).has("박만수"), false, "특별 손님은 단골로 또 오지 않음")
+	rg.free()
+	# 단골로 온 마을 사람은 자기 얼굴
+	_eq(GuestSD.face_for("최순덕"), "sundeok", "순덕 할머니 얼굴")
+	_eq(GuestSD.face_for("낚시꾼"), "guest_fisher", "이름 없는 손님 얼굴은 그대로")
 	# 하트 잇기가 끊기면 알림
 	var cb := DiningLogic.new()
 	cb.guests = [mk.call(0, 0)]
