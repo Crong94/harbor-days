@@ -504,6 +504,8 @@ func _build_ledger() -> void:
 	_ledger_detail = UiKit.vbox(UiKit.SPACE_SM)
 	_ledger_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dscroll.add_child(_ledger_detail)
+	# 내역이 짧으면 창도 짧게
+	_ledger_detail.minimum_size_changed.connect(func(): dscroll.custom_minimum_size.y = clampf(_ledger_detail.get_combined_minimum_size().y, 120.0, 520.0))
 	dscroll.hide()
 	v.add_child(dscroll)
 	var fold := UiKit.action("내역 보기", "secondary", true)
@@ -573,7 +575,11 @@ func _build_staff_panel() -> void:
 	var close := UiKit.action("닫기", "secondary")
 	close.pressed.connect(func():
 		_staff_panel.hide()
-		_ledger.show())
+		if step == Step.LEDGER:
+			_ledger.show()
+		else:
+			_fill_plan() # 문 열기 전 메뉴판에서 열었다
+			_plan_panel.show())
 	v.add_child(close)
 	_staff_panel.hide()
 
@@ -593,6 +599,8 @@ func _open_staff() -> void:
 		_staff_list.add_child(_staff_card(id, slots, used))
 	_staff_scroll.custom_minimum_size.y = minf(StaffDB.LIST.size() * 133.0, 800.0)
 	_ledger.hide()
+	if _plan_panel:
+		_plan_panel.hide()
 	if not _staff_panel.visible:
 		_staff_panel.show()
 		UiKit.fade_in(_staff_panel, 0.2)
@@ -999,10 +1007,19 @@ func _fill_plan() -> void:
 		ServicePlan.enforce_cap(plan, GameState.inventory, GameState.flags, ShopGrade.menu_cap(ShopGrade.current(GameState)), GameState.day)
 		_plan_panel.hide()
 		_open_doors())
-	_plan_body.add_child(go)
+	# 오늘 메뉴와 손님을 보고 알바도 여기서 정한다 (일당은 마감 때 나간다)
+	var foot := UiKit.hbox(UiKit.SPACE_MD)
+	var crew := UiKit.action("알바 %d/%d" % [StaffDB.count(GameState.staff), StaffDB.slots(GameState.reputation)], "secondary")
+	crew.pressed.connect(_open_staff)
+	foot.add_child(crew)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(go)
+	_plan_body.add_child(foot)
 
 
 const PLAN_CARD_H := 224.0
+## 요리 갈래마다 나오는 빠르기 (DiningLogic.STYLE_TIME). 보통인 구이, 튀김은 적지 않는다
+const PACE_TEXT := {"raw": " · 금방 돼요", "soup": " · 오래 끓여요", "braise": " · 오래 졸여요"}
 const TANK_CARD_H := 176.0
 
 
@@ -1100,6 +1117,7 @@ func _plan_card(plan: Dictionary, fid: String) -> Button:
 		var n := Menu.plates(d, GameState.produce, GameState.seafood, Pantry.reserve_for(GameState))
 		bad = n < list.size()
 		note = "재료가 %d접시뿐" % n if bad else note
+	note += str(PACE_TEXT.get(SpecialGuest.style_of(d), "")) if not bad else ""
 	var pl := UiKit.text(note if chosen else "안 고르면 %s" % ServicePlan.dish_name(d), "label", UiKit.DANGER if bad and chosen else UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
 	pl.add_theme_font_size_override("font_size", 19)
 	v.add_child(pl)
@@ -1145,7 +1163,7 @@ func _price_text(d: String, list: Array) -> String:
 
 ## "5,000원 · 무 1 (3접시)"
 func _dish_note(d: String, list: Array) -> String:
-	var t := _price_text(d, list)
+	var t: String = _price_text(d, list) + str(PACE_TEXT.get(SpecialGuest.style_of(d), ""))
 	if Menu.RECIPES.has(d):
 		if Menu.recipe(d).get("fresh", false):
 			t += " · 오늘 잡은 것만"

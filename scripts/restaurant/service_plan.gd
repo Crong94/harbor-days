@@ -164,7 +164,7 @@ static func regulars(gs: Object) -> Array:
 
 ## 손님 예상: {"guests": [최소, 최대], "fish": 아이스박스 생선 수, "note": 한 줄}
 static func forecast(gs: Object) -> Dictionary:
-	var vis := Bus.visitors(gs.reputation, gs.day, gs.flags)
+	var vis := Bus.visitors(gs.reputation, gs.day, gs.flags) + PetDB.extra_guests(gs) + DiningLogic.guests_of_grade(ShopGrade.current(gs))
 	var lo := DiningLogic.GUESTS_MIN + vis
 	var hi := DiningLogic.GUESTS_MAX + vis
 	var fish: int = gs.inventory.size()
@@ -266,10 +266,13 @@ static func hint(logic) -> String:
 	for gi in logic.guests.size():
 		if logic.wants_order(gi) and not logic.order_reserved(gi):
 			return "\"주문\" 말풍선을 눌러요"
-	if not logic.pass_dishes.is_empty():
+	if logic.pass_dishes.any(func(gi): return not logic._dish_reserved(gi)):
 		return "노란 카드를 눌러 음식을 날라요"
-	if not logic.dirty.is_empty() and not logic.schedule.is_empty():
+	if logic.dirty.keys().any(func(st): return not logic._seat_reserved(st)) and not logic.schedule.is_empty():
 		return "동전을 눌러 자리를 치워요"
+	for gi in logic.guests.size():
+		if logic.wants_water(gi) and not logic.water_reserved(gi):
+			return "오래 기다린 손님을 눌러 물을 드려요"
 	for g in logic.guests:
 		if g.state == DiningLogic.GuestState.SEATED:
 			return "세라가 요리하고 있어요"

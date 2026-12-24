@@ -71,6 +71,8 @@ static func recipe_open(grade: int, recipe_id: String) -> bool:
 ## 이 등급에서 새로 열리는 것 (장부와 이야기 끝 안내에 쓴다). ["구이 말고 메뉴 2가지", "연구: 마늘양념구이, 깻잎말이 튀김", "특별 손님: 도윤재"]
 static func perks(grade: int) -> Array:
 	var out := ["구이 말고 메뉴 %d가지" % menu_cap(grade)]
+	if DiningLogic.guests_of_grade(grade) > 0:
+		out.append("저녁 손님이 처음보다 %d명 더 와요" % DiningLogic.guests_of_grade(grade))
 	var rec := PackedStringArray()
 	for id in RECIPE_GRADE:
 		if int(RECIPE_GRADE[id]) == grade and grade > 1:

@@ -14,7 +14,7 @@ const SHORT := {
 	"hearts": "하트",
 	"combo": "하트 잇기",
 	"no_angry": "화난 손님 0",
-	"perfect": "노릇노릇",
+	"perfect": "딱 맞게 요리",
 	"fast_order": "주문 8초 안",
 	"gourmet": "미식가 하트",
 	"regular": "단골 하트",
@@ -24,7 +24,7 @@ const TEXTS := {
 	"hearts": "하트 %d개",
 	"combo": "하트 %d번 잇기",
 	"no_angry": "화난 손님 없이",
-	"perfect": "노릇노릇 %d접시",
+	"perfect": "딱 맞게 %d접시",
 	"fast_order": "주문은 8초 안에",
 	"gourmet": "미식가 모두 하트",
 	"regular": "단골 모두 하트",
@@ -42,7 +42,7 @@ static func pick(day: int, schedule: Array) -> Array:
 	for s in schedule:
 		kinds[s.get("kind", "normal")] = true
 	var week := clampi((day - 1) / 7, 0, 3) # 주마다 조금씩 어렵게
-	var out := [_make("hearts", maxi(3, int(roundf(n * (0.55 + 0.04 * week)))))]
+	var out := [_make("hearts", maxi(3, int(roundf(n * (0.65 + 0.03 * week)))))]
 	var pool := [
 		_make("combo", mini(4 + week, maxi(2, int(n * 0.6)))),
 		_make("no_angry", 0),

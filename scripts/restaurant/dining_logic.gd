@@ -48,6 +48,15 @@ const LATE := 0.8 # 참는 시간의 이 비율을 넘겨 받으면 팁이 없�
 const EAT_TIME := 6.0
 const WALK_SPEED := 0.42 # 주인공, 서빙 알바 걷는 속도 (그림 비율/초)
 const GUEST_SPEED := 0.4
+## 2026-12-24 개편 (손이 빠르면 늘 별 셋, 등급이 올라도 손님 수가 그대로, 주문을 받고 나면 기다리는 손님에게 해 줄 일이 없었다)
+const TRAY_MAX := 2 # 쟁반 하나에 두 접시까지. 다 된 접시를 이어 누르면 한 번에 들고 나간다
+const WATER_RELIEF := 6.0 # 기다리는 손님에게 물 한 잔: 기다림이 이만큼 줄어든다 (초). 한 무리에 한 번
+const WATER_FROM := 0.3 # 참는 시간의 이 비율을 넘게 기다린 손님부터 물을 반긴다
+## 요리 갈래마다 걸리는 시간 (COOK_TIME의 배). 회는 금방, 국물은 오래. 무엇을 먼저 만들지 고르게 한다
+const STYLE_TIME := {"raw": 0.6, "fry": 0.9, "grill": 1.0, "braise": 1.2, "soup": 1.3}
+## 식당 등급마다 더 오는 동네 손님 (ShopGrade 1~6)
+const GRADE_GUESTS := [0, 1, 2, 3, 4, 5]
+const CALM_SKIP := 1.0 # 홀에 아무도 없고 치울 것도 없이 이만큼 지나면 다음 손님을 당겨 부른다 (초)
 const HELPER_AUTO := [0.3, 1.3] # 주방 알바는 다 익고 이 사이에 담는다 (거의 노릇노릇)
 
 ## 2026-11-18 식당 4안 (회사 PC 그림 세션 확정, Shop4): 빈 바탕 shop4/bg_night (982x1602)에 가구를 낱장으로 얹는다.
@@ -185,6 +194,13 @@ var regular_names: Array = []
 var angry_list: Array = [] # 화나서 간 손님 {"guest", "kind", "reason"}
 var events: Array = [] # 화면 연출용 한 번짜리 알림 {type, ...}
 var goals: Array = [] # 오늘 목표 셋 (ServiceGoals.pick)
+var more_guests := 0 # 등급 덕에 더 오는 동네 손님 (setup 전에 넣는다. guests_of_grade)
+var _calm := 0.0
+
+
+## 그 등급에 더 오는 동네 손님 수
+static func guests_of_grade(grade: int) -> int:
+	return int(GRADE_GUESTS[clampi(grade, 1, GRADE_GUESTS.size()) - 1])
 
 
 ## 오늘 손님 명단. 날짜로 정해져서 같은 날은 늘 같다.
@@ -196,7 +212,7 @@ func setup(day: int, inv: Array, names: Array, visitors := 0) -> void:
 	_rng.seed = hash("자리-%d" % day)
 	_fry_rng.seed = hash("튀김-%d" % day)
 	raw_left = DayFlow.raw_guests(day)
-	var locals := maxi(1, rng.randi_range(GUESTS_MIN, GUESTS_MAX))
+	var locals := maxi(1, rng.randi_range(GUESTS_MIN, GUESTS_MAX)) + more_guests
 	schedule.clear()
 	_group_cluster.clear()
 	wave = -1
@@ -272,6 +288,22 @@ func update(dt: float) -> void:
 	_wait(dt)
 	_walk_player(dt)
 	_walkers_step(dt)
+	_skip_calm(dt)
+
+
+## 홀이 텅 비고 치울 것도 없으면 다음 몰림을 당긴다 (멍하니 기다리는 시간을 없앤다)
+func _skip_calm(dt: float) -> void:
+	var busy: bool = schedule.is_empty() or not dirty.is_empty() or _task_count() > 0 or _active_count() > 0 or not player_path.is_empty()
+	if busy or float(schedule[0].t) - time < 2.5:
+		_calm = 0.0
+		return
+	_calm += dt
+	if _calm < CALM_SKIP:
+		return
+	_calm = 0.0
+	var pull := float(schedule[0].t) - time - 1.5
+	for s in schedule:
+		s.t = float(s.t) - pull
 
 
 # ─── 한가함 재기 ────────────────────────────────────
@@ -290,13 +322,16 @@ func idle() -> bool:
 	for g in guests:
 		if g.state == GuestState.SEATED and not g.get("ordered", true):
 			return false
+	for gi in guests.size():
+		if wants_water(gi):
+			return false
 	return true
 
 
 # ─── 주방 ───────────────────────────────────────────
 
-static func cook_time(size_cm: float) -> float:
-	return COOK_TIME + maxf(0.0, size_cm - 15.0) * COOK_PER_CM
+static func cook_time(size_cm: float, dish := "grill") -> float:
+	return (COOK_TIME + maxf(0.0, size_cm - 15.0) * COOK_PER_CM) * float(STYLE_TIME.get(SpecialGuest.style_of(dish), 1.0))
 
 
 ## 화구 위 접시의 익은 정도: 0~1 굽는 중, 1부터 다 익음. 노릇노릇 구간은 1 ~ 1 + GOLD/total
@@ -309,6 +344,8 @@ static func quality_at(c: Dictionary) -> String:
 	var over := float(c.t) - float(c.total)
 	if over < 0.0:
 		return ""
+	if c.get("raw", false):
+		return "perfect" if over <= GOLD else "good" # 회는 타지 않는다. 늦으면 덜 싱싱할 뿐
 	if over >= BURN:
 		return "burnt" # 픽업대가 꽉 차서 화구 위에 오래 있던 것 (12-01: 자리가 나는 순간 "good"으로 나가던 것을 고침)
 	return "perfect" if over <= GOLD else "good"
@@ -319,7 +356,8 @@ func _cook(dt: float) -> void:
 		var gi: int = queue.pop_front()
 		var used := cooking.map(func(c): return c.burner)
 		var b := 0 if not used.has(0) else 1
-		cooking.append({"guest": gi, "t": 0.0, "total": cook_time(guests[gi].size) * cook_mult, "burner": b,
+		cooking.append({"guest": gi, "t": 0.0, "total": cook_time(guests[gi].size, guests[gi].get("dish", "grill")) * cook_mult, "burner": b,
+			"raw": SpecialGuest.style_of(guests[gi].get("dish", "grill")) == "raw",
 			"auto": _rng.randf_range(HELPER_AUTO[0], HELPER_AUTO[1])})
 		events.append({"type": "cook", "guest": gi, "burner": b})
 	for c in cooking:
@@ -334,7 +372,7 @@ func _cook(dt: float) -> void:
 	# 너무 오래 두면 탄다: 타면 저절로 내린다 (자리가 없으면 화구 위에서 기다린다)
 	for c in cooking.duplicate():
 		if float(c.t) - float(c.total) >= BURN and sera_free():
-			_to_pass(c, "burnt")
+			_to_pass(c, quality_at(c))
 	_sera_step(dt)
 
 
@@ -398,7 +436,8 @@ const MAX_TASKS := 3
 const HELPER_HOME := Vector2(140 / W, 496 / H) # 서빙 알바가 기다리는 자리 (주인공 왼쪽)
 
 var selected := -1 # 고른 접시 (주문한 guest index). 아직 내놓는 자리에 있다
-var tasks: Array = [] # 줄 선 일 [{type: "serve", dish} / {type: "clear", seat}]
+var tray: Array = [] # 쟁반에 더 얹은 접시 (guest index). holding을 내고 나면 이어서 낸다
+var tasks: Array = [] # 줄 선 일 [{type: "serve", dish} / {type: "order", guest} / {type: "water", guest} / {type: "clear", seat}]
 var task := {} # 지금 하는 일
 var dirty := {} # 다 먹고 간 자리 {seat: 생긴 시각}. 치우기 전엔 손님이 못 앉는다
 var carrying_dirty := false # 치운 그릇을 들고 돌아가는 중
@@ -495,6 +534,57 @@ func _order_target(gi: int) -> int:
 	return -1
 
 
+## 물 한 잔을 반길 손님인가: 주문하고 한참 기다리는데 접시가 아직 안 나왔고, 물을 받은 적이 없다
+func wants_water(gi: int) -> bool:
+	if gi < 0 or gi >= guests.size():
+		return false
+	var g: Dictionary = guests[gi]
+	return g.state == GuestState.SEATED and g.get("ordered", true) and not g.get("water", false) and not pass_dishes.has(gi) \
+		and sera_dish != gi and not _dish_reserved(gi) and float(g.wait) >= float(g.get("patience", PATIENCE)) * WATER_FROM
+
+
+## 그 손님(무리)에게 물을 갖다주는 일이 벌써 줄에 있나
+func water_reserved(gi: int) -> bool:
+	return (tasks + [task]).any(func(t): return t.get("type", "") == "water" and not t.get("back", false) and _same_group(int(t.guest), gi))
+
+
+func _same_group(a: int, b: int) -> bool:
+	return int(guests[a].get("group", -a - 1)) == int(guests[b].get("group", -b - 1))
+
+
+## 물 한 잔 갖다주러 간다. "ok", "none", "going", "full"
+func water_at(gi: int) -> String:
+	if not wants_water(gi):
+		return "none"
+	if water_reserved(gi):
+		return "going"
+	if _task_count() >= MAX_TASKS:
+		return "full"
+	tasks.append({"type": "water", "guest": gi})
+	events.append({"type": "queued_water", "guest": gi})
+	return "ok"
+
+
+## 같이 온 무리 모두 한 잔씩
+func _give_water(gi: int) -> void:
+	for k in guests.size():
+		var g: Dictionary = guests[k]
+		if _same_group(k, gi) and g.state == GuestState.SEATED and g.get("ordered", true) and not g.get("water", false):
+			g.water = true
+			g.wait = maxf(0.0, float(g.wait) - WATER_RELIEF)
+			events.append({"type": "water", "guest": k})
+
+
+## 화구를 기다리는 주문을 맨 앞으로 (세라가 다음에 만든다). 이미 맨 앞이면 false
+func rush(gi: int) -> bool:
+	if queue.find(gi) <= 0:
+		return false
+	queue.erase(gi)
+	queue.push_front(gi)
+	events.append({"type": "priority", "guest": gi})
+	return true
+
+
 ## 지저분한 자리를 치우러 간다
 func clear_seat(seat: int) -> bool:
 	if not dirty.has(seat) or _seat_reserved(seat) or _task_count() >= MAX_TASKS:
@@ -565,6 +655,10 @@ func autoplay(dt: float, delay: float, smart: bool, react := 0.0) -> void:
 			best = gi
 	if best >= 0 and order_at(best) == "ok":
 		return
+	if smart:
+		for gi in guests.size():
+			if wants_water(gi) and noticed.call("water%d" % gi) and water_at(gi) == "ok":
+				return
 	if not schedule.is_empty():
 		for seat in dirty:
 			if noticed.call("dirty%d-%d" % [seat, guests.size()]) and not _seat_reserved(seat) and clear_seat(seat):
@@ -577,11 +671,11 @@ func _waiting_dish(gi: int) -> bool:
 
 
 func _task_count() -> int:
-	return tasks.size() + (0 if task.is_empty() else 1)
+	return tasks.size() + (0 if task.is_empty() else 1) + tray.size()
 
 
 func _dish_reserved(gi: int) -> bool:
-	if holding == gi or walkers.any(func(w): return w.dish == gi or (w.task.get("type", "") == "serve" and int(w.task.dish) == gi)):
+	if holding == gi or tray.has(gi) or walkers.any(func(w): return w.dish == gi or (w.task.get("type", "") == "serve" and int(w.task.dish) == gi)):
 		return true
 	if task.get("type", "") == "serve" and int(task.dish) == gi and not task.get("back", false):
 		return true
@@ -697,7 +791,7 @@ func _task_seat(t: Dictionary) -> int:
 	match t.type:
 		"clear":
 			return int(t.seat)
-		"order":
+		"order", "water":
 			return int(guests[t.guest].seat)
 	return int(guests[t.dish].seat)
 
@@ -733,6 +827,16 @@ func _walk_player(dt: float) -> void:
 		else:
 			_finish_task(task)
 			var seat := _task_seat(task)
+			# 쟁반에 한 접시 더 있으면 그 손님에게 바로
+			while not tray.is_empty():
+				var more: int = tray.pop_front()
+				if guests[more].state != GuestState.SEATED:
+					continue
+				holding = more
+				task = {"type": "serve", "dish": more}
+				player_path = _path_between(seat, guests[more].seat)
+				events.append({"type": "chain", "seat": guests[more].seat})
+				return
 			# 이어 하기: 손이 비었으면 바로 다음 일로 (서빙은 그 자리에서 픽업대로 곧장 간다. 접시가 아직이면 홀 자리에서 기다린다)
 			while not carrying_dirty and not tasks.is_empty():
 				if tasks[0].type == "serve" and not _dish_ready(int(tasks[0].dish)):
@@ -767,6 +871,12 @@ func _start_task(t: Dictionary, from_seat := -1) -> bool:
 				t["back"] = true
 				return false
 			player_path = _path_between(from_seat, t.seat) if from_seat >= 0 else _path_to_guest(player, t.seat)
+		"water":
+			var gi: int = t.guest
+			if guests[gi].state != GuestState.SEATED:
+				t["back"] = true
+				return false
+			player_path = _path_between(from_seat, guests[gi].seat) if from_seat >= 0 else _path_to_guest(player, guests[gi].seat)
 		"serve":
 			var gi: int = t.dish
 			if guests[gi].state != GuestState.SEATED:
@@ -786,17 +896,32 @@ func _start_task(t: Dictionary, from_seat := -1) -> bool:
 ## 픽업대 앞에 닿았다: 접시를 들고 손님에게. 그사이 손님이 갔으면 홀 자리로
 func _pick_up(t: Dictionary) -> void:
 	var gi: int = t.dish
-	if sera_dish == gi and guests[gi].state == GuestState.SEATED:
-		return # 세라가 들고 오는 중: 픽업대 앞에서 기다린다
+	if holding != gi:
+		if sera_dish == gi and guests[gi].state == GuestState.SEATED:
+			return # 세라가 들고 오는 중: 픽업대 앞에서 기다린다
+		if not pass_dishes.has(gi) or guests[gi].state != GuestState.SEATED:
+			t.erase("pick")
+			t["back"] = true
+			player_path = _path_from_pass(player_home())
+			return
+		pass_dishes.erase(gi)
+		holding = gi
+		events.append({"type": "take", "guest": gi})
+	# 이어 누른 다른 접시도 쟁반에 같이 얹는다. 세라가 들고 오는 중이면 받아서 간다
+	for nx in tasks.duplicate():
+		if tray.size() >= TRAY_MAX - 1:
+			break
+		if nx.type != "serve" or guests[nx.dish].state != GuestState.SEATED:
+			continue
+		if sera_dish == int(nx.dish):
+			return
+		if pass_dishes.has(nx.dish):
+			tasks.erase(nx)
+			pass_dishes.erase(nx.dish)
+			tray.append(nx.dish)
+			events.append({"type": "tray", "guest": nx.dish})
 	t.erase("pick")
-	if not pass_dishes.has(gi) or guests[gi].state != GuestState.SEATED:
-		t["back"] = true
-		player_path = _path_from_pass(player_home())
-		return
-	pass_dishes.erase(gi)
-	holding = gi
 	player_path = _path_pass_to_guest(guests[gi].seat)
-	events.append({"type": "take", "guest": gi})
 
 
 func _finish_task(t: Dictionary) -> void:
@@ -804,6 +929,8 @@ func _finish_task(t: Dictionary) -> void:
 		"order":
 			if wants_order(int(t.guest)):
 				_take_order(int(t.guest), "player")
+		"water":
+			_give_water(int(t.guest))
 		"serve":
 			if holding >= 0 and guests[holding].state == GuestState.SEATED:
 				_serve(holding, true)
@@ -1228,7 +1355,7 @@ func _leave_angry(gi: int) -> void:
 		events.append({"type": "combo_break", "guest": gi, "was": combo})
 	combo = 0
 	# 왜 화났는지: 주문을 안 받았나(order), 접시가 나와 있었는데 안 날랐나(pass), 아직 굽는 중이었나(kitchen)
-	var reason := "pass" if pass_dishes.has(gi) or holding == gi or sera_dish == gi else "kitchen"
+	var reason := "pass" if pass_dishes.has(gi) or holding == gi or tray.has(gi) or sera_dish == gi else "kitchen"
 	if not g.get("ordered", true):
 		reason = "order"
 	angry_list.append({"guest": g.name, "kind": g.get("kind", "normal"), "reason": reason})
@@ -1238,6 +1365,7 @@ func _leave_angry(gi: int) -> void:
 		inventory.append(g.entry) # 아직 굽지 않은 생선은 아이스박스로
 	cooking = cooking.filter(func(c): return c.guest != gi)
 	pass_dishes.erase(gi)
+	tray.erase(gi)
 	if selected == gi:
 		selected = -1
 	tasks = tasks.filter(func(t): return not (t.type == "serve" and t.dish == gi))

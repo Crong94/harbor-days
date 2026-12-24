@@ -98,13 +98,13 @@ docs              기획 문서
 scenes/title      타이틀
 scenes/prologue   사직서(플레이어명 입력), 간판(가게명 입력)
 scenes/fishing    방파제 찌낚시. 첫날은 새벽 튜토리얼(첫 물고기 볼락), 그 뒤는 낮 낚시 하루 한 번(06~17시 사이 아무 때나 세 시간)과 밤 21~23:30(선택). scripts/data/day_flow.gd. 캐스팅 포인트, 챔질 PERFECT, 힘겨루기 다섯 동작(반투명 화살표와 고리로 안내, 물고기 체력은 줄기만 한다), 밤에 잡은 고기는 다음 날까지 활어(DayFlow.catch_day), 채비 수심, 미끼, 물때·날씨, 주문
-scenes/restaurant 〈첫 번째 손님〉 식당 장면 (볼락구이, 최순덕), 저녁 영업 service (끝나면 밤마을 둘러보기, 밤 낚시, 자기 가운데 고른다. 몰림, 주문 받기, 오늘 목표 별 셋, 알바. docs/식당_영업_재미_개편_2026-12-01.md)
+scenes/restaurant 〈첫 번째 손님〉 식당 장면 (볼락구이, 최순덕), 저녁 영업 service (끝나면 밤마을 둘러보기, 밤 낚시, 자기 가운데 고른다. 몰림, 주문 받기, 오늘 목표 별 셋, 알바. 두 접시 나르기, 물 한 잔, 먼저 하기, 등급마다 느는 손님. docs/식당_영업_재미_개편_2026-12-01.md)
 scenes/shop       준호네 낚시방 (장비 구매, 장착). 경자상회 store.gd (식재료, 선물, 주방 장비, 살림 탭. 규칙은 Store, KitchenDB, Tank)
-scenes/flat       물빛 갯벌 해루질. 물총이 솟는 곳을 손가락으로 긁어 펄을 벗기고 묻힌 것을 찾는다. 조개는 살살, 게는 달아나기 전에 톡, 낙지는 당기고 놓기. 구멍 고르기는 징그러워서 버렸다 (scripts/data/flat.gd, 긁는 셰이더 scripts/ui/mud_scratch.gdshader)
+scenes/flat       물빛 갯벌 해루질. 물총 크기와 박자로 무엇이 묻혔는지 읽고 긁어서 찾는다. 조개는 살살, 게는 달아나기 전에 톡, 낙지는 당기고 놓기, 돌은 밀어 뒤집기. 남은 시간은 위에서 내려오는 물(tide_edge.gdshader)로 보여 준다. 구멍 고르기는 징그러워서 버렸다 (scripts/data/flat.gd, 긁는 셰이더 scripts/ui/mud_scratch.gdshader)
 scenes/garden     우리 텃밭. 이랑 네 줄에 심고 거두기 (CropDB)
 scenes/village    순덕 할머니 집 (부탁 세 가지, 다 들어주면 닭장 열림)
 scenes/coop       닭장 (모이 주기, 달걀 줍기, 모이 사기). 규칙은 scripts/data/coop.gd
-scenes/places     전망대, 분교, 등대민박, 연구소 (낮에 하루 한 번 할 일, 규칙은 scripts/data/places.gd, 공통 바탕 place_scene.gd)
+scenes/places     전망대, 분교, 등대민박, 연구소 (낮에 하루 한 번 할 일, 규칙은 scripts/data/places.gd, 공통 바탕 place_scene.gd. 마을회관 village/hall도 이 바탕을 쓴다. 시트 높이는 UiKit.fit_sheet로 내용만큼)
 scenes/map        마을 지도. 장소 선택, 이동 시간, 해금 (scripts/data/locations.gd)
 scripts/fishing   FishingLogic (낚시 규칙, 헤드리스 테스트 가능)
 scripts/cooking   CookingLogic (간 맞추기, 굽기 규칙)

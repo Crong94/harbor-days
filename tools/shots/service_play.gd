@@ -2,12 +2,14 @@ extends Control
 ## 식당 저녁 영업을 처음부터 장부까지 화면을 눌러서 논다 (12-22). 누른 자리가 뜻대로 먹었는지 세고 몇 초마다 찍는다.
 ## 저장 기록을 덮지 않게 APPDATA를 임시 폴더로 바꿔 실행한다.
 ## 실행: APPDATA=<임시 폴더> Godot --path . res://tools/shots/service_play.tscn --fixed-fps 30 --resolution 720x1280 -- <early|mid> <저장할 폴더> [알아채는 초=0.4] [찍는 간격 초=3]
+## 다섯째 값이 collect면 접시를 둘씩 모아서 나른다 (쟁반 확인)
 ## 알아채는 초를 99로 주면 아무것도 누르지 않는다 (화난 손님 화면 확인)
 
 var _s: Control
 var _dir := ""
 var _react := 0.4
 var _gap := 3.0
+var _collect := false
 var _seen := {}
 var _count := {}
 var _shots := 0
@@ -20,6 +22,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE # 바탕이 누르기를 삼키지 않게
 	_react = float(a[2]) if a.size() > 2 else 0.4
 	_gap = float(a[3]) if a.size() > 3 else 3.0
+	_collect = a.size() > 4 and a[4] == "collect"
 	var gs := GameState
 	for g in Guides.LIST:
 		gs.flags["guide_" + g] = true
@@ -108,12 +111,18 @@ func _play_once() -> void:
 	var l: DiningLogic = f.logic
 	if l._task_count() >= DiningLogic.MAX_TASKS:
 		return
-	for i in l.pass_dishes.size():
+	# 모으는 사람: 다른 접시가 곧 나오면(화구에 있으면) 기다렸다 이어 누른다
+	var hold: bool = _collect and l._task_count() == 0 and l.pass_dishes.size() == 1 and l.sera_dish < 0 and not l.cooking.is_empty()
+	for i in 0 if hold else l.pass_dishes.size():
 		var gd: int = l.pass_dishes[i]
 		if not l._dish_reserved(gd) and _noticed("d%d" % gd):
 			_tap(f._card_rect(gd).get_center())
 			_add("접시 맞음" if l._dish_reserved(gd) else "접시 빗나감")
 			return
+	if _collect and l._task_count() == 1 and l.sera_dish >= 0 and not l._dish_reserved(l.sera_dish):
+		_tap(f._card_rect(l.sera_dish).get_center())
+		_add("들고 오는 접시")
+		return
 	var best := -1
 	for gi in l.guests.size():
 		if l.wants_order(gi) and not l.order_reserved(gi) and _noticed("o%d" % gi):
@@ -125,6 +134,16 @@ func _play_once() -> void:
 		_add("주문 맞음" if ok else "주문 빗나감")
 		if not ok:
 			print("주문 빗나감: 자리 ", l.guests[best].seat)
+		return
+	for gi in l.guests.size():
+		if l.wants_water(gi) and not l.water_reserved(gi) and _noticed("w%d" % gi):
+			_tap(f._bubble_pos(gi))
+			_add("물 맞음" if l.water_reserved(gi) else "물 빗나감")
+			return
+	if l.queue.size() >= 2 and _noticed("r%d" % l.queue.back()):
+		var last: int = l.queue.back()
+		_tap(f._card_rect(last).get_center())
+		_add("먼저 하기 맞음" if l.queue[0] == last else "먼저 하기 빗나감")
 		return
 	for seat in l.dirty:
 		if not l._seat_reserved(seat) and _noticed("c%d-%d" % [seat, int(l.dirty[seat] * 10)]):
@@ -149,6 +168,13 @@ func _run() -> void:
 		await _wait(10)
 		_shot("메뉴판_알아서")
 		go = _find("문 열기")
+	_s._open_staff()
+	await _wait(12)
+	_shot("메뉴판_알바")
+	_find("닫기").pressed.emit()
+	await _wait(12)
+	_shot("메뉴판_돌아옴")
+	go = _find("문 열기")
 	print("메뉴판 높이 ", _s._plan_body.get_parent().size.y, " 문 열기 아래끝 ", go.get_global_rect().end.y)
 	go.pressed.emit()
 	await _wait(5)
@@ -172,6 +198,7 @@ func _run() -> void:
 	var next := 0.0
 	var n := 0
 	var idle := 0
+	var tray_n := 0
 	var frames := 0
 	while not f._done:
 		await get_tree().process_frame
@@ -181,6 +208,10 @@ func _run() -> void:
 		if n >= 11:
 			n = 0
 			_play_once()
+		if not l.tray.is_empty() and l.holding >= 0:
+			tray_n += 1
+			if tray_n in [10, 22, 34]:
+				_shot("두접시")
 		if l.time >= next:
 			next += _gap
 			_shot("%03d초" % int(l.time))

@@ -907,6 +907,7 @@ func _test_header() -> void:
 	_eq(HudText.clock_text(24 * 60 + 10), "새벽 00:10", "자정 넘김")
 	var info := SeaDay.of(1)
 	_eq(HudText.sea_text(info), "맑음 · 7물 물때 좋음", "날씨와 물때")
+	_eq(HudText.sea_text({"weather_name": "맑음", "tide": "무시", "tide_good": false}), "맑음 · 무시 물때", "무시는 물때 이름으로 읽히게")
 	var g: Dictionary = HudText.group_inventory([{"id": "bolak", "size": 18.0}, {"id": "bolak", "size": 22.5}, {"id": "ureok", "size": 30.0}])
 	_eq(g.size(), 2, "가방은 어종별로 묶음")
 	_eq(g.bolak.count, 2, "볼락 두 마리")
@@ -2316,6 +2317,9 @@ func _test_sides() -> void:
 		_eq(Store.used_in(id).is_empty(), false, "%s 요리 재료" % id)
 	# 연구: 생선과 재료를 쓰고 바로 메뉴판에
 	_eq(Menu.can_research(gs, "jorim"), false, "재료가 없으면 못 함")
+	for lab_id in Menu.unknown(gs.flags):
+		_eq(Menu.lab_block(gs, lab_id, 600, 1080).is_empty(), Menu.can_research(gs, lab_id), "못 하면 까닭이 있음 " + lab_id)
+	_eq(Menu.lab_block(gs, Menu.unknown(gs.flags)[0], 1070, 1080).is_empty(), false, "문 열기 직전엔 연구 못 함")
 	gs.inventory = [{"id": "bolak", "size": 20.0, "day": 4}, {"id": "noraemi", "size": 25.0, "day": 4}]
 	gs.produce = {"mu": 1, "daepa": 1}
 	_eq(Menu.research(gs, "jorim"), true, "무와 생선으로 조림")
@@ -2392,6 +2396,7 @@ func _test_sides() -> void:
 	# 주간 도전
 	_eq(WeekGoals.goals(3), WeekGoals.goals(7), "같은 주는 같은 도전")
 	_eq(WeekGoals.goals(5).size(), 3, "세 가지")
+	_eq([WeekGoals._comma(900), WeekGoals._comma(12000), WeekGoals._comma(1250050)], ["900", "12,000", "1,250,050"], "도전 돈에 쉼표")
 	gs.week = {}
 	gs.day = 14
 	var goal: Dictionary = WeekGoals.goals(14)[0]
@@ -2418,7 +2423,7 @@ func _test_flat() -> void:
 	var nakji := 0
 	for d in range(1, 201):
 		var bd := Flat.board(d, 0, area)
-		_eq(bd.size(), Flat.COUNT, "%d일 묻힌 것 수" % d)
+		_eq([bd.size(), bd.filter(func(b): return b.stone != "").size()], [Flat.COUNT + Flat.STONES, Flat.STONES], "%d일 묻힌 것과 돌 수" % d)
 		nakji += bd.filter(func(b): return b.item == "nakji").size()
 		for i in bd.size():
 			_eq(area.has_point(bd[i].pos), true, "%d일 %d번이 화면 안" % [d, i])
@@ -2426,7 +2431,7 @@ func _test_flat() -> void:
 				_eq(bd[i].pos.distance_to(bd[k].pos) >= Flat.GAP, true, "%d일 %d, %d번이 겹치지 않음" % [d, i, k])
 	_eq(nakji / 200.0 > 0.3 and nakji / 200.0 < 1.3, true, "낙지는 가끔 (%.2f)" % (nakji / 200.0))
 	_eq(Flat.board(3, 1, area), Flat.board(3, 1, area), "같은 날 같은 번째는 같은 갯벌")
-	for b in Flat.board(5, 0, area):
+	for b in Flat.board(5, 0, area).filter(func(x): return x.stone == ""):
 		var on := 0
 		for k in 60:
 			on += 1 if Flat.tell_on(b, k * 0.1) else 0
@@ -2442,7 +2447,7 @@ func _test_flat() -> void:
 		patch.scrape(Vector2(at.x - 50, y), Vector2(at.x + 50, y))
 		used += 100.0
 	_eq(used >= 200.0 and used <= 700.0, true, "하나 드러내는 데 드는 길이 (%d)" % used)
-	_eq(Flat.POWER / used >= 9.0, true, "헤매지 않으면 아홉 개는 캘 힘")
+	_eq(Flat.VISIT * Flat.PX_PER_MIN / used >= 9.0, true, "한 자리 물때에 다는 못 캐도 넉넉히 (%.1f)" % (Flat.VISIT * Flat.PX_PER_MIN / used))
 	_eq(patch.exposed(at + Vector2(Flat.GAP + 60, 0)), 0.0, "옆자리는 그대로")
 	patch.scrape(Vector2(-30, -30), Vector2(740, 1090)) # 화면 밖까지 긁어도 멈추지 않는다
 	patch.refill(at, 90.0)
@@ -2451,11 +2456,69 @@ func _test_flat() -> void:
 	for k in 75: # 캔 자리는 2.5초에 걸쳐 조금씩 메워진다
 		patch.refill(at, 130.0, 900.0 / 75.0)
 	_eq(patch.exposed(at), 0.0, "캔 자리는 남지 않음")
-	# 놀라기: 살살은 괜찮고 세게 긁으면 한 번 숨고 두 번째엔 사라진다
-	var sh: Dictionary = Flat.board(5, 0, area)[0]
-	_eq(Flat.startle(sh, 5000.0, Flat.FAST - 1.0), "", "살살 긁으면 안 놀람")
-	_eq([Flat.startle(sh, 200.0, 3000.0), Flat.startle(sh, 200.0, 3000.0)], ["", "hide"], "세게 긁으면 숨음")
-	_eq([Flat.startle(sh, 400.0, 3000.0), sh.gone], ["gone", true], "두 번째엔 사라짐")
+	# 놀라기: 살살은 괜찮고 세게 긁으면 하나씩 숨다가 다 사라진다
+	var sh := {"item": "bajirak", "n": 2, "pos": at, "phase": 0.0, "alarm": 0.0, "gone": false}
+	_eq([Flat.startle(sh, 5000.0, Flat.FAST - 1.0), sh.n], ["", 2], "살살 긁으면 안 놀람")
+	_eq([Flat.startle(sh, Flat.ALARM_LEN * 0.6, 3000.0), Flat.startle(sh, Flat.ALARM_LEN * 0.6, 3000.0), sh.n], ["", "hide", 1], "세게 긁으면 하나 숨음")
+	_eq([Flat.startle(sh, 400.0, 3000.0), sh.gone], ["gone", true], "다 숨으면 사라짐")
+	# 물총 읽기: 많을수록 크고 낙지가 가장 크다. 칠게는 한 번에 두 번 솟는다
+	var sizes := range(1, 4).map(func(n): return Flat.tell_size({"item": "bajirak", "n": n}))
+	_eq(sizes[0] < sizes[1] and sizes[1] < sizes[2] and sizes[2] < Flat.tell_size({"item": "nakji", "n": 1}), true, "물총 크기 순서")
+	var ups := {"ge": 0, "bajirak": 0}
+	for id in ups:
+		var one := {"item": id, "n": 1, "phase": 0.0, "gone": false}
+		var was := false
+		for k in int(Flat.TELL_SEC * 100): # 한 바퀴
+			var on := Flat.tell_on(one, k * 0.01)
+			ups[id] += 1 if on and not was else 0
+			was = on
+	_eq(ups, {"ge": 2, "bajirak": 1}, "칠게 물총은 두 번")
+	for d in [1, 2, 3]:
+		var bd := Flat.board(d, 0, area)
+		_eq(range(64).all(func(k): return bd.any(func(b): return Flat.tell_on(b, k * 0.05))), true, "처음엔 물총이 하나는 늘 보임")
+	var piles := {}
+	for d in range(1, 101):
+		for b in Flat.board(d, 0, area):
+			_eq(b.n >= 1 and b.n <= (3 if Flat.kind_of(b.item) == "shell" else 1), true, "무더기 개수")
+			piles[b.n] = true
+	_eq(piles.size(), 3, "조개는 1~3개씩")
+	# 밀물: 내려오기만 하고 다 차면 바닥까지
+	_eq([Flat.rise(Flat.VISIT), Flat.rise(0.0), Flat.rise(999.0)], [0.0, 1.0, 0.0], "물이 찬 정도")
+	_eq([Flat.edge(0.0, 100.0, 900.0), Flat.edge(1.0, 100.0, 900.0)], [100.0, 900.0], "물 끝 높이")
+	_eq(range(20).all(func(k): return Flat.edge(k / 20.0, 0.0, 1.0) < Flat.edge((k + 1) / 20.0, 0.0, 1.0)), true, "물은 내려오기만")
+	# 들어가는 때: 물이 들어오기 직전에는 막는다
+	var win: Array = Flat.open_times(3)[0]
+	_eq([Flat.open_until(3, win[0]), Flat.open_until(3, win[1] - Flat.LAST_IN), Flat.open_until(3, win[1] - Flat.LAST_IN + 1)], [win[1], win[1], -1], "물 들어오기 직전엔 못 들어감")
+	# 동죽은 바지락 대신 쓴다. 바지락부터
+	var sea := {"bajirak": 1, "dongjuk": 4}
+	_eq(Menu.plates("jiri", {}, sea), 2, "동죽으로도 맑은탕")
+	Menu.take("jiri", {}, sea)
+	_eq(sea, {"dongjuk": 3}, "바지락부터 쓰고 모자라면 동죽")
+	_eq(Menu.needs_text("haemultang"), "낙지·박하지 1, 조개·고둥 2", "대신 쓸 것도 보여 줌")
+	sea = {"bakhaji": 1, "godung": 1, "gul": 1}
+	_eq(Menu.plates("haemultang", {}, sea), 1, "돌 밑에서 나온 것으로 해물탕")
+	Menu.take("haemultang", {}, sea)
+	_eq(sea, {}, "다 씀")
+	# 돌: 물총이 없고, 밑에는 네 가지가 고루 나온다. 불가사리는 담기지 않는다
+	var under := {}
+	for d in range(1, 101):
+		for b in Flat.board(d, 0, area):
+			if b.stone != "":
+				under[b.item] = int(under.get(b.item, 0)) + 1
+				_eq(range(40).any(func(k): return Flat.tell_on(b, k * 0.1)), false, "돌에는 물총이 없음")
+			else:
+				_eq(Flat.UNDER_STONE.has(b.item), false, "돌 밑 것은 펄에 안 묻힘")
+	_eq(under.size(), Flat.UNDER_STONE.size(), "돌 밑 네 가지 %s" % under)
+	var bag: Node = load("res://scripts/autoload/game_state.gd").new()
+	Flat.keep(bag, "bulgasari")
+	Flat.keep(bag, "haesam")
+	_eq(bag.seafood, {"haesam": 1}, "불가사리는 안 담김")
+	bag.free()
+	var liked := []
+	for f in Friends.PEOPLE.values():
+		liked += f.love + f.like
+	for id in Flat.ITEMS:
+		_eq("sea:" + id in liked, true, "%s 좋아하는 사람이 있음" % id)
 	# 낙지: 버틸 때 놓으면 잡고, 내내 누르고 있으면 놓치고, 손을 안 대면 안 잡힌다
 	var caught := 0
 	var greedy := 0
@@ -2472,7 +2535,7 @@ func _test_flat() -> void:
 			greedy += 1 if not smart and r == "catch" else 0
 	_eq(caught, 30, "버틸 때 놓으면 낙지를 잡음")
 	_eq(greedy < 15, true, "내내 당기면 자주 놓침 (%d/30)" % greedy)
-	for art in ["bg_mud_top", "bg_mud_under", "flat/nakji_baby", "flat/squirt", "flat/homi", "flat/splash"]:
+	for art in ["bg_mud_top", "bg_mud_under", "flat/nakji_baby", "flat/squirt", "flat/homi", "flat/splash", "flat/stone_a", "flat/stone_b", "flat/bulgasari"]:
 		_eq(ArtSlot.has_art(art), true, "갯벌 그림 " + art)
 	for id in Flat.ITEMS:
 		_eq(ArtSlot.has_art("flat/" + id), true, "캔 것 그림 " + id)
@@ -3215,6 +3278,95 @@ func _test_special_guest() -> void:
 
 
 ## 저녁 영업 재미 개편 (12-01, docs/식당_영업_재미_개편_2026-12-01.md)
+## 12-24 개편: 두 접시, 물 한 잔, 먼저 하기, 요리마다 다른 시간, 등급 손님, 빈 시간 당기기
+func _test_dining_hands() -> void:
+	var mk := func(seat: int, grp: int, dish := "grill") -> Dictionary:
+		return {"name": "x", "seat": seat, "group": grp, "ordered": true, "fish": "bolak", "size": 18.0, "entry": {"id": "bolak", "size": 18.0}, "dish": dish,
+			"price": 6000, "state": DiningLogic.GuestState.SEATED, "wait": 3.0, "eat": 0.0, "cooked": true, "quality": "perfect", "patience": 32.0}
+	# 두 접시: 이어 누르면 픽업대에 한 번만 들른다
+	var d := DiningLogic.new()
+	d.place_staff()
+	d.guests = [mk.call(6, 0), mk.call(7, 0), mk.call(0, 1)]
+	d.pass_dishes = [0, 1, 2]
+	_eq([d.take(0), d.take(0), d.take(1), d.take(2)], [true, false, true, true], "세 접시를 맡음 (같은 접시는 한 번)")
+	var most := 0
+	for i in 400:
+		d.update(1.0 / 30.0)
+		most = maxi(most, d.tray.size() + int(d.holding >= 0))
+	_eq(most, DiningLogic.TRAY_MAX, "한 번에 두 접시까지")
+	_eq([d.served.size(), d.tray.size(), d.holding, d._task_count()], [3, 0, -1, 0], "셋 다 내고 손이 빔")
+	_eq(d.events.filter(func(e): return e.type == "tray").size(), 1, "쟁반에 하나 더 얹은 건 한 번")
+	# 쟁반에 얹은 손님이 그새 가면 그 접시는 버리고 나머지는 낸다
+	var lv := DiningLogic.new()
+	lv.place_staff()
+	lv.guests = [mk.call(6, 0), mk.call(12, 1)]
+	lv.pass_dishes = [0, 1]
+	lv.take(0)
+	lv.take(1)
+	while lv.tray.is_empty():
+		lv.update(1.0 / 30.0)
+	lv._leave_angry(1)
+	_eq([lv.tray.size(), lv.angry_list[0].reason], [0, "pass"], "쟁반 접시의 손님이 감")
+	for i in 300:
+		lv.update(1.0 / 30.0)
+	_eq([lv.served.size(), lv._task_count()], [1, 0], "남은 손님에게는 냄")
+	# 둘째 접시를 세라가 들고 오는 중이면 기다렸다 같이 든다
+	var sw := DiningLogic.new()
+	sw.place_staff()
+	sw.guests = [mk.call(6, 0), mk.call(7, 0)]
+	sw.pass_dishes = [0]
+	sw.take(0)
+	while sw.holding < 0 and sw.player.distance_to(DiningLogic.PASS_PICK) > 0.03:
+		sw.update(1.0 / 30.0)
+	sw._to_pass({"guest": 1, "t": 6.0, "total": 5.0, "burner": 0}, "perfect")
+	_eq(sw.take_coming(), "ok", "들고 오는 둘째 접시를 맡음")
+	for i in 300:
+		sw.update(1.0 / 30.0)
+	_eq([sw.events.any(func(e): return e.type == "tray"), sw.served.size()], [true, 2], "기다렸다 둘을 한 번에")
+	# 물 한 잔: 한참 기다린 무리에게 한 번
+	var w := DiningLogic.new()
+	w.place_staff()
+	w.guests = [mk.call(6, 0), mk.call(7, 0), mk.call(0, 1)]
+	_eq(w.water_at(0), "none", "막 온 손님은 물이 필요 없음")
+	for g in w.guests:
+		g.wait = 14.0
+	_eq([w.water_at(0), w.water_at(1), w.water_at(2)], ["ok", "going", "ok"], "무리는 한 번에, 다른 손님은 따로")
+	var before: float = w.guests[0].wait
+	var t := 0.0
+	while not w.guests[0].get("water", false) and t < 20.0:
+		w.update(1.0 / 30.0)
+		t += 1.0 / 30.0
+	_eq(absf(w.guests[0].wait - (before + t - DiningLogic.WATER_RELIEF)) < 0.1, true, "물을 받으면 기다림이 줄어듦")
+	_eq([w.guests[1].get("water", false), w.water_at(0)], [true, "none"], "같이 온 사람도 받고 두 번은 없음")
+	w.guests[2].wait = 20.0
+	w.pass_dishes = [2]
+	_eq(w.wants_water(2), false, "접시가 나와 있으면 물보다 접시")
+	# 먼저 하기: 화구를 기다리는 주문을 앞으로
+	var r := DiningLogic.new()
+	r.queue = [4, 5, 6]
+	_eq([r.rush(6), r.queue, r.rush(6), r.rush(9)], [true, [6, 4, 5], false, false], "누른 주문이 맨 앞으로")
+	# 요리마다 다른 시간. 회는 타지 않는다
+	_eq(DiningLogic.cook_time(20.0, "hoe") < DiningLogic.cook_time(20.0) and DiningLogic.cook_time(20.0) < DiningLogic.cook_time(20.0, "maeuntang"), true, "회는 빨리, 국물은 오래")
+	var late := {"t": 20.0, "total": 5.0}
+	_eq([DiningLogic.quality_at(late), DiningLogic.quality_at(late.merged({"raw": true}))], ["burnt", "good"], "회는 늦어도 타지 않음")
+	# 등급이 오르면 손님이 는다. 예상 손님 수도 같다
+	_eq(DiningLogic.GRADE_GUESTS.size(), ShopGrade.GRADES.size(), "등급마다 손님 수")
+	var g1 := DiningLogic.new()
+	g1.setup(9, _fish_box(16), ["손님"])
+	var g6 := DiningLogic.new()
+	g6.more_guests = DiningLogic.guests_of_grade(6)
+	g6.setup(9, _fish_box(16), ["손님"])
+	_eq(g6.schedule.size() - g1.schedule.size(), 5, "여섯째 등급은 다섯 명 더")
+	_run_dining(g6, true)
+	_eq([g6.angry, g6.served.size()], [0, g6.guests.size()], "늘어난 손님도 잘하면 다 받음")
+	# 홀이 비고 할 일이 없으면 다음 손님을 당겨 부른다
+	var c := DiningLogic.new()
+	c.schedule = [{"t": 30.0, "name": "a", "group": 0, "wave": 1}, {"t": 33.0, "name": "b", "group": 1, "wave": 1}]
+	for i in 45:
+		c.update(1.0 / 30.0)
+	_eq(c.schedule[0].t < 4.0 and absf(c.schedule[1].t - c.schedule[0].t - 3.0) < 0.01, true, "빈 시간을 당김 (사이 간격은 그대로)")
+
+
 func _test_dining_fun() -> void:
 	var fg = load("res://scripts/autoload/game_state.gd").new()
 	_eq(fg.get("fast_forward"), null, "빨리감기는 없앰")
@@ -3317,6 +3469,7 @@ func _test_dining_fun() -> void:
 	_eq(res[0.3][0] >= res[3.5][0] * 1.4, true, "잘하면 하트가 훨씬 많음 (%d vs %d)" % [res[0.3][0], res[3.5][0]])
 	_eq(res[0.3][1] < 0.3, true, "할 일 없는 시간이 30%% 아래 (%d%%)" % int(res[0.3][1] * 100.0))
 	print("영업 솜씨: 하트 %d vs %d, 한가함 %d%%" % [res[0.3][0], res[3.5][0], int(res[0.3][1] * 100.0)])
+	_test_dining_hands()
 	# 오늘 목표 별 셋
 	var gl := DiningLogic.new()
 	gl.setup(6, _fish_box(14), ["손님"])
