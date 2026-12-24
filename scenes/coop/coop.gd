@@ -8,6 +8,7 @@ const MAP_REGION := Rect2(600, 810, 330, 196) # 세로 지도 (12-02)
 const ART_H := 330.0
 
 var _header: GameHeader
+var _art: TextureRect
 var _hint: Label
 var _hens_row: HBoxContainer
 var _hens_text: Label
@@ -37,7 +38,8 @@ func _ready() -> void:
 func _build_art() -> void:
 	if not ArtSlot.has_art("map_village"):
 		return
-	var r := TextureRect.new()
+	_art = TextureRect.new()
+	var r := _art
 	var at := AtlasTexture.new()
 	at.atlas = load(ArtSlot.art_path("map_village"))
 	at.region = MAP_REGION
@@ -48,6 +50,15 @@ func _build_art() -> void:
 	r.offset_bottom = GameHeader.BOTTOM + ART_H
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(r)
+
+
+## 그림 높이가 늘면 확대하지 않고 지도를 위아래로 더 보여 준다
+func _fit_art(h: float) -> void:
+	if _art == null or h <= 0.0:
+		return
+	_art.offset_bottom = h
+	var rh := MAP_REGION.size.x * h / maxf(size.x, 1.0)
+	(_art.texture as AtlasTexture).region = Rect2(MAP_REGION.position.x, MAP_REGION.get_center().y - rh / 2.0, MAP_REGION.size.x, rh)
 
 
 func _build_top_bar() -> void:
@@ -72,12 +83,14 @@ func _build_top_bar() -> void:
 func _build_sheet() -> void:
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", UiKit.paper_box(22, UiKit.RADIUS_LG, 3))
-	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	sheet.offset_left = 12
 	sheet.offset_right = -12
-	sheet.offset_top = GameHeader.BOTTOM + ART_H - 40.0
+	sheet.offset_top = -16
 	sheet.offset_bottom = -16
+	sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN # 높이는 내용만큼. 남는 자리는 닭장 그림이 채운다
 	add_child(sheet)
+	sheet.item_rect_changed.connect(func(): _fit_art(sheet.position.y + 40.0))
 	var v := UiKit.vbox(UiKit.SPACE_MD)
 	sheet.add_child(v)
 	_hint = UiKit.paragraph("", "body", UiKit.INK_SOFT)
@@ -135,11 +148,10 @@ func _build_sheet() -> void:
 	_buy_btn.pressed.connect(_buy)
 	bh.add_child(_buy_btn)
 
-	v.add_child(UiKit.spacer())
 	v.add_child(UiKit.divider())
 	_basket = UiKit.text("", "label", UiKit.INK)
 	v.add_child(_basket)
-	UiKit.rise_in(sheet, 0.1, 30.0)
+	UiKit.fade_in(sheet)
 
 
 func _card() -> PanelContainer:

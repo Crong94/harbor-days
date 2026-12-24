@@ -1,7 +1,7 @@
 class_name PlaceScene
 extends Control
-## 빈 장소 넷(전망대, 분교, 민박, 연구소)의 공통 바탕 (11-25). 규칙은 Places.
-## 구성: 맨 위 공통 헤더 / 장소 이름과 나가기 / 말풍선과 오른쪽 일러스트 / 아래 종이 시트(_body를 장소마다 채운다)
+## 마을 장소(전망대, 분교, 민박, 연구소, 마을회관)의 공통 바탕 (11-25). 규칙은 Places.
+## 구성: 맨 위 공통 헤더 / 장소 이름과 나가기 / 말풍선과 오른쪽 일러스트 / 아래 종이 시트(_body를 장소마다 채운다. 높이는 내용만큼)
 ## 그림: 배경 bg_<장소 id>. 없으면 나무색 바탕
 
 const MAP_SCENE := "res://scenes/map/map.tscn"
@@ -46,11 +46,6 @@ func setup(id: String, speaker: String) -> void:
 	row.add_child(out)
 	_build_talk()
 	var sheet := UiKit.note_paper()
-	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	sheet.offset_left = 22
-	sheet.offset_right = -22
-	sheet.offset_top = GameHeader.BOTTOM + SHEET_TOP
-	sheet.offset_bottom = -24
 	add_child(sheet)
 	var scroll := ScrollContainer.new()
 	DragScroll.attach(scroll)
@@ -61,7 +56,8 @@ func setup(id: String, speaker: String) -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_body)
 	set_host(speaker)
-	UiKit.rise_in(sheet, 0.1, 30.0)
+	sheet.item_rect_changed.connect(func(): _place_talk(sheet.position.y))
+	UiKit.fit_sheet(sheet, scroll, _body, GameHeader.BOTTOM + SHEET_TOP)
 	Sound.play_bgm("town")
 	UiKit.fade_in(self)
 
@@ -73,15 +69,11 @@ func _build_talk() -> void:
 	_face.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_face.offset_left = -290
 	_face.offset_right = -14
-	_face.offset_top = GameHeader.BOTTOM + SHEET_TOP - 272.0
-	_face.offset_bottom = GameHeader.BOTTOM + SHEET_TOP + 4.0
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_face)
 	_bubble = UiKit.glass_panel(22, UiKit.RADIUS_LG, true)
 	_bubble.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_bubble.offset_left = 22
-	_bubble.offset_top = GameHeader.BOTTOM + SHEET_TOP - 200.0
-	_bubble.offset_bottom = GameHeader.BOTTOM + SHEET_TOP - 16.0
 	_bubble.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_bubble)
 	var v := UiKit.vbox(UiKit.SPACE_XS)
@@ -92,6 +84,15 @@ func _build_talk() -> void:
 	_talk = UiKit.paragraph("", "body", UiKit.FOAM)
 	_talk.add_theme_font_size_override("font_size", 24)
 	v.add_child(_talk)
+	_place_talk(GameHeader.BOTTOM + SHEET_TOP)
+
+
+## 말풍선과 얼굴은 시트 위 끝에 앉는다 (시트 높이는 내용만큼)
+func _place_talk(y: float) -> void:
+	_face.offset_top = y - 272.0
+	_face.offset_bottom = y + 4.0
+	_bubble.offset_top = y - 200.0
+	_bubble.offset_bottom = y - 16.0
 
 
 func set_host(who: String) -> void:

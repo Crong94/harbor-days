@@ -39,6 +39,9 @@ const RECIPES := {
 	"haemultang": {"name": "해물탕", "who": "김복자", "fish": [], "needs": {"sea:nakji": 1, "sea:bajirak": 2}, "mult": 2.0, "share": 0.25,
 		"art": "galchi-ttukbaegi", "art_new": "haemultang", "tip": "낙지는 마지막에 넣어야 질기지 않다."},
 }
+## 갯벌 것 가운데 대신 써도 되는 것. 앞의 것부터 쓴다 (12-24: 동죽과 굴은 캐도 쓸 데가 없었다. 돌 밑에서 나온 것도)
+const SWAP := {"bajirak": ["dongjuk", "godung", "gul"], "nakji": ["bakhaji"]}
+const SWAP_NAME := {"bajirak": "조개·고둥", "nakji": "낙지·박하지"}
 ## 세라와 연구 한 번에 드는 시간
 const LAB_MINUTES := 30
 
@@ -77,7 +80,14 @@ static func _count(key: String, produce: Dictionary, seafood: Dictionary, reserv
 	var p := key.split(":")
 	if p[0] == "produce":
 		return int(produce.get(p[1], 0)) - int(reserve.get(p[1], 0))
-	return int(seafood.get(p[1], 0))
+	return _sea_count(p[1], seafood)
+
+
+static func _sea_count(id: String, seafood: Dictionary) -> int:
+	var n := int(seafood.get(id, 0))
+	for other in SWAP.get(id, []):
+		n += int(seafood.get(other, 0))
+	return n
 
 
 ## 재료가 있나 (생선 빼고). reserve: 남겨 둘 채소
@@ -104,18 +114,24 @@ static func take(id: String, produce: Dictionary, seafood: Dictionary, n := 1) -
 	for k in needs:
 		var p: PackedStringArray = str(k).split(":")
 		var d: Dictionary = produce if p[0] == "produce" else seafood
-		d[p[1]] = int(d.get(p[1], 0)) - int(needs[k]) * n
-		if int(d[p[1]]) <= 0:
-			d.erase(p[1])
+		var left := int(needs[k]) * n
+		for one in [p[1]] + (SWAP.get(p[1], []) if p[0] == "sea" else []):
+			var use := mini(left, int(d.get(one, 0)))
+			left -= use
+			d[one] = int(d.get(one, 0)) - use
+			if int(d[one]) <= 0:
+				d.erase(one)
 
 
-## "무 1", "낙지 1, 바지락 2"
+## "무 1", "낙지·박하지 1, 조개·고둥 2"
 static func needs_text(id: String) -> String:
 	var parts := PackedStringArray()
 	var needs: Dictionary = recipe(id).get("needs", {})
 	for k in needs:
 		var p: PackedStringArray = str(k).split(":")
 		var n := Pantry.name_of(p[1]) if p[0] == "produce" else Flat.name_of(p[1])
+		if p[0] == "sea" and SWAP.has(p[1]):
+			n = SWAP_NAME[p[1]]
 		parts.append("%s %d" % [n, int(needs[k])])
 	if parts.is_empty():
 		return "그날 잡은 생선"
@@ -167,6 +183,19 @@ static func research_fish(id: String, inventory: Array, today: int) -> Dictionar
 static func can_research(gs: Object, id: String) -> bool:
 	return not on_menu(gs.flags, id) and int(gs.research_day) != int(gs.day) and ShopGrade.recipe_open(ShopGrade.current(gs), id) \
 		and not research_fish(id, gs.inventory, gs.day).is_empty() and can_make(id, gs.produce, gs.seafood)
+
+
+## 지금 연구할 수 없는 까닭 (단추에 적는 짧은 말). 할 수 있으면 빈 문자열
+static func lab_block(gs: Object, id: String, minutes: int, close: int) -> String:
+	if not ShopGrade.recipe_open(ShopGrade.current(gs), id):
+		return "★%d부터" % int(ShopGrade.RECIPE_GRADE.get(id, 1))
+	if int(gs.research_day) == int(gs.day):
+		return "내일 또"
+	if minutes + LAB_MINUTES > close:
+		return "낮에만"
+	if research_fish(id, gs.inventory, gs.day).is_empty():
+		return "생선 없음"
+	return "" if can_make(id, gs.produce, gs.seafood) else "재료 부족"
 
 
 ## 연구한다: 생선 한 마리와 재료를 쓰고 요리를 배운다

@@ -448,7 +448,7 @@ func _lift() -> float:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var playing := not _in_story and not _summary.visible and logic.state != FishingLogic.State.CAUGHT and not _header.is_menu_open() and not _tip.visible and not _coach_pause
+	var playing := not _in_story and not _summary.visible and logic.state != FishingLogic.State.CAUGHT and not _header.is_menu_open() and not _tip.visible and not _coach_pause and not _box_sheet.visible and not _bait_sheet.visible
 	if _tip_wait and (_held or logic.move == "run" or not logic.surging()):
 		_tip_wait = false
 	if _tip_wait:
@@ -567,7 +567,8 @@ func _process(delta: float) -> void:
 	_hud_draw.queue_redraw()
 	_expose_state_for_tests()
 
-	if not _in_story and not _ending and logic.state == FishingLogic.State.READY:
+	# 놓아줄 고기를 고르는 중이면 다 고른 뒤에 마무리한다 (12-24: 넘친 채로 집에 갔다)
+	if not _in_story and not _ending and not _box_sheet.visible and logic.state == FishingLogic.State.READY:
 		if tutorial and minutes >= END_MIN and not GameState.caught_today.is_empty():
 			_start_ending()
 		elif not tutorial and minutes >= session_end:

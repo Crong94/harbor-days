@@ -16,9 +16,9 @@ static func clock_text(minutes: float) -> String:
 	return "%s %02d:%02d" % [period, hr, m % 60]
 
 
-## 예: "맑음 · 9물 물때 좋음"
+## 예: "맑음 · 9물 물때 좋음", "맑음 · 무시 물때" (무시, 조금만 적으면 다른 뜻으로 읽힌다)
 static func sea_text(info: Dictionary) -> String:
-	return "%s · %s%s" % [info.weather_name, info.tide, " 물때 좋음" if info.tide_good else ""]
+	return "%s · %s 물때%s" % [info.weather_name, info.tide, " 좋음" if info.tide_good else ""]
 
 
 ## 아이스박스를 어종별로 묶는다: id → {count, best, value}

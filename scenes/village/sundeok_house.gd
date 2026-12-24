@@ -73,7 +73,8 @@ func _build_card() -> void:
 	_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_card.offset_left = 16
 	_card.offset_right = -16
-	_card.offset_top = -300
+	_card.offset_top = -24
+	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN # 높이는 내용만큼
 	_card.offset_bottom = -24
 	add_child(_card)
 	var v := UiKit.vbox(UiKit.SPACE_SM)
@@ -84,7 +85,7 @@ func _build_card() -> void:
 	v.add_child(_card_desc)
 	_card_have = UiKit.text("", "label", UiKit.INK)
 	v.add_child(_card_have)
-	v.add_child(UiKit.spacer())
+	v.add_child(UiKit.gap(8))
 	_card_btn = UiKit.action("")
 	_card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_card_btn.pressed.connect(_on_card_pressed)
@@ -150,6 +151,7 @@ func _show_card() -> void:
 		_card_have.text = ""
 		_card_btn.text = "나가기"
 		_card_action = "out"
+	_card_have.visible = not _card_have.text.is_empty()
 	_card.show()
 	UiKit.rise_in(_card, 0.0, 30.0)
 

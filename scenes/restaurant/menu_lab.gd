@@ -47,7 +47,7 @@ func _ready() -> void:
 	sheet.add_child(v)
 	v.add_child(UiKit.text("요리 공책", "h2", UiKit.NOTE_INK))
 	_say = UiKit.paragraph("생선 한 마리와 재료를 주면 세라가 %d분 만에 새 요리를 알아내요. 하루에 하나씩이에요" % Menu.LAB_MINUTES, "body", UiKit.NOTE_INK_SOFT)
-	_say.add_theme_font_size_override("font_size", 18)
+	_say.add_theme_font_size_override("font_size", 20)
 	v.add_child(_say)
 	var scroll := ScrollContainer.new()
 	DragScroll.attach(scroll)
@@ -90,12 +90,12 @@ func _recipe_card(id: String) -> PanelContainer:
 		h.add_child(ic)
 	var info := UiKit.vbox(UiKit.SPACE_XS)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_child(UiKit.text(r.name if known else "??? (%s)" % SpecialGuest.STYLES[SpecialGuest.style_of(id)].name, "title", UiKit.INK))
+	info.add_child(UiKit.text(r.name if known else "새 %s" % SpecialGuest.STYLES[SpecialGuest.style_of(id)].name, "title", UiKit.INK))
 	var fish_names := "아무 생선" if (r.fish as Array).is_empty() else ", ".join(PackedStringArray((r.fish as Array).map(func(f): return FishDB.get_fish(f).name)))
 	if r.get("fresh", false):
 		fish_names += " (오늘 잡은 것)"
 	var d := UiKit.paragraph("%s + %s" % [fish_names, Menu.needs_text(id)] if not r.needs.is_empty() else fish_names, "caption", UiKit.INK_SOFT)
-	d.add_theme_font_size_override("font_size", 17)
+	d.add_theme_font_size_override("font_size", 19)
 	info.add_child(d)
 	var more := "구이 값의 %d%%" % int(float(r.mult) * 100) if id != "hoe" else "비싼 생선은 제값, 그 밖엔 구이 값의 140%"
 	var need_grade := int(ShopGrade.RECIPE_GRADE.get(id, 1))
@@ -104,13 +104,16 @@ func _recipe_card(id: String) -> PanelContainer:
 		more += " · 식당 ★%d %s부터 연구해요" % [need_grade, ShopGrade.name_of(need_grade)]
 	elif not known:
 		more += " · %s 친해지면 알려 줘요" % Josa.attach(str(Friends.person(r.who).get("call", r.who)), "과/와")
-	info.add_child(UiKit.paragraph(more, "caption", UiKit.NOTE_INK_SOFT))
+	var ml := UiKit.paragraph(more, "caption", UiKit.NOTE_INK_SOFT)
+	ml.add_theme_font_size_override("font_size", 17)
+	info.add_child(ml)
 	h.add_child(info)
 	if known:
 		h.add_child(UiKit.status_tag("메뉴판", UiKit.GOLD_SOFT, UiKit.GOLD_DARK, Vector2(124, 52)))
 	else:
-		var b := UiKit.game_button("★%d" % need_grade if locked else "연구", UiKit.CORAL_DEEP, Vector2(124, 52), 19)
-		b.disabled = not Menu.can_research(GameState, id) or GameState.time_minutes + Menu.LAB_MINUTES > DayFlow.SHOP_OPEN
+		var why := Menu.lab_block(GameState, id, GameState.time_minutes, DayFlow.SHOP_OPEN)
+		var b := UiKit.game_button("연구" if why.is_empty() else why, UiKit.CORAL_DEEP, Vector2(124, 64), 20)
+		b.disabled = not why.is_empty()
 		b.pressed.connect(_start.bind(id))
 		h.add_child(b)
 	return card

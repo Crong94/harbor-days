@@ -47,19 +47,21 @@ func _ready() -> void:
 	row.add_child(out)
 
 	var sheet := UiKit.note_paper()
-	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	sheet.offset_left = 22
-	sheet.offset_right = -22
-	sheet.offset_top = GameHeader.BOTTOM + 80.0
-	sheet.offset_bottom = -24
 	add_child(sheet)
+	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 8
+	sheet.add_child(scroll)
 	var v := UiKit.vbox(UiKit.SPACE_MD)
-	sheet.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(v)
+	UiKit.fit_sheet(sheet, scroll, v, GameHeader.BOTTOM + 80.0)
 	v.add_child(UiKit.paragraph("%s · %s" % [Friends.person(a.who).get("call", a.who), a.why], "body", UiKit.NOTE_INK_SOFT))
 	_info = UiKit.text("", "title", UiKit.NOTE_INK)
 	v.add_child(_info)
 	_done_list = UiKit.paragraph("", "body", UiKit.LEAF)
-	_done_list.add_theme_font_size_override("font_size", 18)
+	_done_list.add_theme_font_size_override("font_size", 20)
 	v.add_child(_done_list)
 	_cards = UiKit.vbox(UiKit.SPACE_SM)
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -104,6 +106,8 @@ func _pick(b: Button, card: String) -> void:
 
 func _end(ok: bool) -> void:
 	_over = true
+	for c in _cards.get_children():
+		c.hide() # 다 끝난 카드는 치우고 결과와 지도로 단추만 남긴다
 	var reward := AppWork.finish_stage(GameState, _id, ok)
 	var a := AppWork.app(_id)
 	if not ok:

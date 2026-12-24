@@ -81,7 +81,7 @@ const LIST := {
 	},
 	"flat": {
 		"name": "물빛 갯벌", "pos": Vector2(0.459, 0.853), "unlock": "flat_open", "zone": "shore",
-		"scene": "res://scenes/flat/flat.tscn", "desc": "물이 빠지면 드러나는 갯벌. 바지락, 동죽, 칠게, 가끔 낙지",
+		"scene": "res://scenes/flat/flat.tscn", "desc": "물이 빠지면 드러나는 갯벌. 바지락, 동죽, 칠게, 가끔 낙지. 돌 밑에는 고둥과 해삼",
 	},
 	"rocks": {
 		"name": "검은여 갯바위", "pos": Vector2(0.703, 0.716), "unlock": "learned_tide", "zone": "shore",

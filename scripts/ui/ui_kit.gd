@@ -620,6 +620,29 @@ static func note_paper(pad_x := 26, pad_y := 22) -> PanelContainer:
 	return p
 
 
+## 아래에 붙는 시트를 내용 높이에 맞춘다 (12-24: 내용은 조금인데 빈 종이가 화면 절반이던 것).
+## 내용이 길면 top까지만 올라가고 scroll 안에서 넘긴다. sheet는 화면을 채우는 부모 바로 아래에 둔다
+static func fit_sheet(sheet: Control, scroll: ScrollContainer, content: Control, top: float, side := 22.0, bottom := 24.0) -> void:
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	sheet.offset_left = side
+	sheet.offset_right = -side
+	sheet.offset_top = -bottom
+	sheet.offset_bottom = -bottom
+	sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var fit := func():
+		var frame := sheet.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+		var room := sheet.get_parent_area_size().y - bottom - top - frame
+		var h := clampf(content.get_combined_minimum_size().y, 0.0, maxf(room, 0.0))
+		if not is_equal_approx(h, scroll.custom_minimum_size.y):
+			scroll.custom_minimum_size.y = h
+	content.minimum_size_changed.connect(fit)
+	sheet.minimum_size_changed.connect(fit)
+	sheet.resized.connect(fit)
+	fit.call_deferred()
+	sheet.modulate.a = 0.0
+	sheet.create_tween().tween_property(sheet, "modulate:a", 1.0, MOTION_SLOW).set_delay(0.1)
+
+
 ## 공책 종이 위 목록 한 줄 (칸 없이, 뒤의 공책 줄이 비친다). get_child(0)이 HBoxContainer
 static func note_row() -> PanelContainer:
 	var row := PanelContainer.new()

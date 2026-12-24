@@ -17,7 +17,7 @@ func _fill() -> void:
 	clear_body()
 	heading("내일 조식 생선")
 	if not GameState.has_flag("inn_open"):
-		note("아직 부탁받은 일이 없어요", "info")
+		note("민박 이야기가 이어지면 조식 생선을 부탁해요", "info")
 		return
 	if Places.done_today(GameState, "guesthouse"):
 		note("오늘 몫은 냈어요. 내일 저녁에 민박 손님이 한 명 더 와요", "tip", "✓")

@@ -202,9 +202,13 @@ func _refresh() -> void:
 ## 그림 자리가 든 흰 칸
 func _thumb(crop_id: String) -> PanelContainer:
 	var thumb := PanelContainer.new()
-	thumb.add_theme_stylebox_override("panel", UiKit.box(Color.WHITE, UiKit.RADIUS_MD, Color.TRANSPARENT, 0, 6))
+	thumb.add_theme_stylebox_override("panel", UiKit.box(UiKit.PAPER_LINE if crop_id.is_empty() else Color.WHITE, UiKit.RADIUS_MD, Color.TRANSPARENT, 0, 6))
 	thumb.custom_minimum_size = Vector2(84, 84)
-	if not crop_id.is_empty():
+	if crop_id.is_empty():
+		var plus := UiKit.text("+", "h1", UiKit.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+		plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		thumb.add_child(plus)
+	else:
 		thumb.add_child(ArtSlot.make("crop_" + crop_id, CropDB.crop(crop_id).name, Vector2(72, 72)))
 	return thumb
 
@@ -230,8 +234,7 @@ func _row_card(index: int) -> PanelContainer:
 	info.add_child(UiKit.text("%d번 이랑" % (index + 1), "caption", UiKit.INK_SOFT))
 
 	if st == CropDB.EMPTY:
-		info.add_child(UiKit.text("빈 이랑", "title", UiKit.INK_MUTED))
-		info.add_child(UiKit.text("씨앗을 뿌릴 수 있어요", "caption", UiKit.INK_SOFT))
+		info.add_child(UiKit.text("빈 이랑", "title", UiKit.INK_SOFT))
 		var plant := UiKit.action("씨 뿌리기", "mint", true)
 		plant.custom_minimum_size.x = 128
 		plant.pressed.connect(_open_picker.bind(index, "seed"))

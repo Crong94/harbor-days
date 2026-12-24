@@ -14,11 +14,16 @@ const POOL := [
 	["trophy", "대물 %d마리 잡기 (그 어종 최대에 가까운 것)", 1, 0, 1],
 	["rare", "희귀나 전설 고기 %d마리 잡기", 1, 1, 6],
 	["hearts", "손님 하트 %d개 받기", 15, 3, 45],
-	["sales", "매출 %d원 올리기", 250000, 30000, 600000],
+	["sales", "매출 %s원 올리기", 250000, 30000, 600000],
 	["kinds", "요리 %d가지 내기", 2, 1, 7],
 	["gifts", "마을 사람에게 선물 %d번 하기", 3, 0, 3],
 	["combo", "하트를 %d번 이어 받기", 4, 1, 9],
 ]
+
+
+## 250000 → "250,000"
+static func _comma(n: int) -> String:
+	return str(n) if n < 1000 else _comma(n / 1000) + ",%03d" % (n % 1000)
 
 
 static func week_no(day: int) -> int:
@@ -37,7 +42,7 @@ static func goals(day: int) -> Array:
 		pool.erase(k)
 		var g: Array = POOL[k]
 		var n := mini(int(g[2]) + int(g[3]) * w, int(g[4]))
-		out.append({"id": g[0], "goal": n, "text": str(g[1]) % n})
+		out.append({"id": g[0], "goal": n, "text": str(g[1]) % (_comma(n) if g[0] == "sales" else n)})
 	return out
 
 
@@ -93,10 +98,10 @@ static func close_day(gs: Object) -> Array:
 		done.append(g.id)
 		gs.money += REWARD
 		gs.reputation += REP
-		out.append("이번 주 도전 성공! %s. 상금 %d원" % [g.text, REWARD])
+		out.append("이번 주 도전 성공! %s. 상금 %s원" % [g.text, _comma(REWARD)])
 		if done.size() == list.size():
 			gs.money += ALL_REWARD
-			out.append("이번 주 도전 세 가지를 다 이뤘어요! 덤으로 %d원" % ALL_REWARD)
+			out.append("이번 주 도전 세 가지를 다 이뤘어요! 덤으로 %s원" % _comma(ALL_REWARD))
 	gs.week["done"] = done
 	if int(gs.day) % 7 == 0:
 		gs.week = {}
